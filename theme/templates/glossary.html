@@ -1,0 +1,13 @@
+<header class="ch-head">
+  <p class="eyebrow">Vocabulaire</p>
+  <h1>Glossaire</h1>
+  <p class="lead">Les {{ book.glossaire.entries|length }} termes que les réponses emploient le plus, chacun défini en deux phrases et relié à la question qui le traite à fond. Dans une réponse en 30 secondes, la première occurrence d'un terme mène ici.</p>
+</header>
+<dl class="glossary">
+{% for e in book.glossaire.entries %}
+  <div id="g-{{ e.slug }}">
+    <dt>{{ e.terme }}</dt>
+    <dd>{{ e.definition }}{% for q in e.questions %} <a class="xref" href="{{ url(q.chapter.page, q.id) }}">{{ q.num }} · {{ q.titre_html }}</a>{% endfor %}</dd>
+  </div>
+{% endfor %}
+</dl>

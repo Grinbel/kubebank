@@ -1,0 +1,36 @@
+<header class="ch-head">
+  <p class="eyebrow">Classement général</p>
+  <h1>Toutes les questions, par niveau</h1>
+  <p class="lead">Les {{ questions|length }} questions du livre, de la plus simple à la plus dure, tous chapitres confondus.</p>
+  <div class="filters">
+    <input type="search" id="kb-search" placeholder="Chercher un mot : probe, etcd, RBAC…" aria-label="Chercher dans les questions">
+    <div class="chips" role="group" aria-label="Filtrer par niveau">
+{% for n in range(1, 6) %}
+      <button type="button" class="chip" data-level-chip="{{ n }}" aria-pressed="false">{{ gauge(n) }} {{ n }}</button>
+{% endfor %}
+    </div>
+    <select id="kb-chapter" aria-label="Filtrer par chapitre">
+      <option value="">Tous les chapitres</option>
+{% for ch in chapters %}
+      <option value="{{ ch.page }}">{{ ch.num }}. {{ ch.titre }}</option>
+{% endfor %}
+    </select>
+    <select id="kb-status" aria-label="Filtrer par état">
+      <option value="">Tous les états</option>
+      <option value="new">Jamais notée</option>
+      <option value="due">À revoir</option>
+      <option value="ok">Acquise</option>
+    </select>
+  </div>
+  <p class="count" id="kb-count" aria-live="polite">{{ questions|length }} questions</p>
+</header>
+<ol class="rank" id="kb-rank">
+{% for q in ranked %}
+  <li data-qid="{{ q.id }}" data-level="{{ q.niveau }}" data-chapter="{{ q.chapter.page }}" data-text="{{ (q.titre_plain ~ ' ' ~ q.tags|join(' '))|lower }}">
+    {{ gauge(q.niveau) }}
+    <span class="num">{{ q.num }}</span>
+    <a href="{{ url(q.chapter.page, q.id) }}">{{ q.titre_html }}</a>
+    <span class="where">{{ q.chapter.titre }} · {{ q.niveau_nom }}</span>
+  </li>
+{% endfor %}
+</ol>

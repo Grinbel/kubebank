@@ -1,0 +1,18 @@
+<header class="ch-head">
+  <p class="eyebrow">Entretien blanc · {{ 'mid-level' if it.profil == 'mid' else 'senior' }} · {{ it.duree }} min</p>
+  <h1>{{ it.titre_html }}</h1>
+  <p class="lead">{{ it.resume }}</p>
+  <div class="meta"><span>Poste : {{ it.poste }}</span></div>
+</header>
+<div class="prose interview">{{ it.html|resolve }}</div>
+{% if it.sources %}
+<section class="sec sources block">
+  <h3>Sources</h3>
+  <ul>
+{% for s in it.sources %}
+    <li><a href="{{ s.url }}" rel="noopener">{{ s.url|replace('https://', '') }}</a><span>{{ s.note }}</span></li>
+{% endfor %}
+  </ul>
+</section>
+{% endif %}
+<p class="block"><a href="{{ url('entretiens') }}">← Tous les entretiens blancs</a></p>

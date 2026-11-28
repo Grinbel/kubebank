@@ -1,0 +1,43 @@
+<header class="ch-head">
+  <p class="eyebrow">Partie {{ ch.part.num }} · {{ ch.part.titre }}</p>
+  <h1><span class="ch-num">{{ ch.num }}</span> {{ ch.titre_html }}</h1>
+  <p class="lead">{{ ch.resume }}</p>
+  <div class="prose">{{ ch.intro|resolve }}</div>
+  <div class="goals">
+    <h2>À la fin de ce chapitre, tu sais</h2>
+    <ul>
+{% for o in ch.objectifs_html %}
+      <li>{{ o }}</li>
+{% endfor %}
+    </ul>
+  </div>
+  <div class="ch-tools">
+    <span data-progress-long="{{ ch.page }}" data-total="{{ ch.questions|length }}">{{ ch.questions|length }} questions, de la plus simple à la plus dure</span>
+    <button type="button" class="btn" data-open-all>Tout déplier</button>
+  </div>
+</header>
+<div class="ch-layout">
+  <nav class="ch-toc" aria-label="Questions du chapitre">
+    <h2>Dans ce chapitre</h2>
+    <ol>
+{% for q in ch.questions %}
+      <li><a href="{{ url(ch.page, q.id) }}" data-toc="{{ q.id }}">{{ gauge(q.niveau) }}<span>{{ q.titre_html }}</span></a></li>
+{% endfor %}
+    </ol>
+  </nav>
+  <div class="ch-list">
+{% for q in ch.questions %}
+{% include '_question.html' %}
+{% endfor %}
+    <nav class="ch-next" aria-label="Chapitres voisins">
+{% if ch.num > 1 %}
+      <a href="{{ url(chapters[ch.num - 2].page) }}">← {{ chapters[ch.num - 2].num }}. {{ chapters[ch.num - 2].titre_html }}</a>
+{% else %}
+      <span></span>
+{% endif %}
+{% if ch.num < chapters|length %}
+      <a href="{{ url(chapters[ch.num].page) }}">{{ chapters[ch.num].num }}. {{ chapters[ch.num].titre_html }} →</a>
+{% endif %}
+    </nav>
+  </div>
+</div>

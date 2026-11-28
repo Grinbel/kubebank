@@ -1,0 +1,510 @@
+# Glossaire de kubebank. Chaque terme est défini en deux phrases au plus et renvoie, par
+# « voir », à la question du livre qui le traite à fond. « aussi » liste les autres formes
+# du terme à reconnaître dans le texte (pluriel, sigle).
+
+# Composants
+- terme: control plane
+  aussi: [control planes]
+  definition: L'ensemble des programmes qui décident de l'état du cluster, à savoir l'API server, etcd, le scheduler et le controller manager. Les nœuds, eux, exécutent ce que le control plane a décidé.
+  voir: arch-composants
+- terme: API server
+  aussi: [API servers, kube-apiserver]
+  definition: Le programme du control plane qui expose l'API de Kubernetes. Tous les autres composants passent par lui pour lire et écrire les objets, et il est le seul à parler à etcd.
+  voir: [arch-composants, acc-authn-authz-admission]
+- terme: etcd
+  definition: La base clé-valeur du control plane, qui contient tout l'état du cluster, Secrets compris. Elle tourne en plusieurs membres qui se répliquent, et perdre etcd sans sauvegarde revient à perdre le cluster.
+  voir: arch-etcd-quorum
+- terme: scheduler
+  aussi: [kube-scheduler]
+  definition: Le programme du control plane qui choisit un nœud pour chaque Pod qui n'en a pas encore. Il écarte les nœuds qui ne conviennent pas, note ceux qui restent et écrit son choix dans le Pod.
+  voir: sched-filtrer-noter
+- terme: controller manager
+  aussi: [kube-controller-manager]
+  definition: Le programme du control plane qui fait tourner les contrôleurs intégrés, ceux des Deployments, des ReplicaSets, des Jobs et des autres. Chacun ramène en continu l'état réel vers l'état demandé.
+  voir: arch-composants
+- terme: kubelet
+  aussi: [kubelets]
+  definition: L'agent qui tourne sur chaque nœud. Il lance les conteneurs des Pods attribués à son nœud en pilotant le container runtime, exécute les sondes et rapporte l'état des Pods à l'API server.
+  voir: [arch-composants, pod-podspec-linux]
+- terme: kube-proxy
+  definition: Le programme qui tourne sur chaque nœud et traduit les Services en règles réseau du noyau. Il ne voit passer aucun paquet, ce sont ses règles qui redirigent les connexions vers un Pod.
+  voir: svc-kube-proxy
+- terme: container runtime
+  aussi: [runtime, containerd]
+  definition: Le logiciel qui crée réellement les conteneurs sur un nœud, comme containerd. Le kubelet le pilote par une API, et il traduit chaque demande en conteneur Linux isolé.
+  voir: pod-podspec-linux
+- terme: CNI
+  aussi: [plugin CNI, plugins CNI]
+  definition: L'interface standard par laquelle le container runtime branche un Pod au réseau. Le plugin CNI, un exécutable fourni par un éditeur réseau, pose dans le Pod une interface, une adresse et des routes.
+  voir: svc-modele-reseau-cni
+- terme: CSI
+  aussi: [Container Storage Interface]
+  definition: L'interface standard par laquelle Kubernetes pilote un stockage externe. Le fournisseur livre un pilote qui crée les volumes, les attache aux nœuds et les monte dans les Pods.
+  voir: sto-csi-architecture
+- terme: CoreDNS
+  definition: Le serveur DNS du cluster. Il surveille l'API et répond aux noms des Services, comme web.mon-namespace.svc.cluster.local, puis transmet les autres noms au résolveur du nœud.
+  voir: svc-dns-noms
+- terme: kubeadm
+  definition: L'outil d'installation officiel de Kubernetes. Il génère les certificats, lance les composants du control plane en static Pods et fait rejoindre le cluster aux autres machines.
+  voir: ops-kubeadm-init-join
+- terme: nœud
+  aussi: [nœuds]
+  definition: Une machine du cluster, physique ou virtuelle, sur laquelle tournent un kubelet et les conteneurs des Pods. Elle est représentée dans l'API par un objet Node.
+  voir: arch-composants
+- terme: contrôleur
+  aussi: [contrôleurs]
+  definition: Un programme qui surveille des objets de l'API et agit pour que l'état réel rejoigne l'état demandé dans leur spec. Le contrôleur de ReplicaSets, par exemple, crée ou supprime des Pods jusqu'au nombre voulu.
+  voir: [arch-reconciliation, ext-controleur]
+
+# Mécanismes de l'API
+- terme: réconciliation
+  aussi: [boucle de réconciliation, boucles de réconciliation]
+  definition: Le travail d'un contrôleur, qui compare sans fin l'état voulu et l'état réel et agit pour réduire l'écart. Il décide d'après l'état présent et non d'après les événements, ce qui lui permet de réparer même ce qu'il n'a pas vu passer.
+  voir: arch-reconciliation
+- terme: déclaratif
+  aussi: [déclarative]
+  definition: Une façon de travailler où l'on décrit l'état voulu, par exemple trois réplicas de telle image, plutôt que la suite d'actions pour y arriver. Kubernetes enregistre cette description et des contrôleurs corrigent en continu l'écart.
+  voir: arch-declaratif
+- terme: watch
+  aussi: [watches]
+  definition: Une requête HTTP longue par laquelle un client demande à l'API server de lui envoyer chaque changement d'un type d'objet. Le client liste d'abord les objets, puis reçoit les ajouts, modifications et suppressions dans l'ordre.
+  voir: arch-watch
+- terme: informer
+  aussi: [informers]
+  definition: La pièce d'un contrôleur qui liste puis surveille un type d'objet et en garde une copie locale à jour. Le contrôleur lit cette copie au lieu d'interroger l'API server à chaque fois.
+  voir: ext-controleur
+- terme: resourceVersion
+  definition: Un numéro que porte chaque objet et qui change à chaque écriture. Il sert à reprendre un watch là où il s'était arrêté et à refuser l'écriture d'un client qui travaille sur une version périmée.
+  voir: [arch-concurrence-optimiste, arch-watch]
+- terme: concurrence optimiste
+  definition: La façon dont l'API évite qu'un client écrase en silence le travail d'un autre, sans poser de verrou. Une écriture qui part d'une version périmée de l'objet est refusée par un conflit, et le client doit relire puis réessayer.
+  voir: arch-concurrence-optimiste
+- terme: Server-Side Apply
+  aussi: [SSA]
+  definition: Le mode d'apply où l'API server fusionne lui-même les changements et note quel client possède chaque champ. Celui qui modifie un champ possédé par un autre reçoit un conflit au lieu de l'écraser.
+  voir: ext-ssa
+- terme: quorum
+  definition: La majorité des membres d'etcd, par exemple deux sur trois, qui doit enregistrer une écriture pour qu'elle soit validée. Sans quorum, etcd n'accepte plus d'écriture, d'où un nombre impair de membres.
+  voir: [arch-etcd-quorum, ops-etcd-perte-quorum]
+- terme: Lease
+  aussi: [Leases]
+  definition: Un objet de l'API qui sert de bail. Le composant qui le détient le renouvelle toutes les quelques secondes, et s'il cesse, un autre exemplaire prend sa place, ce qui garantit qu'un seul travaille à la fois.
+  voir: arch-leader-election
+- terme: leader election
+  aussi: [élection de leader]
+  definition: Le mécanisme par lequel plusieurs exemplaires d'un composant, comme le scheduler, désignent le seul qui travaille. Ils se disputent un objet Lease, et si le leader cesse de le renouveler, un autre prend la relève.
+  voir: arch-leader-election
+- terme: namespace
+  aussi: [namespaces]
+  definition: Un espace de noms dans le cluster, qui permet à deux équipes d'avoir chacune un objet du même nom. C'est l'unité où s'accrochent droits, quotas et politiques réseau, mais seul il n'isole ni le réseau ni les machines.
+  voir: arch-namespaces
+- terme: label
+  aussi: [labels]
+  definition: Une paire clé-valeur posée sur un objet pour l'identifier et le regrouper, comme app=web. Les selectors s'appuient sur les labels pour relier les objets entre eux.
+  voir: arch-labels-annotations
+- terme: selector
+  aussi: [selectors, sélecteur, sélecteurs]
+  definition: Une requête sur les labels qui désigne un ensemble d'objets. C'est par elle qu'un Service trouve ses Pods et qu'un ReplicaSet compte les siens, et le résultat est réévalué en permanence.
+  voir: arch-labels-annotations
+- terme: annotation
+  aussi: [annotations]
+  definition: Une paire clé-valeur posée sur un objet pour porter une information libre destinée aux outils et aux humains, comme un numéro de build. Contrairement à un label, aucun selector ne peut la lire.
+  voir: arch-labels-annotations
+- terme: admission
+  aussi: [contrôle d'admission, admission controller, admission controllers]
+  definition: La dernière étape d'une écriture dans l'API server, après l'authentification et l'autorisation, et avant l'enregistrement dans etcd. Des modules y examinent l'objet complet, le modifient d'abord, puis l'acceptent ou le refusent.
+  voir: sec-admission-controllers
+- terme: webhook d'admission
+  aussi: [webhooks d'admission]
+  definition: Un serveur HTTPS que l'API server appelle pendant une écriture pour qu'il modifie ou refuse l'objet. S'il tombe en panne, il peut bloquer les écritures sur l'API, selon sa politique d'échec.
+  voir: ext-webhooks
+- terme: ValidatingAdmissionPolicy
+  definition: Une règle d'admission écrite dans un langage d'expressions, CEL, et évaluée dans l'API server lui-même. Elle remplace un webhook de validation sans serveur à maintenir ni appel réseau.
+  voir: sec-validating-admission-policy
+- terme: RBAC
+  definition: Le système de droits de Kubernetes. Des rôles listent des verbes autorisés sur des ressources, et des liaisons les attribuent à des utilisateurs, des groupes ou des ServiceAccounts, dans un namespace ou dans tout le cluster.
+  voir: acc-rbac-objets
+- terme: ClusterRole
+  aussi: [ClusterRoles]
+  definition: Un rôle RBAC qui n'appartient à aucun namespace. Il peut être lié dans un seul namespace par un RoleBinding, ou dans tout le cluster par un ClusterRoleBinding.
+  voir: acc-rbac-objets
+- terme: RoleBinding
+  aussi: [RoleBindings]
+  definition: L'objet RBAC qui accorde un rôle à des utilisateurs, des groupes ou des ServiceAccounts, dans son seul namespace.
+  voir: acc-rbac-objets
+- terme: ClusterRoleBinding
+  aussi: [ClusterRoleBindings]
+  definition: L'objet RBAC qui accorde un ClusterRole à des utilisateurs, des groupes ou des ServiceAccounts dans tout le cluster.
+  voir: acc-rbac-objets
+- terme: ServiceAccount
+  aussi: [ServiceAccounts, compte de service, comptes de service]
+  definition: L'identité d'un programme auprès de l'API server, rangée dans un namespace. Chaque Pod tourne sous un ServiceAccount et reçoit un jeton pour s'authentifier, mais le compte n'a aucun droit tant qu'on ne lui lie pas un rôle.
+  voir: acc-serviceaccount
+- terme: journal d'audit
+  aussi: [audit log]
+  definition: Le journal où l'API server peut écrire, pour chaque requête, qui a fait quoi, sur quel objet et avec quelle réponse. Il reste désactivé tant qu'on ne lui donne pas une politique d'audit.
+  voir: acc-audit
+- terme: finalizer
+  aussi: [finalizers]
+  definition: Une clé inscrite sur un objet qui empêche sa suppression tant qu'un contrôleur n'a pas fait son nettoyage et retiré la clé. Un objet bloqué en Terminating attend en général un finalizer.
+  voir: ext-finalizers
+- terme: garbage collector
+  definition: Le contrôleur du control plane qui supprime les objets dépendants quand leur propriétaire disparaît, en suivant leurs ownerReferences. C'est lui qui supprime les Pods d'un Deployment supprimé.
+  voir: wl-garbage-collection
+- terme: ownerReferences
+  aussi: [ownerReference]
+  definition: Le champ qui désigne, dans un objet créé par un contrôleur, son propriétaire. Le garbage collector s'en sert pour supprimer les dépendants avec leur propriétaire.
+  voir: wl-garbage-collection
+- terme: CRD
+  aussi: [CRDs, CustomResourceDefinition, CustomResourceDefinitions]
+  definition: Un objet qui ajoute à l'API un nouveau type d'objet, servi et stocké comme un type natif. Une CRD ne fait que stocker et valider ses objets, il faut un contrôleur pour leur donner un effet.
+  voir: ext-crd
+- terme: ressource personnalisée
+  aussi: [ressources personnalisées, custom resource, custom resources]
+  definition: Un objet d'un type ajouté à l'API par une CRD, comme une Application d'Argo CD. On le manipule avec kubectl comme un objet natif.
+  voir: ext-crd
+- terme: operator
+  aussi: [operators]
+  definition: Un contrôleur qui gère une application à travers une ressource personnalisée et fait ce qu'un administrateur ferait, comme sauvegarder ou enchaîner une montée de version. On en a besoin surtout pour les systèmes à état.
+  voir: ext-operator
+- terme: API Priority and Fairness
+  aussi: [APF]
+  definition: Le mécanisme qui répartit la capacité de l'API server entre des niveaux de priorité isolés. Un client trop bavard attend ou reçoit un refus sans priver les kubelets ni les contrôleurs.
+  voir: ext-apf
+
+# Pods et conteneurs
+- terme: Pod
+  aussi: [Pods]
+  definition: La plus petite unité que Kubernetes place et fait tourner, un ou plusieurs conteneurs qui partagent une adresse IP et peuvent partager des volumes. Il se place sur un nœud en un bloc et disparaît d'un bloc.
+  voir: pod-definition
+- terme: sandbox
+  definition: L'environnement d'un Pod créé avant ses conteneurs, avec son namespace réseau et son adresse IP. Il est tenu par un petit conteneur caché, pause, que les conteneurs du Pod rejoignent.
+  voir: pod-podspec-linux
+- terme: init container
+  aussi: [init containers]
+  definition: Un conteneur qui s'exécute jusqu'au bout avant les conteneurs applicatifs, un par un et dans l'ordre. Il sert à préparer, par exemple attendre une dépendance ou appliquer une migration.
+  voir: pod-init-sidecar
+- terme: sidecar
+  aussi: [sidecars]
+  definition: Un conteneur auxiliaire qui tourne pendant toute la vie du Pod à côté de l'application, comme un proxy ou un collecteur de logs. Un sidecar natif se déclare parmi les init containers avec restartPolicy Always.
+  voir: pod-init-sidecar
+- terme: static Pod
+  aussi: [static Pods]
+  definition: Un Pod que le kubelet lance à partir d'un fichier local, sans passer par l'API server ni le scheduler. C'est ainsi que tournent les composants du control plane installés par kubeadm.
+  voir: pod-static
+- terme: mirror Pod
+  aussi: [mirror Pods]
+  definition: La copie en lecture seule qu'un kubelet crée dans l'API pour rendre visible un static Pod. La modifier ou la supprimer ne change rien au Pod réel.
+  voir: pod-static
+- terme: probe
+  aussi: [probes, sonde, sondes]
+  definition: Un test que le kubelet exécute régulièrement sur un conteneur. Il en existe trois, la startup, la liveness et la readiness probe, qui répondent chacune à une question différente.
+  voir: pod-probes
+- terme: readiness probe
+  aussi: [readiness, sonde de readiness]
+  definition: La sonde qui demande si un conteneur peut recevoir du trafic maintenant. Un échec retire le Pod des Services sans rien redémarrer.
+  voir: pod-probes
+- terme: liveness probe
+  aussi: [liveness]
+  definition: La sonde qui demande si le processus est bloqué sans espoir. Des échecs répétés font tuer puis redémarrer le conteneur.
+  voir: pod-probes
+- terme: startup probe
+  definition: La sonde qui demande si l'application a fini de démarrer. Tant qu'elle n'a pas réussi, les deux autres sont suspendues.
+  voir: pod-probes
+- terme: restartPolicy
+  definition: Le champ du Pod qui dit au kubelet quoi faire quand un conteneur se termine, Always, OnFailure ou Never. Le redémarrage se fait sur place, dans le même Pod.
+  voir: pod-crashloopbackoff
+- terme: CrashLoopBackOff
+  definition: L'état d'un conteneur qui a échoué plusieurs fois et que le kubelet attend de relancer, avec un délai qui double jusqu'à cinq minutes. La cause est dans le code de sortie et les logs de l'exécution précédente.
+  voir: [pod-crashloopbackoff, dbg-crashloopbackoff]
+- terme: ImagePullBackOff
+  definition: L'état d'un conteneur dont l'image n'a pas pu être téléchargée, et dont le kubelet espace les nouvelles tentatives.
+  voir: dbg-imagepullbackoff
+- terme: délai de grâce
+  definition: Le temps laissé à un conteneur pour s'arrêter proprement après SIGTERM, trente secondes par défaut. À l'expiration, le kubelet le fait tuer par SIGKILL.
+  voir: pod-suppression
+- terme: preStop
+  definition: Une action que le kubelet exécute quand il arrête un conteneur, avant d'envoyer SIGTERM. Sa durée est prise sur le délai de grâce.
+  voir: pod-hooks
+- terme: Downward API
+  definition: Le mécanisme par lequel le kubelet transmet à un conteneur des informations sur son propre Pod, comme son nom, son namespace ou ses limites, en variables d'environnement ou en fichiers.
+  voir: cfg-downward-api
+- terme: volume projeté
+  aussi: [volumes projetés]
+  definition: Un volume qui réunit plusieurs sources, comme un ConfigMap, un Secret et un jeton de compte de service, dans un seul dossier du conteneur.
+  voir: cfg-volumes-projetes
+- terme: securityContext
+  definition: La partie du manifeste qui fixe les privilèges d'un Pod ou d'un conteneur, par exemple l'utilisateur, les capabilities ou le profil seccomp.
+  voir: sec-securitycontext
+- terme: capabilities
+  definition: Les morceaux du pouvoir de root sous Linux, une quarantaine, que le noyau accorde séparément. Le container runtime n'en donne qu'une partie à un conteneur, et le securityContext peut en retirer ou en ajouter.
+  voir: sec-capabilities-host
+- terme: seccomp
+  definition: Un mécanisme du noyau Linux qui filtre les appels système qu'un processus a le droit de faire. Sans réglage, un Pod tourne sans aucun filtre seccomp.
+  voir: sec-seccomp-apparmor
+- terme: AppArmor
+  definition: Un mécanisme du noyau Linux qui restreint, programme par programme, l'accès aux fichiers, au réseau et aux capabilities, même pour root.
+  voir: sec-seccomp-apparmor
+- terme: Pod Security Admission
+  aussi: [PSA, Pod Security Standards]
+  definition: L'admission controller intégré qui fait respecter trois profils de sécurité des Pods, privileged, baseline et restricted. Il se règle par des labels sur le namespace et vérifie sans rien corriger.
+  voir: sec-pod-security-admission
+- terme: user namespace
+  aussi: [user namespaces]
+  definition: Une cloison du noyau Linux qui traduit les identifiants d'utilisateur. Le root d'un conteneur y devient un utilisateur sans privilège sur le nœud.
+  voir: sec-user-namespaces
+- terme: cgroup
+  aussi: [cgroups]
+  definition: Un mécanisme du noyau Linux qui regroupe des processus et plafonne leurs ressources. Les limits d'un conteneur deviennent les réglages de son cgroup, comme cpu.max et memory.max.
+  voir: [pod-podspec-linux, res-requests-limits]
+
+# Ressources
+- terme: request
+  aussi: [requests]
+  definition: La quantité de CPU ou de mémoire réservée pour un conteneur. Le scheduler s'en sert pour placer le Pod, sans regarder la consommation réelle.
+  voir: res-requests-limits
+- terme: limit
+  aussi: [limits]
+  definition: Le plafond de CPU ou de mémoire appliqué par le noyau à un conteneur qui tourne. Au-delà, le conteneur est ralenti pour le CPU et tué pour la mémoire.
+  voir: res-requests-limits
+- terme: QoS
+  aussi: [classe de QoS, classes de QoS]
+  definition: La classe de qualité de service d'un Pod, Guaranteed, Burstable ou BestEffort, calculée d'après ses requests et ses limits. Quand le nœud manque de ressources, les BestEffort sont sacrifiés les premiers.
+  voir: res-qos
+- terme: throttling
+  definition: La suspension des processus d'un conteneur qui a consommé son quota de CPU pour la période en cours. L'application ralentit sans qu'aucun événement Kubernetes ne le signale.
+  voir: [res-throttling-oom, dbg-throttling-cpu]
+- terme: OOM killer
+  aussi: [OOM]
+  definition: Le mécanisme du noyau Linux qui tue des processus quand la mémoire manque, dans un cgroup ou sur toute la machine. Un conteneur ainsi tué au-delà de sa limit est noté OOMKilled.
+  voir: res-memoire-oom-swap
+- terme: OOMKilled
+  definition: La raison notée par le kubelet quand le noyau a tué un conteneur qui dépassait sa limit de mémoire, avec le code de sortie 137.
+  voir: [res-throttling-oom, dbg-oomkilled-codes-sortie]
+- terme: éviction
+  aussi: [évictions, évincé, évincés, évince]
+  definition: Le retrait d'un Pod de son nœud, soit par le kubelet quand le nœud manque de ressources, soit à la demande d'un outil comme kubectl drain. Le Pod n'est pas redémarré sur place, son contrôleur le recrée ailleurs.
+  voir: [res-eviction, sched-cordon-drain]
+- terme: allocatable
+  definition: La part d'un nœud offerte aux Pods, sa capacité moins ce qui est réservé au système et le seuil d'éviction. Le scheduler ne place rien au-delà.
+  voir: res-eviction
+- terme: LimitRange
+  definition: Un objet de namespace qui donne des requests et des limits par défaut aux conteneurs qui n'en ont pas, et refuse ceux qui sortent d'un minimum ou d'un maximum.
+  voir: res-limitrange-quota
+- terme: ResourceQuota
+  aussi: [ResourceQuotas]
+  definition: Un objet de namespace qui plafonne la somme des ressources ou le nombre d'objets de tout le namespace.
+  voir: res-limitrange-quota
+- terme: HorizontalPodAutoscaler
+  aussi: [HPA]
+  definition: Le contrôleur qui règle le nombre de réplicas d'un Deployment ou d'un StatefulSet d'après une métrique, souvent le CPU rapporté à la request.
+  voir: res-hpa
+- terme: VerticalPodAutoscaler
+  aussi: [VPA]
+  definition: Un composant à installer qui mesure la consommation réelle des conteneurs et ajuste leurs requests. Il règle la taille des Pods, là où le HPA règle leur nombre.
+  voir: res-vpa
+- terme: KEDA
+  definition: Un operator qui transforme des sources d'événements, comme la longueur d'une file, en métriques pour le HPA, ce qui permet de descendre un workload à zéro Pod.
+  voir: res-keda
+- terme: Cluster Autoscaler
+  definition: Un autoscaler de nœuds qui agrandit ou réduit des groupes de machines identiques quand des Pods ne trouvent pas de place.
+  voir: res-ca-karpenter
+- terme: Karpenter
+  definition: Un autoscaler de nœuds qui choisit pour chaque lot de Pods en attente le type de machine qui convient, sans groupes préconfigurés.
+  voir: res-ca-karpenter
+
+# Scheduling
+- terme: taint
+  aussi: [taints]
+  definition: Une marque posée sur un nœud qui repousse les Pods, sauf ceux qui la tolèrent. Elle sert à réserver des nœuds ou à écarter un nœud en mauvais état.
+  voir: sched-taints-tolerations
+- terme: toleration
+  aussi: [tolerations]
+  definition: Une déclaration écrite dans un Pod qui lui permet d'ignorer un taint précis. Elle autorise le nœud sans y envoyer le Pod.
+  voir: sched-taints-tolerations
+- terme: nodeSelector
+  definition: Le champ d'un Pod qui liste des labels qu'un nœud doit tous porter pour l'accueillir.
+  voir: sched-nodeselector
+- terme: node affinity
+  definition: Une règle de placement qui choisit des nœuds d'après leurs labels, de façon obligatoire ou simplement préférée.
+  voir: sched-node-affinity
+- terme: pod affinity
+  aussi: [anti-affinity, anti-affinité]
+  definition: Une règle qui place un Pod près des Pods portant tel label, ou loin d'eux pour l'anti-affinity, dans le même nœud ou la même zone.
+  voir: sched-pod-affinity
+- terme: topologySpreadConstraints
+  definition: Le champ d'un Pod qui répartit les réplicas entre zones ou nœuds en bornant l'écart toléré entre le domaine le plus chargé et le moins chargé.
+  voir: sched-topology-spread
+- terme: PriorityClass
+  aussi: [PriorityClasses]
+  definition: Un objet qui associe un nom à une priorité entière. Les Pods prioritaires passent en premier dans la file du scheduler et peuvent préempter des Pods moins prioritaires.
+  voir: sched-priorite-preemption
+- terme: préemption
+  definition: La suppression par le scheduler de Pods moins prioritaires pour faire de la place à un Pod plus prioritaire qui ne trouve aucun nœud.
+  voir: sched-priorite-preemption
+- terme: PodDisruptionBudget
+  aussi: [PodDisruptionBudgets, PDB, PDBs]
+  definition: Un objet qui borne le nombre de Pods d'une application qu'on peut évincer volontairement en même temps, par exemple pendant un drain. Il ne protège ni d'une panne de nœud ni d'un rollout.
+  voir: sched-pdb
+- terme: drain
+  aussi: [kubectl drain]
+  definition: La commande qui vide un nœud avant une maintenance. Elle le marque non ordonnançable, puis évince chacun de ses Pods en respectant les PodDisruptionBudgets.
+  voir: sched-cordon-drain
+- terme: cordon
+  aussi: [kubectl cordon]
+  definition: La commande qui marque un nœud non ordonnançable. Le scheduler n'y place plus rien, mais les Pods en place ne bougent pas.
+  voir: sched-cordon-drain
+- terme: Pending
+  definition: L'état d'un objet qui attend encore quelque chose. Un Pod Pending n'est pas entièrement créé, le plus souvent parce qu'aucun nœud ne peut l'accueillir, et un PVC Pending attend son volume.
+  voir: [sched-pod-pending, sto-pvc-bloque]
+
+# Workloads
+- terme: Deployment
+  aussi: [Deployments]
+  definition: L'objet qu'on écrit pour faire tourner des Pods interchangeables. Il crée un ReplicaSet par version du modèle de Pod et règle leur taille pour passer d'une version à la suivante.
+  voir: wl-deployment-replicaset-pod
+- terme: ReplicaSet
+  aussi: [ReplicaSets]
+  definition: L'objet qui garde en vie un nombre fixe de Pods identiques, en recréant ceux qui manquent. Il est créé par un Deployment et presque jamais écrit à la main.
+  voir: wl-deployment-replicaset-pod
+- terme: StatefulSet
+  aussi: [StatefulSets]
+  definition: L'objet qui donne à chaque Pod une identité stable, un nom numéroté, un nom DNS et son propre volume, et qui les crée et les met à jour un par un dans l'ordre.
+  voir: wl-statefulset
+- terme: DaemonSet
+  aussi: [DaemonSets]
+  definition: L'objet qui maintient un Pod sur chaque nœud éligible, par exemple un collecteur de logs ou un agent réseau.
+  voir: wl-daemonset
+- terme: CronJob
+  aussi: [CronJobs]
+  definition: L'objet qui crée un Job à chaque échéance d'un horaire, à la manière de cron.
+  voir: wl-cronjob
+- terme: rollout
+  aussi: [rollouts]
+  definition: Le passage d'un Deployment d'une version du modèle de Pod à la suivante. Il avance au rythme des nouveaux Pods qui deviennent prêts.
+  voir: [wl-rolling-update, wl-rollout-bloque]
+- terme: rolling update
+  aussi: [rolling updates]
+  definition: La stratégie de mise à jour qui remplace les Pods par petits pas, bornés par maxSurge et maxUnavailable, sans arrêter tout le service.
+  voir: wl-rolling-update
+- terme: rollback
+  aussi: [rollbacks]
+  definition: Le retour à une version précédente. Pour un Deployment, il recopie le modèle de Pod d'un ancien ReplicaSet, ce qui déclenche un rolling update ordinaire.
+  voir: [wl-rollback, pkg-etat-release]
+- terme: canary
+  definition: Une stratégie de déploiement qui envoie d'abord une petite part du trafic à la nouvelle version, puis l'augmente si tout va bien.
+  voir: wl-strategies-deploiement
+
+# Réseau
+- terme: ClusterIP
+  definition: L'adresse virtuelle interne d'un Service, joignable seulement depuis le cluster. C'est le type de Service par défaut.
+  voir: svc-types
+- terme: NodePort
+  definition: Le type de Service qui ouvre le même port sur chaque nœud, entre 30000 et 32767 par défaut.
+  voir: svc-types
+- terme: LoadBalancer
+  definition: Le type de Service qui demande au fournisseur de cloud un load balancer externe renvoyant vers les nœuds.
+  voir: svc-types
+- terme: Service headless
+  aussi: [Services headless, headless]
+  definition: Un Service sans adresse virtuelle, dont le DNS renvoie directement les adresses des Pods prêts. Il donne à chaque Pod d'un StatefulSet un nom DNS stable.
+  voir: svc-headless
+- terme: EndpointSlice
+  aussi: [EndpointSlices]
+  definition: L'objet où le control plane écrit les adresses des Pods qui correspondent au sélecteur d'un Service, chacune avec son état prêt ou non. kube-proxy ne route que vers les adresses prêtes.
+  voir: svc-endpointslice
+- terme: Ingress
+  definition: Un objet qui décrit des règles de routage HTTP, tel nom d'hôte et tel chemin vers tel Service. Il ne fait rien sans un ingress controller installé.
+  voir: net-ingress-controleur
+- terme: ingress controller
+  aussi: [ingress controllers]
+  definition: Un reverse proxy accompagné d'un contrôleur qui lit les Ingress dans l'API et reconfigure le proxy à chaque changement. Kubernetes n'en livre aucun.
+  voir: net-ingress-controleur
+- terme: Gateway API
+  definition: L'API qui succède à Ingress et découpe l'entrée du trafic en GatewayClass, Gateway et routes, chacune tenue par un rôle différent.
+  voir: net-gateway-api
+- terme: HTTPRoute
+  aussi: [HTTPRoutes]
+  definition: L'objet de Gateway API qui décrit le routage HTTP vers des Services et s'attache à une Gateway.
+  voir: net-gateway-api
+- terme: NetworkPolicy
+  aussi: [NetworkPolicies]
+  definition: Une liste d'autorisations réseau qui vise des Pods par leurs labels. Un Pod sélectionné n'accepte plus que ce qu'une politique autorise, à condition que le plugin réseau l'applique.
+  voir: net-networkpolicy-defaut
+- terme: service mesh
+  definition: Une couche de proxys placés sur le trajet des appels entre services, pilotés par leur propre control plane. Elle apporte le TLS mutuel, des autorisations et des métriques sans toucher au code.
+  voir: net-service-mesh
+- terme: conntrack
+  definition: Le suivi de connexions du noyau Linux. Il mémorise la traduction d'adresse choisie pour une connexion vers un Service et l'applique aux paquets suivants.
+  voir: svc-kube-proxy
+
+# Configuration et stockage
+- terme: ConfigMap
+  aussi: [ConfigMaps]
+  definition: Un objet qui range des paires clé-valeur de configuration non confidentielle, consommées par un Pod en variables d'environnement ou en fichiers.
+  voir: cfg-configmap-ou-secret
+- terme: PersistentVolume
+  aussi: [PersistentVolumes, PV, PVs]
+  definition: Un objet du cluster qui représente un espace de stockage réel, un disque ou un partage réseau, et dit comment le monter.
+  voir: sto-pv-pvc-storageclass
+- terme: PersistentVolumeClaim
+  aussi: [PersistentVolumeClaims, PVC, PVCs]
+  definition: La demande de stockage d'un utilisateur, une taille et un mode d'accès dans un namespace. Kubernetes la lie à un PersistentVolume, et le Pod ne cite que la demande.
+  voir: sto-pv-pvc-storageclass
+- terme: StorageClass
+  aussi: [StorageClasses]
+  definition: Un objet qui décrit une catégorie de stockage et nomme le programme qui fabrique un PersistentVolume à la demande.
+  voir: sto-pv-pvc-storageclass
+- terme: emptyDir
+  definition: Un volume vide créé quand le Pod arrive sur un nœud, qui survit aux redémarrages des conteneurs et disparaît avec le Pod.
+  voir: sto-ephemere-persistant
+- terme: hostPath
+  definition: Un volume qui monte un répertoire du nœud dans le conteneur. Il ouvre le disque du nœud au conteneur et ne suit pas le Pod sur un autre nœud.
+  voir: [sto-ephemere-persistant, sec-capabilities-host]
+- terme: reclaim policy
+  aussi: [politique de récupération]
+  definition: Le réglage d'un PersistentVolume qui décide du sort du stockage quand sa demande est supprimée, Delete pour l'effacer ou Retain pour le garder.
+  voir: sto-reclaim-policy
+
+# Outils
+- terme: kubeconfig
+  definition: Le fichier qui dit à kubectl ou à un composant quel cluster joindre et avec quelle identité.
+  voir: ops-kubeadm-init-join
+- terme: Helm
+  definition: Le gestionnaire de paquets de Kubernetes. Il installe des charts paramétrés par des values et garde l'historique de chaque installation.
+  voir: pkg-chart-release-values
+- terme: chart
+  aussi: [charts]
+  definition: Un paquet Helm, un dossier de manifestes écrits sous forme de modèles avec des valeurs par défaut pour leurs paramètres.
+  voir: pkg-chart-release-values
+- terme: release
+  aussi: [releases]
+  definition: Une installation nommée d'un chart Helm dans un namespace, avec son propre historique de révisions.
+  voir: [pkg-chart-release-values, pkg-etat-release]
+- terme: values
+  definition: Les paramètres d'un chart Helm, avec des valeurs par défaut que l'on surcharge à l'installation.
+  voir: pkg-chart-release-values
+- terme: Kustomize
+  definition: Un outil intégré à kubectl qui transforme des manifestes complets sans modèle, par des overlays qui ne contiennent que les changements.
+  voir: pkg-kustomize-base-overlay
+- terme: overlay
+  aussi: [overlays]
+  definition: Un dossier Kustomize qui référence une base et lui applique les modifications d'un environnement, comme un namespace ou des patches.
+  voir: pkg-kustomize-base-overlay
+- terme: GitOps
+  definition: Une façon d'exploiter où l'état voulu est décrit dans un dépôt Git et où un agent installé dans le cluster le fait respecter en continu.
+  voir: gitops-principes
+- terme: Argo CD
+  definition: Un outil GitOps installé dans le cluster, qui compare les manifestes d'un dépôt Git à l'état réel et applique la différence.
+  voir: gitops-architecture
+- terme: ApplicationSet
+  aussi: [ApplicationSets]
+  definition: Une ressource d'Argo CD qui génère une Application par élément d'une liste, par exemple par dossier d'un dépôt ou par cluster.
+  voir: gitops-app-of-apps-applicationset
+- terme: OutOfSync
+  definition: L'état d'une Application Argo CD dont les objets du cluster diffèrent des manifestes de Git.
+  voir: gitops-application-etats
+- terme: self-heal
+  aussi: [selfHeal]
+  definition: L'option d'Argo CD qui resynchronise aussi quand l'écart vient d'une modification faite à la main dans le cluster.
+  voir: gitops-auto-sync

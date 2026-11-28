@@ -1,0 +1,19 @@
+<header class="top" data-mode="{{ target }}">
+  <div class="top-in">
+    <a class="brand" href="{{ url('accueil') }}" aria-label="kubebank, accueil"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>kube<b>bank</b></span></a>
+    <nav class="nav" aria-label="Navigation principale">
+      <a href="{{ url('accueil') }}" data-nav="accueil">Chapitres</a>
+      <a href="{{ url('questions') }}" data-nav="questions">Toutes les questions</a>
+      <a href="{{ url('entretiens') }}" data-nav="entretiens">Entretiens blancs</a>
+      <a href="{{ url('simulateur') }}" data-nav="simulateur">Simulateur</a>
+{% if book.glossaire.entries %}
+      <a href="{{ url('glossaire') }}" data-nav="glossaire">Glossaire</a>
+{% endif %}
+      <a href="{{ url('methode') }}" data-nav="methode">Méthode</a>
+      <a href="{{ url('sources') }}" data-nav="sources">Sources</a>
+    </nav>
+{% if target == 'site' %}
+    <button type="button" class="theme" id="kb-theme" aria-label="Basculer entre thème clair et thème sombre">◐</button>
+{% endif %}
+  </div>
+</header>

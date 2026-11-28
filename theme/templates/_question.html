@@ -1,0 +1,42 @@
+<article class="q" id="q-{{ q.id }}" data-qid="{{ q.id }}" data-level="{{ q.niveau }}">
+  <header class="stack">
+    <div class="q-meta">
+      <span class="q-num">{{ q.num }}</span>
+      {{ gauge(q.niveau) }}
+      <span>{{ q.niveau_nom }}</span>
+{% if q.verifie == 'cluster' %}
+      <span class="badge v-cluster" title="Les commandes et les sorties de cette réponse ont été relevées sur un cluster Kubernetes {{ book.k8s }}">rejoué sur cluster {{ book.k8s }}</span>
+{% else %}
+      <span class="badge" title="Cette réponse s'appuie sur la documentation officielle citée en sources">appuyé sur la documentation</span>
+{% endif %}
+      <span class="badge status" data-status-text></span>
+    </div>
+    <h2 class="q-title"><a href="{{ url(q.chapter.page, q.id) }}">{{ q.titre_html }}</a></h2>
+  </header>
+  <details class="q-answer">
+    <summary><span class="btn"></span><span class="hint">Réponds d'abord à voix haute, en deux minutes.</span></summary>
+    <div class="q-body">
+{% for s in q.sections %}
+      <section class="sec s-{{ s.key }}">
+        <h3>{{ s.titre }}</h3>
+        <div class="prose">{{ s.html|resolve }}</div>
+      </section>
+{% endfor %}
+      <section class="sec sources">
+        <h3>Sources</h3>
+        <ul>
+{% for s in q.sources %}
+          <li><a href="{{ s.url }}" rel="noopener">{{ s.url|replace('https://', '') }}</a><span>{{ s.note }}</span></li>
+{% endfor %}
+        </ul>
+      </section>
+      <div class="rate" data-rate="{{ q.id }}">
+        <span>Ta réponse à voix haute&nbsp;:</span>
+        <button type="button" class="btn" data-grade="ko">À revoir</button>
+        <button type="button" class="btn" data-grade="mid">Presque</button>
+        <button type="button" class="btn" data-grade="ok">Je savais</button>
+        <span class="said" data-said aria-live="polite"></span>
+      </div>
+    </div>
+  </details>
+</article>

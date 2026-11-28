@@ -1,0 +1,8 @@
+lab/bin/
+lab/kubeconfig
+lab/kubeconfig-*
+__pycache__/
+.venv/
+*.pyc
+.cache/
+dist/

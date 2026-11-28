@@ -1,0 +1,17 @@
+<header class="ch-head">
+  <h1>{{ p.titre }}</h1>
+{% if p.resume %}
+  <p class="lead">{{ p.resume }}</p>
+{% endif %}
+</header>
+<div class="prose">{{ p.html|resolve }}</div>
+{% if p.sources %}
+<section class="sec sources block">
+  <h3>Sources</h3>
+  <ul>
+{% for s in p.sources %}
+    <li><a href="{{ s.url }}" rel="noopener">{{ s.url|replace('https://', '') }}</a><span>{{ s.note }}</span></li>
+{% endfor %}
+  </ul>
+</section>
+{% endif %}

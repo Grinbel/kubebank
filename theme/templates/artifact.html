@@ -1,0 +1,17 @@
+<title>kubebank</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="{{ book.polices }}">
+<style>
+{{ css }}
+</style>
+{% include '_header.html' %}
+{% for s in sections %}
+<main class="page" id="{{ s.page }}" data-page="{{ s.page }}"{% if not loop.first %} hidden{% endif %}>
+{{ s.main }}
+</main>
+{% endfor %}
+{% include '_footer.html' %}
+<script type="application/json" id="kb-index">{{ index_json }}</script>
+<script>
+{{ js }}
+</script>

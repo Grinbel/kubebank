@@ -1,0 +1,14 @@
+<header class="ch-head">
+  <p class="eyebrow">Mise en situation</p>
+  <h1>Entretiens blancs</h1>
+  <p class="lead">Chaque entretien suit un vrai déroulé : le cadre du poste, les questions dans l'ordre, les relances, ce qu'une bonne réponse contient et ce qui alerte le jury.</p>
+</header>
+<ul class="cards">
+{% for it in interviews %}
+  <li class="card">
+    <div class="meta"><span>{{ 'mid-level' if it.profil == 'mid' else 'senior' }}</span><span>{{ it.duree }} min</span><span>{{ it.poste }}</span></div>
+    <h3><a href="{{ url(it.page) }}">{{ it.titre_html }}</a></h3>
+    <p>{{ it.resume }}</p>
+  </li>
+{% endfor %}
+</ul>
