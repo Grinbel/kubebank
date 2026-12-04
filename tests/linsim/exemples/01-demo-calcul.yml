@@ -1,0 +1,29 @@
+# Module d'exemple du moteur Linux (tests/linsim) : un exercice « calcul ». Pas un contenu publié.
+id: demo-calcul
+numero: 1
+titre: "Exemple : calculer un mode, un umask, un statut"
+resume: "Exemple de référence du type calcul pour le moteur Linux."
+exercices:
+  - id: modes-et-statuts
+    titre: "Modes, umask et statut"
+    type: calcul
+    types_erreur: [calcul-octal, umask, statut-sortie]
+    concept: |
+      Un mode se lit par blocs de trois bits : propriétaire, groupe, autres, précédés des trois bits spéciaux.
+    consigne: "Remplis les quatre champs."
+    visuel: {grille: "0755"}
+    champs:
+      - {id: a, libelle: "a) -rwsr-x--- en octal", question: mode-octal, entree: {symbolique: "-rwsr-x---"}, saisie: octal}
+      - {id: b, libelle: "b) 0640 comme ls -l", question: mode-symbolique, entree: {octal: "0640", type: f}, saisie: texte}
+      - {id: c, libelle: "c) open avec 0666 sous umask 0033", question: umask-resultat, entree: {demande: "0666", umask: "0033"}, saisie: octal}
+      - {id: d, libelle: "d) $? après un processus tué par SIGKILL", question: statut-sortie, entree: {fin: {signal: SIGKILL}}, saisie: nombre}
+    indices:
+      - "Chaque chiffre octal code une classe ; le chiffre de tête code les bits spéciaux."
+      - "Le umask retire des bits, il ne se soustrait pas."
+      - "Un processus tué par un signal rend au shell cent vingt-huit plus le numéro du signal."
+    solution: {a: "4750", b: "-rw-r-----", c: "0644", d: "137"}
+    erreurs_typiques:
+      - {nom: "setuid oublié", reponse: {a: "0750", b: "-rw-r-----", c: "0644", d: "137"}, code: CALC_OCTAL, ou: {id: a}}
+      - {nom: "umask soustrait", reponse: {a: "4750", b: "-rw-r-----", c: "0633", d: "137"}, code: CALC_UMASK, ou: {id: c}}
+      - {nom: "numéro du signal seul", reponse: {a: "4750", b: "-rw-r-----", c: "0644", d: "9"}, code: CALC_STATUT, ou: {id: d}}
+      - {nom: "bloc du groupe faux", reponse: {a: "4750", b: "-rw-rw----", c: "0644", d: "137"}, code: CALC_SYMBOLIQUE, ou: {id: b}}

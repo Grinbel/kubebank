@@ -1,0 +1,1072 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toutes les questions · Linux · sysbank</title>
+<meta name="description" content="Le système sur lequel tout tourne, des processus et des signaux jusqu&#39;à la mémoire, systemd, les permissions, le démarrage, les cgroups et le diagnostic de production, avec un simulateur qui montre où l&#39;on se trompe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=JetBrains+Mono:wght@400..700&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&amp;display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script>try{var s=localStorage,t=s.getItem("sysbank:theme");if(t===null&&s.getItem("kubebank:theme")){t=s.getItem("kubebank:theme");s.setItem("sysbank:theme",t)}if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-dom="linux" style="--dom-l:#c2410c;--dom-d:#fb923c">
+<header class="top" data-mode="site">
+  <div class="top-in">
+    <a class="brand" href="../index.html" aria-label="sysbank, portail"><span class="brand-mark" aria-hidden="true"><i style="--c:#1d4ed8;--cd:#8aabff"></i><i style="--c:#0b7468;--cd:#4fd1c0"></i><i style="--c:#c2410c;--cd:#fb923c"></i><i style="--c:#7c3aed;--cd:#b794f6"></i><i style="--c:#be123c;--cd:#fb7185"></i></span><span>sys<b>bank</b></span></a>
+    <nav class="tabs" aria-label="Domaines">
+      <a href="../kubernetes/index.html" data-tab="kubernetes" style="--c:#1d4ed8;--cd:#8aabff"><i aria-hidden="true"></i>Kubernetes</a>
+      <a href="../reseau/index.html" data-tab="reseau" style="--c:#0b7468;--cd:#4fd1c0"><i aria-hidden="true"></i>Réseau</a>
+      <a href="index.html" data-tab="linux" style="--c:#c2410c;--cd:#fb923c" aria-current="page"><i aria-hidden="true"></i>Linux</a>
+      <a href="../stockage/index.html" data-tab="stockage" style="--c:#7c3aed;--cd:#b794f6"><i aria-hidden="true"></i>Stockage<small>bientôt</small></a>
+      <a href="../securite/index.html" data-tab="securite" style="--c:#be123c;--cd:#fb7185"><i aria-hidden="true"></i>Sécurité<small>bientôt</small></a>
+    </nav>
+    <button type="button" class="theme" id="kb-theme" aria-label="Basculer entre thème clair et thème sombre"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+  </div>
+  <div class="subnav-row">
+    <nav class="nav" aria-label="Pages du domaine Linux">
+      <a href="index.html" data-nav="accueil">Chapitres</a>
+      <a href="questions.html" data-nav="questions">Toutes les questions</a>
+      <a href="labo.html" data-nav="labo">Simulateur Linux</a>
+      <a href="chaines.html" data-nav="chaines">Chaînes</a>
+      <a href="simulateur.html" data-nav="simulateur">Entretien simulé</a>
+      <a href="glossaire.html" data-nav="glossaire">Glossaire</a>
+      <a href="sources.html" data-nav="sources">Sources</a>
+    </nav>
+  </div>
+</header><main class="page" data-page="questions" data-domain="linux">
+<header class="ch-head">
+  <p class="eyebrow">Classement général</p>
+  <h1>Toutes les questions, par niveau</h1>
+  <p class="lead">Les 164 questions du domaine Linux, de la plus simple à la plus dure, tous chapitres confondus.</p>
+  <div class="filters">
+    <input type="search" data-kb="search" placeholder="Chercher un mot : OOM, systemd, inodes…" aria-label="Chercher dans les questions">
+    <div class="chips" role="group" aria-label="Filtrer par niveau">
+      <button type="button" class="chip" data-level-chip="1" aria-pressed="false"><span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span> 1</button>
+      <button type="button" class="chip" data-level-chip="2" aria-pressed="false"><span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span> 2</button>
+      <button type="button" class="chip" data-level-chip="3" aria-pressed="false"><span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span> 3</button>
+      <button type="button" class="chip" data-level-chip="4" aria-pressed="false"><span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span> 4</button>
+      <button type="button" class="chip" data-level-chip="5" aria-pressed="false"><span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span> 5</button>
+    </div>
+    <select data-kb="chapter" aria-label="Filtrer par chapitre">
+      <option value="">Tous les chapitres</option>
+      <option value="c-01-processus-signaux">1. Processus et signaux : fork, exec, états, zombies</option>
+      <option value="c-02-descripteurs-tubes-es">2. Descripteurs, tubes et entrées-sorties</option>
+      <option value="c-03-fichiers-inodes-montages">3. Système de fichiers : inodes, liens et montages</option>
+      <option value="c-04-permissions-identites">4. Permissions, utilisateurs, sudo et capabilities</option>
+      <option value="c-05-memoire">5. Mémoire : mémoire virtuelle, cache, swap et OOM</option>
+      <option value="c-06-systemd-journald">6. systemd et journald : unités, dépendances, journaux</option>
+      <option value="c-07-demarrage-noyau">7. Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg</option>
+      <option value="c-08-cgroups-namespaces">8. cgroups v2 et namespaces : ce qu&#39;est un conteneur</option>
+      <option value="c-09-performance">9. Ordonnancement et performance : load average, USE, outils</option>
+      <option value="c-10-disques-es">10. Disques et entrées-sorties vus du système</option>
+      <option value="c-11-shell-outils">11. Shell et outils du quotidien</option>
+      <option value="c-12-depannage-linux">12. Dépannage Linux en production</option>
+    </select>
+    <select data-kb="status" aria-label="Filtrer par état">
+      <option value="">Tous les états</option>
+      <option value="new">Jamais notée</option>
+      <option value="due">À revoir</option>
+      <option value="ok">Acquise</option>
+    </select>
+  </div>
+  <p class="count" data-kb="count" aria-live="polite">164 questions</p>
+</header>
+<ol class="rank" data-kb="rank">
+  <li data-qid="proc-etats" data-level="1" data-chapter="c-01-processus-signaux" data-text="que veulent dire r, s, d, t et z dans la colonne stat de ps ? processus ps etats">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.01</span>
+    <a href="c-01-processus-signaux.html#q-proc-etats">Que veulent dire R, S, D, T et Z dans la colonne STAT de <code>ps</code> ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Fondamentaux</span>
+  </li>
+  <li data-qid="proc-fork-exec" data-level="1" data-chapter="c-01-processus-signaux" data-text="comment un shell lance-t-il une commande ? processus fork execve wait">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.02</span>
+    <a href="c-01-processus-signaux.html#q-proc-fork-exec">Comment un shell lance-t-il une commande ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Fondamentaux</span>
+  </li>
+  <li data-qid="proc-quoi" data-level="1" data-chapter="c-01-processus-signaux" data-text="qu&#39;est-ce qu&#39;un processus, et que t&#39;apprend /proc/&lt;pid&gt; sur lui ? processus proc pid">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.03</span>
+    <a href="c-01-processus-signaux.html#q-proc-quoi">Qu'est-ce qu'un processus, et que t'apprend <code>/proc/&lt;pid&gt;</code> sur lui ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Fondamentaux</span>
+  </li>
+  <li data-qid="fd-quoi" data-level="1" data-chapter="c-02-descripteurs-tubes-es" data-text="qu&#39;est-ce qu&#39;un descripteur de fichier ? descripteur proc open">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.01</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-quoi">Qu'est-ce qu'un descripteur de fichier ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Fondamentaux</span>
+  </li>
+  <li data-qid="fd-redirections" data-level="1" data-chapter="c-02-descripteurs-tubes-es" data-text="que font &gt;, &gt;&gt;, &lt;, 2&gt; et 2&gt;&amp;1 ? redirection shell dup2 strace">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.02</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-redirections">Que font &gt;, &gt;&gt;, &lt;, 2&gt; et 2&gt;&amp;1 ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Fondamentaux</span>
+  </li>
+  <li data-qid="fs-arborescence" data-level="1" data-chapter="c-03-fichiers-inodes-montages" data-text="comment est rangé un système linux, et que met-on où ? arborescence hier tmpfs usr">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.01</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-arborescence">Comment est rangé un système Linux, et que met-on où ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Fondamentaux</span>
+  </li>
+  <li data-qid="fs-inode" data-level="1" data-chapter="c-03-fichiers-inodes-montages" data-text="qu&#39;est-ce qu&#39;un inode, et où est rangé le nom d&#39;un fichier ? inode stat repertoire">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.02</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-inode">Qu'est-ce qu'un inode, et où est rangé le nom d'un fichier ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Fondamentaux</span>
+  </li>
+  <li data-qid="perm-repertoires" data-level="1" data-chapter="c-04-permissions-identites" data-text="que veulent dire r, w et x sur un répertoire ? permissions repertoire chemin namei">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.01</span>
+    <a href="c-04-permissions-identites.html#q-perm-repertoires">Que veulent dire r, w et x sur un répertoire ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Fondamentaux</span>
+  </li>
+  <li data-qid="perm-rwx" data-level="1" data-chapter="c-04-permissions-identites" data-text="lis -rwxr-x--- et drwxrwsr-t : qui peut faire quoi ? permissions chmod mode octal">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.02</span>
+    <a href="c-04-permissions-identites.html#q-perm-rwx">Lis -rwxr-x--- et drwxrwsr-t : qui peut faire quoi ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Fondamentaux</span>
+  </li>
+  <li data-qid="perm-utilisateurs-groupes" data-level="1" data-chapter="c-04-permissions-identites" data-text="où vivent utilisateurs et groupes, et quand un nouveau groupe prend-il effet ? utilisateurs groupes nss usermod">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.03</span>
+    <a href="c-04-permissions-identites.html#q-perm-utilisateurs-groupes">Où vivent utilisateurs et groupes, et quand un nouveau groupe prend-il effet ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Fondamentaux</span>
+  </li>
+  <li data-qid="mem-free" data-level="1" data-chapter="c-05-memoire" data-text="lis free -h : la machine manque-t-elle de mémoire ? memoire free meminfo cache">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.01</span>
+    <a href="c-05-memoire.html#q-mem-free">Lis <code>free -h</code> : la machine manque-t-elle de mémoire ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Fondamentaux</span>
+  </li>
+  <li data-qid="mem-virtuelle" data-level="1" data-chapter="c-05-memoire" data-text="qu&#39;est-ce que la mémoire virtuelle, et pourquoi chaque processus croit-il avoir toute la mémoire ? memoire mmu table-des-pages maps">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.02</span>
+    <a href="c-05-memoire.html#q-mem-virtuelle">Qu'est-ce que la mémoire virtuelle, et pourquoi chaque processus croit-il avoir toute la mémoire ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Fondamentaux</span>
+  </li>
+  <li data-qid="sysd-enable-start" data-level="1" data-chapter="c-06-systemd-journald" data-text="start, enable, mask : quelle différence ? systemd systemctl enable mask">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.01</span>
+    <a href="c-06-systemd-journald.html#q-sysd-enable-start">start, enable, mask : quelle différence ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Fondamentaux</span>
+  </li>
+  <li data-qid="sysd-role" data-level="1" data-chapter="c-06-systemd-journald" data-text="qu&#39;est-ce que systemd, et que fait le pid 1 d&#39;une debian moderne ? systemd pid1 cgroup journald">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.02</span>
+    <a href="c-06-systemd-journald.html#q-sysd-role">Qu'est-ce que systemd, et que fait le PID 1 d'une Debian moderne ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Fondamentaux</span>
+  </li>
+  <li data-qid="sysd-unite-service" data-level="1" data-chapter="c-06-systemd-journald" data-text="comment écris-tu un service systemd minimal, et que fait chaque ligne ? systemd unite service daemon-reload">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.03</span>
+    <a href="c-06-systemd-journald.html#q-sysd-unite-service">Comment écris-tu un service systemd minimal, et que fait chaque ligne ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Fondamentaux</span>
+  </li>
+  <li data-qid="boot-noyau-courant" data-level="1" data-chapter="c-07-demarrage-noyau" data-text="quel noyau tourne, et faut-il redémarrer après une mise à jour ? noyau uname dpkg mise-a-jour">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.01</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-noyau-courant">Quel noyau tourne, et faut-il redémarrer après une mise à jour ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Fondamentaux</span>
+  </li>
+  <li data-qid="boot-sequence" data-level="1" data-chapter="c-07-demarrage-noyau" data-text="peux-tu raconter le démarrage d&#39;une machine linux, de l&#39;allumage au login ? demarrage grub initramfs systemd">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.02</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-sequence">Peux-tu raconter le démarrage d'une machine Linux, de l'allumage au login ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Fondamentaux</span>
+  </li>
+  <li data-qid="iso-conteneur-quoi" data-level="1" data-chapter="c-08-cgroups-namespaces" data-text="qu&#39;est-ce qu&#39;un conteneur, vu du noyau ? conteneur namespaces cgroups isolation">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.01</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-conteneur-quoi">Qu'est-ce qu'un conteneur, vu du noyau ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Fondamentaux</span>
+  </li>
+  <li data-qid="iso-namespaces" data-level="1" data-chapter="c-08-cgroups-namespaces" data-text="quels namespaces existent, et qu&#39;isole chacun ? namespaces lsns unshare nsenter">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.02</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-namespaces">Quels namespaces existent, et qu'isole chacun ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Fondamentaux</span>
+  </li>
+  <li data-qid="perf-load-average" data-level="1" data-chapter="c-09-performance" data-text="que mesure le load average, et une charge de 8 est-elle grave ? load-average ordonnanceur uptime">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.01</span>
+    <a href="c-09-performance.html#q-perf-load-average">Que mesure le load average, et une charge de 8 est-elle grave ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Fondamentaux</span>
+  </li>
+  <li data-qid="perf-top" data-level="1" data-chapter="c-09-performance" data-text="que lis-tu dans l&#39;en-tête de top et sur la ligne du processus qui consomme ? top cpu memoire">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.02</span>
+    <a href="c-09-performance.html#q-perf-top">Que lis-tu dans l'en-tête de top et sur la ligne du processus qui consomme ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Fondamentaux</span>
+  </li>
+  <li data-qid="blk-ou-est-monte" data-level="1" data-chapter="c-10-disques-es" data-text="quel disque est monté où, et combien de place reste-t-il ? disque montage df findmnt">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.01</span>
+    <a href="c-10-disques-es.html#q-blk-ou-est-monte">Quel disque est monté où, et combien de place reste-t-il ?</a>
+    <span class="where">Disques et entrées-sorties vus du système · Fondamentaux</span>
+  </li>
+  <li data-qid="blk-peripheriques" data-level="1" data-chapter="c-10-disques-es" data-text="comment linux voit-il un disque ? disque peripherique-bloc sysfs lsblk">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.02</span>
+    <a href="c-10-disques-es.html#q-blk-peripheriques">Comment Linux voit-il un disque ?</a>
+    <span class="where">Disques et entrées-sorties vus du système · Fondamentaux</span>
+  </li>
+  <li data-qid="sh-code-retour" data-level="1" data-chapter="c-11-shell-outils" data-text="que valent les codes de retour 0, 1, 2, 126, 127 et 128+n ? bash code-retour signaux">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.01</span>
+    <a href="c-11-shell-outils.html#q-sh-code-retour">Que valent les codes de retour 0, 1, 2, 126, 127 et 128+n ?</a>
+    <span class="where">Shell et outils du quotidien · Fondamentaux</span>
+  </li>
+  <li data-qid="sh-commande-trouvee" data-level="1" data-chapter="c-11-shell-outils" data-text="comment le shell trouve-t-il la commande que tu tapes ? bash path alias hash">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.02</span>
+    <a href="c-11-shell-outils.html#q-sh-commande-trouvee">Comment le shell trouve-t-il la commande que tu tapes ?</a>
+    <span class="where">Shell et outils du quotidien · Fondamentaux</span>
+  </li>
+  <li data-qid="sh-guillemets-expansion" data-level="1" data-chapter="c-11-shell-outils" data-text="guillemets simples, doubles ou rien : que devient une variable qui contient des espaces ? bash guillemets expansion glob">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.03</span>
+    <a href="c-11-shell-outils.html#q-sh-guillemets-expansion">Guillemets simples, doubles ou rien : que devient une variable qui contient des espaces ?</a>
+    <span class="where">Shell et outils du quotidien · Fondamentaux</span>
+  </li>
+  <li data-qid="diag-methode" data-level="1" data-chapter="c-12-depannage-linux" data-text="une machine « ne va pas bien » : par quoi commences-tu ? methode diagnostic use journal">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.01</span>
+    <a href="c-12-depannage-linux.html#q-diag-methode">Une machine « ne va pas bien » : par quoi commences-tu ?</a>
+    <span class="where">Dépannage Linux en production · Fondamentaux</span>
+  </li>
+  <li data-qid="proc-ctrl-c-groupes" data-level="2" data-chapter="c-01-processus-signaux" data-text="que fait exactement ctrl+c, et pourquoi arrête-t-il tout un pipeline ? signaux terminal session groupe-de-processus">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.04</span>
+    <a href="c-01-processus-signaux.html#q-proc-ctrl-c-groupes">Que fait exactement Ctrl+C, et pourquoi arrête-t-il tout un pipeline ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Mid-level</span>
+  </li>
+  <li data-qid="proc-orphelin" data-level="2" data-chapter="c-01-processus-signaux" data-text="que devient un processus dont le parent meurt ? processus orphelin subreaper systemd">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.05</span>
+    <a href="c-01-processus-signaux.html#q-proc-orphelin">Que devient un processus dont le parent meurt ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Mid-level</span>
+  </li>
+  <li data-qid="proc-sighup-nohup" data-level="2" data-chapter="c-01-processus-signaux" data-text="pourquoi un processus meurt-il quand tu fermes ta session ssh, et que changent nohup, setsid et tmux ? signaux sighup session logind">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.06</span>
+    <a href="c-01-processus-signaux.html#q-proc-sighup-nohup">Pourquoi un processus meurt-il quand tu fermes ta session SSH, et que changent nohup, setsid et tmux ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Mid-level</span>
+  </li>
+  <li data-qid="proc-signaux-bases" data-level="2" data-chapter="c-01-processus-signaux" data-text="qu&#39;est-ce qu&#39;un signal, et que fait un processus qui en reçoit un ? signaux sigterm sigkill trap">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.07</span>
+    <a href="c-01-processus-signaux.html#q-proc-signaux-bases">Qu'est-ce qu'un signal, et que fait un processus qui en reçoit un ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Mid-level</span>
+  </li>
+  <li data-qid="proc-zombie" data-level="2" data-chapter="c-01-processus-signaux" data-text="qu&#39;est-ce qu&#39;un zombie, et pourquoi kill -9 ne le fait-il pas disparaître ? processus zombie wait signaux">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.08</span>
+    <a href="c-01-processus-signaux.html#q-proc-zombie">Qu'est-ce qu'un zombie, et pourquoi <code>kill -9</code> ne le fait-il pas disparaître ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Mid-level</span>
+  </li>
+  <li data-qid="fd-heritage-fork" data-level="2" data-chapter="c-02-descripteurs-tubes-es" data-text="après un fork, que partagent le parent et l&#39;enfant côté fichiers ? fork descripteur offset o-append">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.03</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-heritage-fork">Après un fork, que partagent le parent et l'enfant côté fichiers ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Mid-level</span>
+  </li>
+  <li data-qid="fd-ordre-redirections" data-level="2" data-chapter="c-02-descripteurs-tubes-es" data-text="pourquoi cmd 2&gt;&amp;1 &gt; f laisse-t-il les erreurs à l&#39;écran ? redirection shell dup2 ordre">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.04</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-ordre-redirections">Pourquoi cmd 2&gt;&amp;1 &gt; f laisse-t-il les erreurs à l'écran ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Mid-level</span>
+  </li>
+  <li data-qid="fd-trop-de-fichiers" data-level="2" data-chapter="c-02-descripteurs-tubes-es" data-text="« too many open files » : quelle limite, et comment la lever proprement ? rlimit ulimit systemd emfile">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.05</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-trop-de-fichiers">« Too many open files » : quelle limite, et comment la lever proprement ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Mid-level</span>
+  </li>
+  <li data-qid="fd-tubes" data-level="2" data-chapter="c-02-descripteurs-tubes-es" data-text="comment fonctionne un tube, et pourquoi yes | head -1 se termine-t-il ? tube sigpipe eof pipestatus">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.06</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-tubes">Comment fonctionne un tube, et pourquoi yes | head -1 se termine-t-il ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Mid-level</span>
+  </li>
+  <li data-qid="fs-df-du" data-level="2" data-chapter="c-03-fichiers-inodes-montages" data-text="df dit 100 %, du dit 40 % : où est passé l&#39;espace ? df du lsof espace-disque">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.03</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-df-du">df dit 100 %, du dit 40 % : où est passé l'espace ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Mid-level</span>
+  </li>
+  <li data-qid="fs-inodes-epuises" data-level="2" data-chapter="c-03-fichiers-inodes-montages" data-text="« no space left on device » alors que df montre de la place : pourquoi ? inode df enospc ext4">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.04</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-inodes-epuises">« No space left on device » alors que df montre de la place : pourquoi ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Mid-level</span>
+  </li>
+  <li data-qid="fs-liens" data-level="2" data-chapter="c-03-fichiers-inodes-montages" data-text="lien dur ou lien symbolique : quelle différence ? lien-dur lien-symbolique inode ln">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.05</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-liens">Lien dur ou lien symbolique : quelle différence ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Mid-level</span>
+  </li>
+  <li data-qid="fs-montage" data-level="2" data-chapter="c-03-fichiers-inodes-montages" data-text="qu&#39;est-ce que monter un système de fichiers, et que changent ro, noexec, nosuid, nodev ? mount findmnt noexec mountinfo">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.06</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-montage">Qu'est-ce que monter un système de fichiers, et que changent ro, noexec, nosuid, nodev ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Mid-level</span>
+  </li>
+  <li data-qid="fs-suppression" data-level="2" data-chapter="c-03-fichiers-inodes-montages" data-text="que fait vraiment rm, et quand l&#39;espace revient-il ? rm unlink inode sticky-bit">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.07</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-suppression">Que fait vraiment <code>rm</code>, et quand l'espace revient-il ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Mid-level</span>
+  </li>
+  <li data-qid="perm-bits-speciaux" data-level="2" data-chapter="c-04-permissions-identites" data-text="setuid, setgid, sticky : à quoi servent-ils ? setuid setgid sticky permissions">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.04</span>
+    <a href="c-04-permissions-identites.html#q-perm-bits-speciaux">setuid, setgid, sticky : à quoi servent-ils ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Mid-level</span>
+  </li>
+  <li data-qid="perm-sudo-environnement" data-level="2" data-chapter="c-04-permissions-identites" data-text="sudo cmd, sudo -i, sudo -s, su - : quel environnement obtiens-tu ? sudo su environnement redirection">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.05</span>
+    <a href="c-04-permissions-identites.html#q-perm-sudo-environnement">sudo cmd, sudo -i, sudo -s, su - : quel environnement obtiens-tu ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Mid-level</span>
+  </li>
+  <li data-qid="perm-sudo" data-level="2" data-chapter="c-04-permissions-identites" data-text="comment fonctionne sudo, et que regarde-t-il dans sudoers ? sudo sudoers pam journal">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.06</span>
+    <a href="c-04-permissions-identites.html#q-perm-sudo">Comment fonctionne sudo, et que regarde-t-il dans sudoers ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Mid-level</span>
+  </li>
+  <li data-qid="perm-umask" data-level="2" data-chapter="c-04-permissions-identites" data-text="pourquoi tes fichiers naissent-ils en 644 et tes répertoires en 755 ? umask permissions systemd pam">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.07</span>
+    <a href="c-04-permissions-identites.html#q-perm-umask">Pourquoi tes fichiers naissent-ils en 644 et tes répertoires en 755 ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Mid-level</span>
+  </li>
+  <li data-qid="mem-defaut-page" data-level="2" data-chapter="c-05-memoire" data-text="qu&#39;est-ce qu&#39;un défaut de page, mineur ou majeur ? memoire defaut-de-page copie-sur-ecriture perf">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.03</span>
+    <a href="c-05-memoire.html#q-mem-defaut-page">Qu'est-ce qu'un défaut de page, mineur ou majeur ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Mid-level</span>
+  </li>
+  <li data-qid="mem-oom-killer" data-level="2" data-chapter="c-05-memoire" data-text="que fait l&#39;oom killer, et comment choisit-il sa victime ? memoire oom oom-score-adj sigkill">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.04</span>
+    <a href="c-05-memoire.html#q-mem-oom-killer">Que fait l'OOM killer, et comment choisit-il sa victime ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Mid-level</span>
+  </li>
+  <li data-qid="mem-swap" data-level="2" data-chapter="c-05-memoire" data-text="le swap : utile ou à proscrire, et que règle swappiness ? memoire swap swappiness vmstat">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.05</span>
+    <a href="c-05-memoire.html#q-mem-swap">Le swap : utile ou à proscrire, et que règle swappiness ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Mid-level</span>
+  </li>
+  <li data-qid="mem-vsz-rss-pss" data-level="2" data-chapter="c-05-memoire" data-text="vsz, rss, pss : quelle mémoire ce processus utilise-t-il vraiment ? memoire rss pss smaps">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.06</span>
+    <a href="c-05-memoire.html#q-mem-vsz-rss-pss">VSZ, RSS, PSS : quelle mémoire ce processus utilise-t-il vraiment ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Mid-level</span>
+  </li>
+  <li data-qid="sysd-dependances-ordre" data-level="2" data-chapter="c-06-systemd-journald" data-text="wants, requires, after : pourquoi requires ne suffit-il pas ? systemd dependances ordre after">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.04</span>
+    <a href="c-06-systemd-journald.html#q-sysd-dependances-ordre">Wants, Requires, After : pourquoi Requires ne suffit-il pas ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Mid-level</span>
+  </li>
+  <li data-qid="sysd-journalctl" data-level="2" data-chapter="c-06-systemd-journald" data-text="comment retrouves-tu les journaux d&#39;un service depuis le dernier démarrage ? journald journalctl priorite champs">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.05</span>
+    <a href="c-06-systemd-journald.html#q-sysd-journalctl">Comment retrouves-tu les journaux d'un service depuis le dernier démarrage ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Mid-level</span>
+  </li>
+  <li data-qid="sysd-restart" data-level="2" data-chapter="c-06-systemd-journald" data-text="restart= et ses limites : pourquoi le service ne redémarre-t-il plus ? systemd restart start-limit reset-failed">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.06</span>
+    <a href="c-06-systemd-journald.html#q-sysd-restart">Restart= et ses limites : pourquoi le service ne redémarre-t-il plus ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Mid-level</span>
+  </li>
+  <li data-qid="sysd-types" data-level="2" data-chapter="c-06-systemd-journald" data-text="type=simple, exec, forking, oneshot, notify : comment systemd sait-il qu&#39;un service est prêt ? systemd service type notify">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.07</span>
+    <a href="c-06-systemd-journald.html#q-sysd-types">Type=simple, exec, forking, oneshot, notify : comment systemd sait-il qu'un service est prêt ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Mid-level</span>
+  </li>
+  <li data-qid="boot-dmesg" data-level="2" data-chapter="c-07-demarrage-noyau" data-text="dmesg ou journalctl -k : que lit-on dans le journal du noyau ? dmesg journald noyau diagnostic">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.03</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-dmesg">dmesg ou journalctl -k : que lit-on dans le journal du noyau ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Mid-level</span>
+  </li>
+  <li data-qid="boot-initramfs" data-level="2" data-chapter="c-07-demarrage-noyau" data-text="à quoi sert l&#39;initramfs, et quand faut-il le régénérer ? initramfs demarrage modules debian">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.04</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-initramfs">À quoi sert l'initramfs, et quand faut-il le régénérer ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Mid-level</span>
+  </li>
+  <li data-qid="boot-ligne-commande" data-level="2" data-chapter="c-07-demarrage-noyau" data-text="que contient la ligne de commande du noyau, et comment la changer durablement ? noyau grub cmdline demarrage">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.05</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-ligne-commande">Que contient la ligne de commande du noyau, et comment la changer durablement ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Mid-level</span>
+  </li>
+  <li data-qid="boot-modules" data-level="2" data-chapter="c-07-demarrage-noyau" data-text="qu&#39;est-ce qu&#39;un module noyau, et comment le charger au démarrage ou l&#39;interdire ? modules modprobe noyau demarrage">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.06</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-modules">Qu'est-ce qu'un module noyau, et comment le charger au démarrage ou l'interdire ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Mid-level</span>
+  </li>
+  <li data-qid="boot-sysctl" data-level="2" data-chapter="c-07-demarrage-noyau" data-text="qu&#39;est-ce qu&#39;un sysctl, et comment le rendre persistant ? sysctl noyau systemd demarrage">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.07</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-sysctl">Qu'est-ce qu'un sysctl, et comment le rendre persistant ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Mid-level</span>
+  </li>
+  <li data-qid="iso-cgroups-v2" data-level="2" data-chapter="c-08-cgroups-namespaces" data-text="qu&#39;est-ce qu&#39;un cgroup v2, et comment lis-tu l&#39;arbre /sys/fs/cgroup ? cgroups systemd slice controleurs">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.03</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-cgroups-v2">Qu'est-ce qu'un cgroup v2, et comment lis-tu l'arbre /sys/fs/cgroup ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Mid-level</span>
+  </li>
+  <li data-qid="iso-cpu-max" data-level="2" data-chapter="c-08-cgroups-namespaces" data-text="que veut dire « 0,5 cpu » pour le noyau ? cgroups cpu quota throttling">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.04</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-cpu-max">Que veut dire « 0,5 CPU » pour le noyau ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Mid-level</span>
+  </li>
+  <li data-qid="iso-pid-namespace" data-level="2" data-chapter="c-08-cgroups-namespaces" data-text="pourquoi le processus principal d&#39;un conteneur est-il pid 1, et qu&#39;est-ce que ça change ? namespaces pid init signaux">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.05</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-pid-namespace">Pourquoi le processus principal d'un conteneur est-il PID 1, et qu'est-ce que ça change ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Mid-level</span>
+  </li>
+  <li data-qid="iso-pids-max" data-level="2" data-chapter="c-08-cgroups-namespaces" data-text="comment limiter le nombre de processus d&#39;un conteneur, et que voit-il à la limite ? cgroups pids fork systemd">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.06</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-pids-max">Comment limiter le nombre de processus d'un conteneur, et que voit-il à la limite ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Mid-level</span>
+  </li>
+  <li data-qid="perf-iostat" data-level="2" data-chapter="c-09-performance" data-text="dans iostat -x, quelles colonnes crois-tu, et pourquoi pas %util ? iostat disque latence sysstat">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.03</span>
+    <a href="c-09-performance.html#q-perf-iostat">Dans <code>iostat -x</code>, quelles colonnes crois-tu, et pourquoi pas %util ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Mid-level</span>
+  </li>
+  <li data-qid="perf-premieres-minutes" data-level="2" data-chapter="c-09-performance" data-text="tu te connectes à une machine lente : quelles sont tes dix premières commandes ? methode sysstat diagnostic checklist">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.04</span>
+    <a href="c-09-performance.html#q-perf-premieres-minutes">Tu te connectes à une machine lente : quelles sont tes dix premières commandes ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Mid-level</span>
+  </li>
+  <li data-qid="perf-steal" data-level="2" data-chapter="c-09-performance" data-text="qu&#39;est-ce que le temps volé, st, et que fais-tu quand il monte sur une vm cloud ? steal virtualisation cloud cpu">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.05</span>
+    <a href="c-09-performance.html#q-perf-steal">Qu'est-ce que le temps volé, st, et que fais-tu quand il monte sur une VM cloud ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Mid-level</span>
+  </li>
+  <li data-qid="perf-use" data-level="2" data-chapter="c-09-performance" data-text="qu&#39;est-ce que la méthode use, et comment l&#39;appliques-tu à une machine linux ? use methode saturation diagnostic">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.06</span>
+    <a href="c-09-performance.html#q-perf-use">Qu'est-ce que la méthode USE, et comment l'appliques-tu à une machine Linux ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Mid-level</span>
+  </li>
+  <li data-qid="perf-vmstat" data-level="2" data-chapter="c-09-performance" data-text="que lis-tu dans vmstat 1 : r, b, si, so, wa, st ? vmstat saturation cpu memoire">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.07</span>
+    <a href="c-09-performance.html#q-perf-vmstat">Que lis-tu dans <code>vmstat 1</code> : r, b, si, so, wa, st ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Mid-level</span>
+  </li>
+  <li data-qid="blk-agrandir-racine" data-level="2" data-chapter="c-10-disques-es" data-text="le disque cloud a été agrandi, mais df n&#39;a pas bougé : pourquoi ? growpart resize2fs cloud-init disque">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.03</span>
+    <a href="c-10-disques-es.html#q-blk-agrandir-racine">Le disque cloud a été agrandi, mais df n'a pas bougé : pourquoi ?</a>
+    <span class="where">Disques et entrées-sorties vus du système · Mid-level</span>
+  </li>
+  <li data-qid="blk-ajouter-disque" data-level="2" data-chapter="c-10-disques-es" data-text="comment ajoutes-tu un disque de données à une vm, de bout en bout ? disque fstab mkfs nofail">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.04</span>
+    <a href="c-10-disques-es.html#q-blk-ajouter-disque">Comment ajoutes-tu un disque de données à une VM, de bout en bout ?</a>
+    <span class="where">Disques et entrées-sorties vus du système · Mid-level</span>
+  </li>
+  <li data-qid="blk-fstab" data-level="2" data-chapter="c-10-disques-es" data-text="lis une ligne de /etc/fstab : que veut dire chaque champ, et pourquoi un uuid ? fstab montage uuid systemd">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.05</span>
+    <a href="c-10-disques-es.html#q-blk-fstab">Lis une ligne de /etc/fstab : que veut dire chaque champ, et pourquoi un UUID ?</a>
+    <span class="where">Disques et entrées-sorties vus du système · Mid-level</span>
+  </li>
+  <li data-qid="sh-env-export" data-level="2" data-chapter="c-11-shell-outils" data-text="variable de shell ou d&#39;environnement : pourquoi ton script ne voit-il pas ta variable ? bash environnement export execve">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.04</span>
+    <a href="c-11-shell-outils.html#q-sh-env-export">Variable de shell ou d'environnement : pourquoi ton script ne voit-il pas ta variable ?</a>
+    <span class="where">Shell et outils du quotidien · Mid-level</span>
+  </li>
+  <li data-qid="sh-find-xargs" data-level="2" data-chapter="c-11-shell-outils" data-text="find, xargs, -exec : comment traiter des milliers de fichiers aux noms bizarres ? find xargs arg-max fichiers">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.05</span>
+    <a href="c-11-shell-outils.html#q-sh-find-xargs">find, xargs, -exec : comment traiter des milliers de fichiers aux noms bizarres ?</a>
+    <span class="where">Shell et outils du quotidien · Mid-level</span>
+  </li>
+  <li data-qid="sh-pipeline-statuts" data-level="2" data-chapter="c-11-shell-outils" data-text="quel est le code de retour d&#39;un pipeline, et comment avoir celui de chaque étage ? bash pipeline pipestatus sous-shell">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.06</span>
+    <a href="c-11-shell-outils.html#q-sh-pipeline-statuts">Quel est le code de retour d'un pipeline, et comment avoir celui de chaque étage ?</a>
+    <span class="where">Shell et outils du quotidien · Mid-level</span>
+  </li>
+  <li data-qid="sh-set-euo" data-level="2" data-chapter="c-11-shell-outils" data-text="set -euo pipefail : que protège chaque option, et où te trahit-elle ? bash set-e pipefail script">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.07</span>
+    <a href="c-11-shell-outils.html#q-sh-set-euo">set -euo pipefail : que protège chaque option, et où te trahit-elle ?</a>
+    <span class="where">Shell et outils du quotidien · Mid-level</span>
+  </li>
+  <li data-qid="sh-texte" data-level="2" data-chapter="c-11-shell-outils" data-text="avec grep, awk, sort et uniq, comment sors-tu le top 10 d&#39;un journal ? awk grep sort journalctl">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.08</span>
+    <a href="c-11-shell-outils.html#q-sh-texte">Avec grep, awk, sort et uniq, comment sors-tu le top 10 d'un journal ?</a>
+    <span class="where">Shell et outils du quotidien · Mid-level</span>
+  </li>
+  <li data-qid="diag-disque-plein" data-level="2" data-chapter="c-12-depannage-linux" data-text="disque plein en production : comment trouves-tu ce qui le remplit et comment libères-tu de la place sans rien casser ? disque df du lsof">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.02</span>
+    <a href="c-12-depannage-linux.html#q-diag-disque-plein">Disque plein en production : comment trouves-tu ce qui le remplit et comment libères-tu de la place sans rien casser ?</a>
+    <span class="where">Dépannage Linux en production · Mid-level</span>
+  </li>
+  <li data-qid="diag-ssh-refuse" data-level="2" data-chapter="c-12-depannage-linux" data-text="tu ne peux plus te connecter en ssh à un serveur : où cherches-tu, et dans quel ordre ? ssh sshd permissions pam">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.03</span>
+    <a href="c-12-depannage-linux.html#q-diag-ssh-refuse">Tu ne peux plus te connecter en SSH à un serveur : où cherches-tu, et dans quel ordre ?</a>
+    <span class="where">Dépannage Linux en production · Mid-level</span>
+  </li>
+  <li data-qid="diag-tache-muette" data-level="2" data-chapter="c-12-depannage-linux" data-text="ton script marche quand tu le lances à la main, mais pas en tâche planifiée : pourquoi ? cron systemd timer environnement">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.04</span>
+    <a href="c-12-depannage-linux.html#q-diag-tache-muette">Ton script marche quand tu le lances à la main, mais pas en tâche planifiée : pourquoi ?</a>
+    <span class="where">Dépannage Linux en production · Mid-level</span>
+  </li>
+  <li data-qid="proc-exec-et-signaux" data-level="3" data-chapter="c-01-processus-signaux" data-text="qu&#39;est-ce qu&#39;execve garde du processus, et qu&#39;est-ce qu&#39;il remet à zéro ? execve signaux descripteurs bash">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.09</span>
+    <a href="c-01-processus-signaux.html#q-proc-exec-et-signaux">Qu'est-ce qu'execve garde du processus, et qu'est-ce qu'il remet à zéro ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Mid-level confirmé</span>
+  </li>
+  <li data-qid="proc-pid1" data-level="3" data-chapter="c-01-processus-signaux" data-text="pourquoi le pid 1 est-il spécial, sur la machine comme dans un conteneur ? pid1 namespaces conteneurs signaux">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.10</span>
+    <a href="c-01-processus-signaux.html#q-proc-pid1">Pourquoi le PID 1 est-il spécial, sur la machine comme dans un conteneur ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Mid-level confirmé</span>
+  </li>
+  <li data-qid="proc-priorites" data-level="3" data-chapter="c-01-processus-signaux" data-text="nice, renice, chrt, ionice : que règlent-ils vraiment ? ordonnancement nice temps-reel eevdf">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.11</span>
+    <a href="c-01-processus-signaux.html#q-proc-priorites">nice, renice, chrt, ionice : que règlent-ils vraiment ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Mid-level confirmé</span>
+  </li>
+  <li data-qid="proc-threads" data-level="3" data-chapter="c-01-processus-signaux" data-text="processus ou thread : que distingue vraiment le noyau ? threads clone tgid signaux">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.12</span>
+    <a href="c-01-processus-signaux.html#q-proc-threads">Processus ou thread : que distingue vraiment le noyau ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Mid-level confirmé</span>
+  </li>
+  <li data-qid="fd-cloexec" data-level="3" data-chapter="c-02-descripteurs-tubes-es" data-text="pourquoi un descripteur « fuit »-il dans un processus enfant, et à quoi sert ocloexec ? cloexec execve socket fuite">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.07</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-cloexec">Pourquoi un descripteur « fuit »-il dans un processus enfant, et à quoi sert O_CLOEXEC ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Mid-level confirmé</span>
+  </li>
+  <li data-qid="fd-eof-bloque" data-level="3" data-chapter="c-02-descripteurs-tubes-es" data-text="un pipeline ne se termine jamais : pourquoi ? tube eof arriere-plan heritage">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.08</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-eof-bloque">Un pipeline ne se termine jamais : pourquoi ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Mid-level confirmé</span>
+  </li>
+  <li data-qid="fd-epoll" data-level="3" data-chapter="c-02-descripteurs-tubes-es" data-text="e/s bloquantes, non bloquantes, multiplexées : comment un serveur suit-il 10 000 connexions ? epoll nonblock poll io-uring">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.09</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-epoll">E/S bloquantes, non bloquantes, multiplexées : comment un serveur suit-il 10 000 connexions ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Mid-level confirmé</span>
+  </li>
+  <li data-qid="fd-qui-tient" data-level="3" data-chapter="c-02-descripteurs-tubes-es" data-text="qui tient ce fichier, ce port ou ce point de montage ? lsof fuser umount proc">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.10</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-qui-tient">Qui tient ce fichier, ce port ou ce point de montage ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Mid-level confirmé</span>
+  </li>
+  <li data-qid="fd-tampons" data-level="3" data-chapter="c-02-descripteurs-tubes-es" data-text="pourquoi cmd | grep affiche-t-il ses lignes par paquets ? tampon stdio stdbuf tube">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.11</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-tampons">Pourquoi cmd | grep affiche-t-il ses lignes par paquets ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Mid-level confirmé</span>
+  </li>
+  <li data-qid="fs-bind-propagation" data-level="3" data-chapter="c-03-fichiers-inodes-montages" data-text="montage bind et propagation : pourquoi un montage n&#39;apparaît-il pas dans un conteneur ? bind propagation mount-namespace conteneur">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.08</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-bind-propagation">Montage bind et propagation : pourquoi un montage n'apparaît-il pas dans un conteneur ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Mid-level confirmé</span>
+  </li>
+  <li data-qid="fs-cache-pages" data-level="3" data-chapter="c-03-fichiers-inodes-montages" data-text="pourquoi la deuxième lecture d&#39;un fichier est-elle instantanée ? page-cache fincore free drop-caches">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.09</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-cache-pages">Pourquoi la deuxième lecture d'un fichier est-elle instantanée ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Mid-level confirmé</span>
+  </li>
+  <li data-qid="fs-symlink-resolution" data-level="3" data-chapter="c-03-fichiers-inodes-montages" data-text="comment le noyau résout-il un chemin, et d&#39;où vient « too many levels of symbolic links » ? chemin lien-symbolique namei eloop">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.10</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-symlink-resolution">Comment le noyau résout-il un chemin, et d'où vient « Too many levels of symbolic links » ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Mid-level confirmé</span>
+  </li>
+  <li data-qid="fs-types-vfs" data-level="3" data-chapter="c-03-fichiers-inodes-montages" data-text="ext4, xfs, tmpfs, overlayfs, proc, sysfs : qu&#39;ont-ils en commun ? vfs overlayfs tmpfs proc">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.11</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-types-vfs">ext4, XFS, tmpfs, overlayfs, proc, sysfs : qu'ont-ils en commun ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Mid-level confirmé</span>
+  </li>
+  <li data-qid="perm-acl" data-level="3" data-chapter="c-04-permissions-identites" data-text="quand les bits de mode ne suffisent plus : comment marchent les acl posix ? acl setfacl getfacl masque">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.08</span>
+    <a href="c-04-permissions-identites.html#q-perm-acl">Quand les bits de mode ne suffisent plus : comment marchent les ACL POSIX ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Mid-level confirmé</span>
+  </li>
+  <li data-qid="perm-capabilities" data-level="3" data-chapter="c-04-permissions-identites" data-text="qu&#39;est-ce qu&#39;une capability, et comment un service écoute-t-il sur le port 80 sans être root ? capabilities setcap systemd privileges">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.09</span>
+    <a href="c-04-permissions-identites.html#q-perm-capabilities">Qu'est-ce qu'une capability, et comment un service écoute-t-il sur le port 80 sans être root ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Mid-level confirmé</span>
+  </li>
+  <li data-qid="perm-pam" data-level="3" data-chapter="c-04-permissions-identites" data-text="qu&#39;est-ce que pam, et que se passe-t-il entre le mot de passe et le shell ? pam ssh authentification session">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.10</span>
+    <a href="c-04-permissions-identites.html#q-perm-pam">Qu'est-ce que PAM, et que se passe-t-il entre le mot de passe et le shell ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Mid-level confirmé</span>
+  </li>
+  <li data-qid="perm-uid-effectif" data-level="3" data-chapter="c-04-permissions-identites" data-text="uid réel, effectif, sauvegardé : pourquoi trois ? uid setuid credentials ps">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.11</span>
+    <a href="c-04-permissions-identites.html#q-perm-uid-effectif">UID réel, effectif, sauvegardé : pourquoi trois ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Mid-level confirmé</span>
+  </li>
+  <li data-qid="mem-cache-cgroup" data-level="3" data-chapter="c-05-memoire" data-text="pourquoi un conteneur qui lit beaucoup de fichiers paraît-il proche de sa limite ? memoire cgroup cache kubelet">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.07</span>
+    <a href="c-05-memoire.html#q-mem-cache-cgroup">Pourquoi un conteneur qui lit beaucoup de fichiers paraît-il proche de sa limite ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Mid-level confirmé</span>
+  </li>
+  <li data-qid="mem-memory-high" data-level="3" data-chapter="c-05-memoire" data-text="memory.high ou memory.max : ralentir ou tuer ? memoire cgroup memory-high systemd">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.08</span>
+    <a href="c-05-memoire.html#q-mem-memory-high">memory.high ou memory.max : ralentir ou tuer ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Mid-level confirmé</span>
+  </li>
+  <li data-qid="mem-oom-cgroup" data-level="3" data-chapter="c-05-memoire" data-text="oom du système ou oom d&#39;un cgroup : comment les distinguer ? memoire oom cgroup systemd">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.09</span>
+    <a href="c-05-memoire.html#q-mem-oom-cgroup">OOM du système ou OOM d'un cgroup : comment les distinguer ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Mid-level confirmé</span>
+  </li>
+  <li data-qid="mem-overcommit" data-level="3" data-chapter="c-05-memoire" data-text="pourquoi malloc réussit-il alors que la mémoire manque ? memoire overcommit sysctl commitlimit">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.10</span>
+    <a href="c-05-memoire.html#q-mem-overcommit">Pourquoi malloc réussit-il alors que la mémoire manque ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Mid-level confirmé</span>
+  </li>
+  <li data-qid="mem-tmpfs-shmem" data-level="3" data-chapter="c-05-memoire" data-text="un tmpfs ou /dev/shm qui se remplit : où part la mémoire ? memoire tmpfs shmem cgroup">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.11</span>
+    <a href="c-05-memoire.html#q-mem-tmpfs-shmem">Un tmpfs ou /dev/shm qui se remplit : où part la mémoire ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sysd-drop-ins" data-level="3" data-chapter="c-06-systemd-journald" data-text="comment modifies-tu l&#39;unité fournie par un paquet sans la toucher ? systemd drop-in override systemctl-edit">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.08</span>
+    <a href="c-06-systemd-journald.html#q-sysd-drop-ins">Comment modifies-tu l'unité fournie par un paquet sans la toucher ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sysd-journald-persistance" data-level="3" data-chapter="c-06-systemd-journald" data-text="où journald garde-t-il les journaux, et pourquoi disparaissent-ils parfois au redémarrage ? journald persistance storage rate-limit">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.09</span>
+    <a href="c-06-systemd-journald.html#q-sysd-journald-persistance">Où journald garde-t-il les journaux, et pourquoi disparaissent-ils parfois au redémarrage ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sysd-socket-activation" data-level="3" data-chapter="c-06-systemd-journald" data-text="qu&#39;est-ce que l&#39;activation par socket, et qu&#39;apporte-t-elle ? systemd socket activation listen-fds">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.10</span>
+    <a href="c-06-systemd-journald.html#q-sysd-socket-activation">Qu'est-ce que l'activation par socket, et qu'apporte-t-elle ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sysd-timers" data-level="3" data-chapter="c-06-systemd-journald" data-text="remplacer une crontab par un timer systemd : quels avantages, quels pièges ? systemd timer cron oncalendar">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.11</span>
+    <a href="c-06-systemd-journald.html#q-sysd-timers">Remplacer une crontab par un timer systemd : quels avantages, quels pièges ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sysd-transaction" data-level="3" data-chapter="c-06-systemd-journald" data-text="que se passe-t-il quand tu tapes systemctl start ? systemd job transaction dependances">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.12</span>
+    <a href="c-06-systemd-journald.html#q-sysd-transaction">Que se passe-t-il quand tu tapes systemctl start ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Mid-level confirmé</span>
+  </li>
+  <li data-qid="boot-cloud-init" data-level="3" data-chapter="c-07-demarrage-noyau" data-text="comment une vm cloud reçoit-elle sa configuration au premier démarrage ? cloud-init demarrage cloud systemd">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.08</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-cloud-init">Comment une VM cloud reçoit-elle sa configuration au premier démarrage ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Mid-level confirmé</span>
+  </li>
+  <li data-qid="boot-fstab-bloque" data-level="3" data-chapter="c-07-demarrage-noyau" data-text="une ligne de fstab empêche le démarrage : pourquoi, et comment l&#39;éviter ? fstab systemd demarrage emergency">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.09</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-fstab-bloque">Une ligne de fstab empêche le démarrage : pourquoi, et comment l'éviter ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Mid-level confirmé</span>
+  </li>
+  <li data-qid="boot-secours" data-level="3" data-chapter="c-07-demarrage-noyau" data-text="le système ne démarre plus : comment entrer en mode secours ? demarrage rescue emergency grub">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.10</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-secours">Le système ne démarre plus : comment entrer en mode secours ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Mid-level confirmé</span>
+  </li>
+  <li data-qid="boot-udev" data-level="3" data-chapter="c-07-demarrage-noyau" data-text="qui crée /dev/vda, /dev/disk/by-uuid et le nom enp1s0 ? udev devtmpfs peripheriques reseau">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.11</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-udev">Qui crée /dev/vda, /dev/disk/by-uuid et le nom enp1s0 ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Mid-level confirmé</span>
+  </li>
+  <li data-qid="iso-net-namespace" data-level="3" data-chapter="c-08-cgroups-namespaces" data-text="que contient le namespace réseau d&#39;un conteneur, et que lui manque-t-il au départ ? namespaces reseau netns ip-netns">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.07</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-net-namespace">Que contient le namespace réseau d'un conteneur, et que lui manque-t-il au départ ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Mid-level confirmé</span>
+  </li>
+  <li data-qid="iso-nsenter" data-level="3" data-chapter="c-08-cgroups-namespaces" data-text="comment entres-tu dans un conteneur qui n&#39;a pas de shell ? nsenter namespaces debogage proc">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.08</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-nsenter">Comment entres-tu dans un conteneur qui n'a pas de shell ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Mid-level confirmé</span>
+  </li>
+  <li data-qid="iso-rootfs" data-level="3" data-chapter="c-08-cgroups-namespaces" data-text="comment un conteneur obtient-il sa propre racine ? overlayfs pivot-root montages namespaces">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.09</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-rootfs">Comment un conteneur obtient-il sa propre racine ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Mid-level confirmé</span>
+  </li>
+  <li data-qid="iso-runtime-oci" data-level="3" data-chapter="c-08-cgroups-namespaces" data-text="que fait un runtime oci comme runc, et qui l&#39;appelle ? oci runc containerd runtime">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.10</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-runtime-oci">Que fait un runtime OCI comme runc, et qui l'appelle ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Mid-level confirmé</span>
+  </li>
+  <li data-qid="iso-user-namespace" data-level="3" data-chapter="c-08-cgroups-namespaces" data-text="qu&#39;est-ce qu&#39;un user namespace, et comment un conteneur sans root est-il « root » ? namespaces user uid-map rootless">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.11</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-user-namespace">Qu'est-ce qu'un user namespace, et comment un conteneur sans root est-il « root » ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Mid-level confirmé</span>
+  </li>
+  <li data-qid="perf-on-off-cpu" data-level="3" data-chapter="c-09-performance" data-text="le service est lent : calcul, attente disque, verrou ou dépendance externe, comment trancher ? off-cpu wchan etats diagnostic">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.08</span>
+    <a href="c-09-performance.html#q-perf-on-off-cpu">Le service est lent : calcul, attente disque, verrou ou dépendance externe, comment trancher ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Mid-level confirmé</span>
+  </li>
+  <li data-qid="perf-perf-flamegraph" data-level="3" data-chapter="c-09-performance" data-text="perf et les flame graphs : comment sais-tu où le cpu passe son temps ? perf profilage flame-graph">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.09</span>
+    <a href="c-09-performance.html#q-perf-perf-flamegraph">perf et les flame graphs : comment sais-tu où le CPU passe son temps ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Mid-level confirmé</span>
+  </li>
+  <li data-qid="perf-pidstat" data-level="3" data-chapter="c-09-performance" data-text="qui consomme quoi : que montre pidstat, et que disent les changements de contexte ? pidstat contexte cgroup sysstat">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.10</span>
+    <a href="c-09-performance.html#q-perf-pidstat">Qui consomme quoi : que montre <code>pidstat</code>, et que disent les changements de contexte ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Mid-level confirmé</span>
+  </li>
+  <li data-qid="perf-strace" data-level="3" data-chapter="c-09-performance" data-text="que montre strace, et pourquoi ne le lances-tu pas à la légère en production ? strace ptrace appels-systeme">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.11</span>
+    <a href="c-09-performance.html#q-perf-strace">Que montre strace, et pourquoi ne le lances-tu pas à la légère en production ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Mid-level confirmé</span>
+  </li>
+  <li data-qid="blk-ecriture-differee" data-level="3" data-chapter="c-10-disques-es" data-text="écrire est rapide, puis tout se fige : que fait l&#39;écriture différée ? writeback pages-sales fsync sysctl">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.06</span>
+    <a href="c-10-disques-es.html#q-blk-ecriture-differee">Écrire est rapide, puis tout se fige : que fait l'écriture différée ?</a>
+    <span class="where">Disques et entrées-sorties vus du système · Mid-level confirmé</span>
+  </li>
+  <li data-qid="blk-ordonnanceur" data-level="3" data-chapter="c-10-disques-es" data-text="ordonnanceur d&#39;e/s : none, mq-deadline ou bfq, et pourquoi none sur un disque nvme ? ordonnanceur blk-mq nvme sysfs">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.07</span>
+    <a href="c-10-disques-es.html#q-blk-ordonnanceur">Ordonnanceur d'E/S : none, mq-deadline ou bfq, et pourquoi none sur un disque NVMe ?</a>
+    <span class="where">Disques et entrées-sorties vus du système · Mid-level confirmé</span>
+  </li>
+  <li data-qid="blk-qui-ecrit" data-level="3" data-chapter="c-10-disques-es" data-text="le disque est saturé : quel processus écrit ? iotop pidstat bpftrace cgroup">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.08</span>
+    <a href="c-10-disques-es.html#q-blk-qui-ecrit">Le disque est saturé : quel processus écrit ?</a>
+    <span class="where">Disques et entrées-sorties vus du système · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sh-ps-proc" data-level="3" data-chapter="c-11-shell-outils" data-text="comment trouves-tu un processus et sais-tu tout de lui en trois commandes ? ps pgrep proc processus">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.09</span>
+    <a href="c-11-shell-outils.html#q-sh-ps-proc">Comment trouves-tu un processus et sais-tu tout de lui en trois commandes ?</a>
+    <span class="where">Shell et outils du quotidien · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sh-trap" data-level="3" data-chapter="c-11-shell-outils" data-text="comment nettoies-tu derrière un script, même s&#39;il est interrompu ? bash trap signaux mktemp">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.10</span>
+    <a href="c-11-shell-outils.html#q-sh-trap">Comment nettoies-tu derrière un script, même s'il est interrompu ?</a>
+    <span class="where">Shell et outils du quotidien · Mid-level confirmé</span>
+  </li>
+  <li data-qid="diag-charge-sans-cpu" data-level="3" data-chapter="c-12-depannage-linux" data-text="load average à 30, cpu à 5 % : où cherches-tu ? load-average etat-d hung-task stockage">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.05</span>
+    <a href="c-12-depannage-linux.html#q-diag-charge-sans-cpu">Load average à 30, CPU à 5 % : où cherches-tu ?</a>
+    <span class="where">Dépannage Linux en production · Mid-level confirmé</span>
+  </li>
+  <li data-qid="diag-heure" data-level="3" data-chapter="c-12-depannage-linux" data-text="l&#39;horloge d&#39;une machine dérive ou fait un saut : quelles conséquences, et comment le vérifies-tu ? ntp horloge timedatectl journal">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.06</span>
+    <a href="c-12-depannage-linux.html#q-diag-heure">L'horloge d'une machine dérive ou fait un saut : quelles conséquences, et comment le vérifies-tu ?</a>
+    <span class="where">Dépannage Linux en production · Mid-level confirmé</span>
+  </li>
+  <li data-qid="diag-port-occupe" data-level="3" data-chapter="c-12-depannage-linux" data-text="« address already in use », ou un service qui ne répond pas sur son port : qui écoute, et sur quelle adresse ? ss socket ports descripteurs">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.07</span>
+    <a href="c-12-depannage-linux.html#q-diag-port-occupe">« Address already in use », ou un service qui ne répond pas sur son port : qui écoute, et sur quelle adresse ?</a>
+    <span class="where">Dépannage Linux en production · Mid-level confirmé</span>
+  </li>
+  <li data-qid="diag-segfault" data-level="3" data-chapter="c-12-depannage-linux" data-text="un programme plante en segfault : comment récupères-tu un core dump, et comment le lis-tu ? segfault core gdb signaux">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.08</span>
+    <a href="c-12-depannage-linux.html#q-diag-segfault">Un programme plante en segfault : comment récupères-tu un core dump, et comment le lis-tu ?</a>
+    <span class="where">Dépannage Linux en production · Mid-level confirmé</span>
+  </li>
+  <li data-qid="proc-arret-propre" data-level="4" data-chapter="c-01-processus-signaux" data-text="comment un service doit-il s&#39;arrêter, et que lui envoie systemd ? systemd sigterm arret killmode">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">1.13</span>
+    <a href="c-01-processus-signaux.html#q-proc-arret-propre">Comment un service doit-il s'arrêter, et que lui envoie systemd ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Senior</span>
+  </li>
+  <li data-qid="proc-kill-ne-tue-pas" data-level="4" data-chapter="c-01-processus-signaux" data-text="kill -9 ne fait pas disparaître un processus : quelles explications possibles ? signaux sigkill etat-d diagnostic">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">1.14</span>
+    <a href="c-01-processus-signaux.html#q-proc-kill-ne-tue-pas"><code>kill -9</code> ne fait pas disparaître un processus : quelles explications possibles ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Senior</span>
+  </li>
+  <li data-qid="fd-ecriture-atomique" data-level="4" data-chapter="c-02-descripteurs-tubes-es" data-text="deux processus écrivent dans le même journal : les lignes se mélangent-elles ? o-append pipe-buf atomicite rename">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">2.12</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-ecriture-atomique">Deux processus écrivent dans le même journal : les lignes se mélangent-elles ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Senior</span>
+  </li>
+  <li data-qid="fd-mmap-sendfile" data-level="4" data-chapter="c-02-descripteurs-tubes-es" data-text="servir un fichier sans le copier : mmap, sendfile, splice ? sendfile mmap splice zero-copie">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">2.13</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-mmap-sendfile">Servir un fichier sans le copier : mmap, sendfile, splice ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Senior</span>
+  </li>
+  <li data-qid="fs-inotify" data-level="4" data-chapter="c-03-fichiers-inodes-montages" data-text="comment un programme apprend-il qu&#39;un fichier a changé, et pourquoi rate-t-il un remplacement ? inotify rename configmap limites">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">3.12</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-inotify">Comment un programme apprend-il qu'un fichier a changé, et pourquoi rate-t-il un remplacement ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Senior</span>
+  </li>
+  <li data-qid="fs-remplacement-atomique" data-level="4" data-chapter="c-03-fichiers-inodes-montages" data-text="comment remplacer un fichier de configuration sans qu&#39;un lecteur voie un fichier à moitié écrit ? rename fsync atomicite sed">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">3.13</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-remplacement-atomique">Comment remplacer un fichier de configuration sans qu'un lecteur voie un fichier à moitié écrit ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Senior</span>
+  </li>
+  <li data-qid="perm-bac-a-sable-systemd" data-level="4" data-chapter="c-04-permissions-identites" data-text="que peut-on retirer à un service avec le bac à sable de systemd ? systemd sandbox protectsystem dynamicuser">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">4.12</span>
+    <a href="c-04-permissions-identites.html#q-perm-bac-a-sable-systemd">Que peut-on retirer à un service avec le bac à sable de systemd ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Senior</span>
+  </li>
+  <li data-qid="perm-no-new-privs" data-level="4" data-chapter="c-04-permissions-identites" data-text="comment empêcher un processus de gagner des privilèges, même par un binaire setuid ? no-new-privs nosuid capabilities systemd">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">4.13</span>
+    <a href="c-04-permissions-identites.html#q-perm-no-new-privs">Comment empêcher un processus de gagner des privilèges, même par un binaire setuid ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Senior</span>
+  </li>
+  <li data-qid="mem-fuite-ou-cache" data-level="4" data-chapter="c-05-memoire" data-text="la mémoire d&#39;un service monte sans fin : fuite, cache applicatif ou allocateur ? memoire fuite cgroup malloc">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">5.12</span>
+    <a href="c-05-memoire.html#q-mem-fuite-ou-cache">La mémoire d'un service monte sans fin : fuite, cache applicatif ou allocateur ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Senior</span>
+  </li>
+  <li data-qid="mem-huge-pages" data-level="4" data-chapter="c-05-memoire" data-text="pages énormes et thp : quand les activer, quand les couper ? memoire thp hugetlbfs tlb">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">5.13</span>
+    <a href="c-05-memoire.html#q-mem-huge-pages">Pages énormes et THP : quand les activer, quand les couper ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Senior</span>
+  </li>
+  <li data-qid="mem-psi" data-level="4" data-chapter="c-05-memoire" data-text="comment mesurer la pression mémoire avant l&#39;oom ? memoire psi pression systemd-oomd">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">5.14</span>
+    <a href="c-05-memoire.html#q-mem-psi">Comment mesurer la pression mémoire avant l'OOM ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Senior</span>
+  </li>
+  <li data-qid="sysd-cgroups-slices" data-level="4" data-chapter="c-06-systemd-journald" data-text="comment systemd range-t-il chaque service dans un cgroup, et que peut-il y limiter ? systemd cgroup slice ressources">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">6.13</span>
+    <a href="c-06-systemd-journald.html#q-sysd-cgroups-slices">Comment systemd range-t-il chaque service dans un cgroup, et que peut-il y limiter ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Senior</span>
+  </li>
+  <li data-qid="sysd-demarrage-lent" data-level="4" data-chapter="c-06-systemd-journald" data-text="le démarrage prend deux minutes : comment trouves-tu le coupable ? systemd systemd-analyze demarrage critical-chain">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">6.14</span>
+    <a href="c-06-systemd-journald.html#q-sysd-demarrage-lent">Le démarrage prend deux minutes : comment trouves-tu le coupable ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Senior</span>
+  </li>
+  <li data-qid="boot-mise-a-jour-noyau" data-level="4" data-chapter="c-07-demarrage-noyau" data-text="comment mets-tu à jour le noyau d&#39;une flotte, avec redémarrage, retour arrière et live patching ? noyau grub mise-a-jour production">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">7.12</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-mise-a-jour-noyau">Comment mets-tu à jour le noyau d'une flotte, avec redémarrage, retour arrière et live patching ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Senior</span>
+  </li>
+  <li data-qid="boot-panique-oops" data-level="4" data-chapter="c-07-demarrage-noyau" data-text="panique, oops, taint, hung task : que dit le noyau quand il va mal ? noyau panic oops kdump">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">7.13</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-panique-oops">Panique, oops, taint, hung task : que dit le noyau quand il va mal ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Senior</span>
+  </li>
+  <li data-qid="iso-ce-qui-n-est-pas-isole" data-level="4" data-chapter="c-08-cgroups-namespaces" data-text="qu&#39;est-ce qu&#39;un conteneur ne protège pas ? isolation securite sysctl noyau">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">8.12</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-ce-qui-n-est-pas-isole">Qu'est-ce qu'un conteneur ne protège pas ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Senior</span>
+  </li>
+  <li data-qid="iso-io-max" data-level="4" data-chapter="c-08-cgroups-namespaces" data-text="comment limites-tu les entrées-sorties disque d&#39;un groupe de processus, et quels sont les pièges ? cgroups io writeback systemd">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">8.13</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-io-max">Comment limites-tu les entrées-sorties disque d'un groupe de processus, et quels sont les pièges ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Senior</span>
+  </li>
+  <li data-qid="perf-attente-cpu" data-level="4" data-chapter="c-09-performance" data-text="latence d&#39;ordonnancement : comment vois-tu qu&#39;un thread attend le cpu, et pourquoi ? psi ordonnanceur cgroup schedstat">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">9.12</span>
+    <a href="c-09-performance.html#q-perf-attente-cpu">Latence d'ordonnancement : comment vois-tu qu'un thread attend le CPU, et pourquoi ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Senior</span>
+  </li>
+  <li data-qid="perf-ebpf" data-level="4" data-chapter="c-09-performance" data-text="qu&#39;apportent bpftrace et les outils ebpf par rapport à strace et perf ? ebpf bpftrace tracage latence">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">9.13</span>
+    <a href="c-09-performance.html#q-perf-ebpf">Qu'apportent bpftrace et les outils eBPF par rapport à strace et perf ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Senior</span>
+  </li>
+  <li data-qid="blk-noms-nvme-cloud" data-level="4" data-chapter="c-10-disques-es" data-text="sur une instance cloud, /dev/sdf est devenu /dev/nvme1n1 : comment t&#39;y retrouves-tu ? nvme udev cloud by-id">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">10.09</span>
+    <a href="c-10-disques-es.html#q-blk-noms-nvme-cloud">Sur une instance cloud, /dev/sdf est devenu /dev/nvme1n1 : comment t'y retrouves-tu ?</a>
+    <span class="where">Disques et entrées-sorties vus du système · Senior</span>
+  </li>
+  <li data-qid="sh-script-robuste" data-level="4" data-chapter="c-11-shell-outils" data-text="comment écris-tu un script d&#39;exploitation qui ne fait pas de dégâts ? bash flock idempotence shellcheck">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">11.11</span>
+    <a href="c-11-shell-outils.html#q-sh-script-robuste">Comment écris-tu un script d'exploitation qui ne fait pas de dégâts ?</a>
+    <span class="where">Shell et outils du quotidien · Senior</span>
+  </li>
+  <li data-qid="sh-ssh-flotte" data-level="4" data-chapter="c-11-shell-outils" data-text="comment travailles-tu sur cinquante machines en ssh, et pourquoi pas avec une simple boucle shell ? ssh proxyjump controlmaster flotte">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">11.12</span>
+    <a href="c-11-shell-outils.html#q-sh-ssh-flotte">Comment travailles-tu sur cinquante machines en SSH, et pourquoi pas avec une simple boucle shell ?</a>
+    <span class="where">Shell et outils du quotidien · Senior</span>
+  </li>
+  <li data-qid="diag-ce-qui-a-change" data-level="4" data-chapter="c-12-depannage-linux" data-text="on te dit que « rien n&#39;a changé » sur la machine : comment retrouves-tu ce qui a changé ? apt dpkg journal changements">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">12.09</span>
+    <a href="c-12-depannage-linux.html#q-diag-ce-qui-a-change">On te dit que « rien n'a changé » sur la machine : comment retrouves-tu ce qui a changé ?</a>
+    <span class="where">Dépannage Linux en production · Senior</span>
+  </li>
+  <li data-qid="diag-latence-intermittente" data-level="4" data-chapter="c-12-depannage-linux" data-text="ton service a des pics de latence toutes les n minutes : comment les rattaches-tu à une cause ? latence psi timers sar">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">12.10</span>
+    <a href="c-12-depannage-linux.html#q-diag-latence-intermittente">Ton service a des pics de latence toutes les N minutes : comment les rattaches-tu à une cause ?</a>
+    <span class="where">Dépannage Linux en production · Senior</span>
+  </li>
+  <li data-qid="diag-machine-figee" data-level="4" data-chapter="c-12-depannage-linux" data-text="la machine répond au ping mais plus en ssh : quelle est ta démarche ? console sysrq swap journal">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">12.11</span>
+    <a href="c-12-depannage-linux.html#q-diag-machine-figee">La machine répond au ping mais plus en SSH : quelle est ta démarche ?</a>
+    <span class="where">Dépannage Linux en production · Senior</span>
+  </li>
+  <li data-qid="proc-fork-impossible" data-level="5" data-chapter="c-01-processus-signaux" data-text="la machine ne peut plus créer de processus : comment diagnostiques-tu, et comment t&#39;en protèges-tu ? fork pids cgroups limites">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">1.15</span>
+    <a href="c-01-processus-signaux.html#q-proc-fork-impossible">La machine ne peut plus créer de processus : comment diagnostiques-tu, et comment t'en protèges-tu ?</a>
+    <span class="where">Processus et signaux : fork, exec, états, zombies · Expert</span>
+  </li>
+  <li data-qid="fd-fuite-prod" data-level="5" data-chapter="c-02-descripteurs-tubes-es" data-text="un service ouvre de plus en plus de descripteurs jusqu&#39;à tomber : quelle démarche ? fuite close-wait lsof systemd">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">2.14</span>
+    <a href="c-02-descripteurs-tubes-es.html#q-fd-fuite-prod">Un service ouvre de plus en plus de descripteurs jusqu'à tomber : quelle démarche ?</a>
+    <span class="where">Descripteurs, tubes et entrées-sorties · Expert</span>
+  </li>
+  <li data-qid="fs-lecture-seule" data-level="5" data-chapter="c-03-fichiers-inodes-montages" data-text="le système de fichiers racine passe en lecture seule en pleine journée : que s&#39;est-il passé ? ext4 errors journal fsck">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">3.14</span>
+    <a href="c-03-fichiers-inodes-montages.html#q-fs-lecture-seule">Le système de fichiers racine passe en lecture seule en pleine journée : que s'est-il passé ?</a>
+    <span class="where">Système de fichiers : inodes, liens et montages · Expert</span>
+  </li>
+  <li data-qid="perm-permission-denied" data-level="5" data-chapter="c-04-permissions-identites" data-text="« permission denied » alors que les bits disent oui, voire en root : quelles causes, et dans quel ordre les chercher ? depannage permissions apparmor chattr">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">4.14</span>
+    <a href="c-04-permissions-identites.html#q-perm-permission-denied">« Permission denied » alors que les bits disent oui, voire en root : quelles causes, et dans quel ordre les chercher ?</a>
+    <span class="where">Permissions, utilisateurs, sudo et capabilities · Expert</span>
+  </li>
+  <li data-qid="mem-incident-oom" data-level="5" data-chapter="c-05-memoire" data-text="des processus se font tuer la nuit sans alerte : comment mener l&#39;enquête ? memoire oom incident systemd">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">5.15</span>
+    <a href="c-05-memoire.html#q-mem-incident-oom">Des processus se font tuer la nuit sans alerte : comment mener l'enquête ?</a>
+    <span class="where">Mémoire : mémoire virtuelle, cache, swap et OOM · Expert</span>
+  </li>
+  <li data-qid="sysd-panne-service" data-level="5" data-chapter="c-06-systemd-journald" data-text="un service ne démarre plus après une mise à jour : quelle est ta démarche ? systemd depannage exit-code systemctl-status">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">6.15</span>
+    <a href="c-06-systemd-journald.html#q-sysd-panne-service">Un service ne démarre plus après une mise à jour : quelle est ta démarche ?</a>
+    <span class="where">systemd et journald : unités, dépendances, journaux · Expert</span>
+  </li>
+  <li data-qid="boot-secure-boot" data-level="5" data-chapter="c-07-demarrage-noyau" data-text="secure boot : qu&#39;est-ce qui est vérifié, et qu&#39;est-ce que ça casse ? secure-boot signature modules lockdown">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">7.14</span>
+    <a href="c-07-demarrage-noyau.html#q-boot-secure-boot">Secure Boot : qu'est-ce qui est vérifié, et qu'est-ce que ça casse ?</a>
+    <span class="where">Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg · Expert</span>
+  </li>
+  <li data-qid="iso-voisin-bruyant" data-level="5" data-chapter="c-08-cgroups-namespaces" data-text="un conteneur ralentit tous les autres sur le nœud : qu&#39;est-ce qui n&#39;est pas isolé, et comment le prouves-tu ? cgroups psi performance isolation">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">8.14</span>
+    <a href="c-08-cgroups-namespaces.html#q-iso-voisin-bruyant">Un conteneur ralentit tous les autres sur le nœud : qu'est-ce qui n'est pas isolé, et comment le prouves-tu ?</a>
+    <span class="where">cgroups v2 et namespaces : ce qu&#39;est un conteneur · Expert</span>
+  </li>
+  <li data-qid="perf-capacite" data-level="5" data-chapter="c-09-performance" data-text="comment dimensionnes-tu les machines d&#39;un service, des mesures jusqu&#39;à un chiffre ? capacite file-attente percentiles test-de-charge">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">9.14</span>
+    <a href="c-09-performance.html#q-perf-capacite">Comment dimensionnes-tu les machines d'un service, des mesures jusqu'à un chiffre ?</a>
+    <span class="where">Ordonnancement et performance : load average, USE, outils · Expert</span>
+  </li>
+  <li data-qid="blk-disque-lent" data-level="5" data-chapter="c-10-disques-es" data-text="les écritures prennent des secondes par moments : quelle est ta démarche, du disque au processus ? iostat psi latence cloud">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">10.10</span>
+    <a href="c-10-disques-es.html#q-blk-disque-lent">Les écritures prennent des secondes par moments : quelle est ta démarche, du disque au processus ?</a>
+    <span class="where">Disques et entrées-sorties vus du système · Expert</span>
+  </li>
+  <li data-qid="diag-post-mortem" data-level="5" data-chapter="c-12-depannage-linux" data-text="peux-tu me raconter un incident linux que tu as vécu, et la post-mortem qui a suivi ? incident post-mortem sre methode">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">12.12</span>
+    <a href="c-12-depannage-linux.html#q-diag-post-mortem">Peux-tu me raconter un incident Linux que tu as vécu, et la post-mortem qui a suivi ?</a>
+    <span class="where">Dépannage Linux en production · Expert</span>
+  </li>
+  <li data-qid="diag-scenario-entretien" data-level="5" data-chapter="c-12-depannage-linux" data-text="depuis ce matin, l&#39;api répond en 30 secondes, mais sur une seule vm : comment mènes-tu l&#39;enquête ? scenario latence methode entretien">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">12.13</span>
+    <a href="c-12-depannage-linux.html#q-diag-scenario-entretien">Depuis ce matin, l'API répond en 30 secondes, mais sur une seule VM : comment mènes-tu l'enquête ?</a>
+    <span class="where">Dépannage Linux en production · Expert</span>
+  </li>
+</ol>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <span>sysbank · Linux · 164 questions</span>
+    <span>mis à jour le 2026-12-04</span>
+    <a href="https://github.com/Grinbel/sysbank">source sur GitHub</a>
+  </div>
+</footer><script type="application/json" id="kb-index">[{"id": "proc-etats", "d": "linux", "t": "Que veulent dire R, S, D, T et Z dans la colonne STAT de ps ?", "n": 1, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.01", "tags": ["processus", "ps", "etats"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-etats"}, {"id": "proc-fork-exec", "d": "linux", "t": "Comment un shell lance-t-il une commande ?", "n": 1, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.02", "tags": ["processus", "fork", "execve", "wait"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-fork-exec"}, {"id": "proc-quoi", "d": "linux", "t": "Qu'est-ce qu'un processus, et que t'apprend /proc/<pid> sur lui ?", "n": 1, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.03", "tags": ["processus", "proc", "pid"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-quoi"}, {"id": "proc-ctrl-c-groupes", "d": "linux", "t": "Que fait exactement Ctrl+C, et pourquoi arrête-t-il tout un pipeline ?", "n": 2, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.04", "tags": ["signaux", "terminal", "session", "groupe-de-processus"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-ctrl-c-groupes"}, {"id": "proc-orphelin", "d": "linux", "t": "Que devient un processus dont le parent meurt ?", "n": 2, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.05", "tags": ["processus", "orphelin", "subreaper", "systemd"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-orphelin"}, {"id": "proc-sighup-nohup", "d": "linux", "t": "Pourquoi un processus meurt-il quand tu fermes ta session SSH, et que changent nohup, setsid et tmux ?", "n": 2, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.06", "tags": ["signaux", "sighup", "session", "logind"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-sighup-nohup"}, {"id": "proc-signaux-bases", "d": "linux", "t": "Qu'est-ce qu'un signal, et que fait un processus qui en reçoit un ?", "n": 2, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.07", "tags": ["signaux", "sigterm", "sigkill", "trap"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-signaux-bases"}, {"id": "proc-zombie", "d": "linux", "t": "Qu'est-ce qu'un zombie, et pourquoi kill -9 ne le fait-il pas disparaître ?", "n": 2, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.08", "tags": ["processus", "zombie", "wait", "signaux"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-zombie"}, {"id": "proc-exec-et-signaux", "d": "linux", "t": "Qu'est-ce qu'execve garde du processus, et qu'est-ce qu'il remet à zéro ?", "n": 3, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.09", "tags": ["execve", "signaux", "descripteurs", "bash"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-exec-et-signaux"}, {"id": "proc-pid1", "d": "linux", "t": "Pourquoi le PID 1 est-il spécial, sur la machine comme dans un conteneur ?", "n": 3, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.10", "tags": ["pid1", "namespaces", "conteneurs", "signaux"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-pid1"}, {"id": "proc-priorites", "d": "linux", "t": "nice, renice, chrt, ionice : que règlent-ils vraiment ?", "n": 3, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.11", "tags": ["ordonnancement", "nice", "temps-reel", "eevdf"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-priorites"}, {"id": "proc-threads", "d": "linux", "t": "Processus ou thread : que distingue vraiment le noyau ?", "n": 3, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.12", "tags": ["threads", "clone", "tgid", "signaux"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-threads"}, {"id": "proc-arret-propre", "d": "linux", "t": "Comment un service doit-il s'arrêter, et que lui envoie systemd ?", "n": 4, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.13", "tags": ["systemd", "sigterm", "arret", "killmode"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-arret-propre"}, {"id": "proc-kill-ne-tue-pas", "d": "linux", "t": "kill -9 ne fait pas disparaître un processus : quelles explications possibles ?", "n": 4, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.14", "tags": ["signaux", "sigkill", "etat-d", "diagnostic"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-kill-ne-tue-pas"}, {"id": "proc-fork-impossible", "d": "linux", "t": "La machine ne peut plus créer de processus : comment diagnostiques-tu, et comment t'en protèges-tu ?", "n": 5, "c": "c-01-processus-signaux", "ct": "Processus et signaux : fork, exec, états, zombies", "num": "1.15", "tags": ["fork", "pids", "cgroups", "limites"], "v": "labo", "h": "c-01-processus-signaux.html#q-proc-fork-impossible"}, {"id": "fd-quoi", "d": "linux", "t": "Qu'est-ce qu'un descripteur de fichier ?", "n": 1, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.01", "tags": ["descripteur", "proc", "open"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-quoi"}, {"id": "fd-redirections", "d": "linux", "t": "Que font >, >>, <, 2> et 2>&1 ?", "n": 1, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.02", "tags": ["redirection", "shell", "dup2", "strace"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-redirections"}, {"id": "fd-heritage-fork", "d": "linux", "t": "Après un fork, que partagent le parent et l'enfant côté fichiers ?", "n": 2, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.03", "tags": ["fork", "descripteur", "offset", "o-append"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-heritage-fork"}, {"id": "fd-ordre-redirections", "d": "linux", "t": "Pourquoi cmd 2>&1 > f laisse-t-il les erreurs à l'écran ?", "n": 2, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.04", "tags": ["redirection", "shell", "dup2", "ordre"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-ordre-redirections"}, {"id": "fd-trop-de-fichiers", "d": "linux", "t": "« Too many open files » : quelle limite, et comment la lever proprement ?", "n": 2, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.05", "tags": ["rlimit", "ulimit", "systemd", "emfile"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-trop-de-fichiers"}, {"id": "fd-tubes", "d": "linux", "t": "Comment fonctionne un tube, et pourquoi yes | head -1 se termine-t-il ?", "n": 2, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.06", "tags": ["tube", "sigpipe", "eof", "pipestatus"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-tubes"}, {"id": "fd-cloexec", "d": "linux", "t": "Pourquoi un descripteur « fuit »-il dans un processus enfant, et à quoi sert OCLOEXEC ?", "n": 3, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.07", "tags": ["cloexec", "execve", "socket", "fuite"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-cloexec"}, {"id": "fd-eof-bloque", "d": "linux", "t": "Un pipeline ne se termine jamais : pourquoi ?", "n": 3, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.08", "tags": ["tube", "eof", "arriere-plan", "heritage"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-eof-bloque"}, {"id": "fd-epoll", "d": "linux", "t": "E/S bloquantes, non bloquantes, multiplexées : comment un serveur suit-il 10 000 connexions ?", "n": 3, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.09", "tags": ["epoll", "nonblock", "poll", "io-uring"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-epoll"}, {"id": "fd-qui-tient", "d": "linux", "t": "Qui tient ce fichier, ce port ou ce point de montage ?", "n": 3, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.10", "tags": ["lsof", "fuser", "umount", "proc"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-qui-tient"}, {"id": "fd-tampons", "d": "linux", "t": "Pourquoi cmd | grep affiche-t-il ses lignes par paquets ?", "n": 3, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.11", "tags": ["tampon", "stdio", "stdbuf", "tube"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-tampons"}, {"id": "fd-ecriture-atomique", "d": "linux", "t": "Deux processus écrivent dans le même journal : les lignes se mélangent-elles ?", "n": 4, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.12", "tags": ["o-append", "pipe-buf", "atomicite", "rename"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-ecriture-atomique"}, {"id": "fd-mmap-sendfile", "d": "linux", "t": "Servir un fichier sans le copier : mmap, sendfile, splice ?", "n": 4, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.13", "tags": ["sendfile", "mmap", "splice", "zero-copie"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-mmap-sendfile"}, {"id": "fd-fuite-prod", "d": "linux", "t": "Un service ouvre de plus en plus de descripteurs jusqu'à tomber : quelle démarche ?", "n": 5, "c": "c-02-descripteurs-tubes-es", "ct": "Descripteurs, tubes et entrées-sorties", "num": "2.14", "tags": ["fuite", "close-wait", "lsof", "systemd"], "v": "labo", "h": "c-02-descripteurs-tubes-es.html#q-fd-fuite-prod"}, {"id": "fs-arborescence", "d": "linux", "t": "Comment est rangé un système Linux, et que met-on où ?", "n": 1, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.01", "tags": ["arborescence", "hier", "tmpfs", "usr"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-arborescence"}, {"id": "fs-inode", "d": "linux", "t": "Qu'est-ce qu'un inode, et où est rangé le nom d'un fichier ?", "n": 1, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.02", "tags": ["inode", "stat", "repertoire"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-inode"}, {"id": "fs-df-du", "d": "linux", "t": "df dit 100 %, du dit 40 % : où est passé l'espace ?", "n": 2, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.03", "tags": ["df", "du", "lsof", "espace-disque"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-df-du"}, {"id": "fs-inodes-epuises", "d": "linux", "t": "« No space left on device » alors que df montre de la place : pourquoi ?", "n": 2, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.04", "tags": ["inode", "df", "enospc", "ext4"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-inodes-epuises"}, {"id": "fs-liens", "d": "linux", "t": "Lien dur ou lien symbolique : quelle différence ?", "n": 2, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.05", "tags": ["lien-dur", "lien-symbolique", "inode", "ln"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-liens"}, {"id": "fs-montage", "d": "linux", "t": "Qu'est-ce que monter un système de fichiers, et que changent ro, noexec, nosuid, nodev ?", "n": 2, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.06", "tags": ["mount", "findmnt", "noexec", "mountinfo"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-montage"}, {"id": "fs-suppression", "d": "linux", "t": "Que fait vraiment rm, et quand l'espace revient-il ?", "n": 2, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.07", "tags": ["rm", "unlink", "inode", "sticky-bit"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-suppression"}, {"id": "fs-bind-propagation", "d": "linux", "t": "Montage bind et propagation : pourquoi un montage n'apparaît-il pas dans un conteneur ?", "n": 3, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.08", "tags": ["bind", "propagation", "mount-namespace", "conteneur"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-bind-propagation"}, {"id": "fs-cache-pages", "d": "linux", "t": "Pourquoi la deuxième lecture d'un fichier est-elle instantanée ?", "n": 3, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.09", "tags": ["page-cache", "fincore", "free", "drop-caches"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-cache-pages"}, {"id": "fs-symlink-resolution", "d": "linux", "t": "Comment le noyau résout-il un chemin, et d'où vient « Too many levels of symbolic links » ?", "n": 3, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.10", "tags": ["chemin", "lien-symbolique", "namei", "eloop"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-symlink-resolution"}, {"id": "fs-types-vfs", "d": "linux", "t": "ext4, XFS, tmpfs, overlayfs, proc, sysfs : qu'ont-ils en commun ?", "n": 3, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.11", "tags": ["vfs", "overlayfs", "tmpfs", "proc"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-types-vfs"}, {"id": "fs-inotify", "d": "linux", "t": "Comment un programme apprend-il qu'un fichier a changé, et pourquoi rate-t-il un remplacement ?", "n": 4, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.12", "tags": ["inotify", "rename", "configmap", "limites"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-inotify"}, {"id": "fs-remplacement-atomique", "d": "linux", "t": "Comment remplacer un fichier de configuration sans qu'un lecteur voie un fichier à moitié écrit ?", "n": 4, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.13", "tags": ["rename", "fsync", "atomicite", "sed"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-remplacement-atomique"}, {"id": "fs-lecture-seule", "d": "linux", "t": "Le système de fichiers racine passe en lecture seule en pleine journée : que s'est-il passé ?", "n": 5, "c": "c-03-fichiers-inodes-montages", "ct": "Système de fichiers : inodes, liens et montages", "num": "3.14", "tags": ["ext4", "errors", "journal", "fsck"], "v": "labo", "h": "c-03-fichiers-inodes-montages.html#q-fs-lecture-seule"}, {"id": "perm-repertoires", "d": "linux", "t": "Que veulent dire r, w et x sur un répertoire ?", "n": 1, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.01", "tags": ["permissions", "repertoire", "chemin", "namei"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-repertoires"}, {"id": "perm-rwx", "d": "linux", "t": "Lis -rwxr-x--- et drwxrwsr-t : qui peut faire quoi ?", "n": 1, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.02", "tags": ["permissions", "chmod", "mode", "octal"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-rwx"}, {"id": "perm-utilisateurs-groupes", "d": "linux", "t": "Où vivent utilisateurs et groupes, et quand un nouveau groupe prend-il effet ?", "n": 1, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.03", "tags": ["utilisateurs", "groupes", "nss", "usermod"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-utilisateurs-groupes"}, {"id": "perm-bits-speciaux", "d": "linux", "t": "setuid, setgid, sticky : à quoi servent-ils ?", "n": 2, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.04", "tags": ["setuid", "setgid", "sticky", "permissions"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-bits-speciaux"}, {"id": "perm-sudo-environnement", "d": "linux", "t": "sudo cmd, sudo -i, sudo -s, su - : quel environnement obtiens-tu ?", "n": 2, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.05", "tags": ["sudo", "su", "environnement", "redirection"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-sudo-environnement"}, {"id": "perm-sudo", "d": "linux", "t": "Comment fonctionne sudo, et que regarde-t-il dans sudoers ?", "n": 2, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.06", "tags": ["sudo", "sudoers", "pam", "journal"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-sudo"}, {"id": "perm-umask", "d": "linux", "t": "Pourquoi tes fichiers naissent-ils en 644 et tes répertoires en 755 ?", "n": 2, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.07", "tags": ["umask", "permissions", "systemd", "pam"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-umask"}, {"id": "perm-acl", "d": "linux", "t": "Quand les bits de mode ne suffisent plus : comment marchent les ACL POSIX ?", "n": 3, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.08", "tags": ["acl", "setfacl", "getfacl", "masque"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-acl"}, {"id": "perm-capabilities", "d": "linux", "t": "Qu'est-ce qu'une capability, et comment un service écoute-t-il sur le port 80 sans être root ?", "n": 3, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.09", "tags": ["capabilities", "setcap", "systemd", "privileges"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-capabilities"}, {"id": "perm-pam", "d": "linux", "t": "Qu'est-ce que PAM, et que se passe-t-il entre le mot de passe et le shell ?", "n": 3, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.10", "tags": ["pam", "ssh", "authentification", "session"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-pam"}, {"id": "perm-uid-effectif", "d": "linux", "t": "UID réel, effectif, sauvegardé : pourquoi trois ?", "n": 3, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.11", "tags": ["uid", "setuid", "credentials", "ps"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-uid-effectif"}, {"id": "perm-bac-a-sable-systemd", "d": "linux", "t": "Que peut-on retirer à un service avec le bac à sable de systemd ?", "n": 4, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.12", "tags": ["systemd", "sandbox", "protectsystem", "dynamicuser"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-bac-a-sable-systemd"}, {"id": "perm-no-new-privs", "d": "linux", "t": "Comment empêcher un processus de gagner des privilèges, même par un binaire setuid ?", "n": 4, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.13", "tags": ["no-new-privs", "nosuid", "capabilities", "systemd"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-no-new-privs"}, {"id": "perm-permission-denied", "d": "linux", "t": "« Permission denied » alors que les bits disent oui, voire en root : quelles causes, et dans quel ordre les chercher ?", "n": 5, "c": "c-04-permissions-identites", "ct": "Permissions, utilisateurs, sudo et capabilities", "num": "4.14", "tags": ["depannage", "permissions", "apparmor", "chattr"], "v": "labo", "h": "c-04-permissions-identites.html#q-perm-permission-denied"}, {"id": "mem-free", "d": "linux", "t": "Lis free -h : la machine manque-t-elle de mémoire ?", "n": 1, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.01", "tags": ["memoire", "free", "meminfo", "cache"], "v": "labo", "h": "c-05-memoire.html#q-mem-free"}, {"id": "mem-virtuelle", "d": "linux", "t": "Qu'est-ce que la mémoire virtuelle, et pourquoi chaque processus croit-il avoir toute la mémoire ?", "n": 1, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.02", "tags": ["memoire", "mmu", "table-des-pages", "maps"], "v": "labo", "h": "c-05-memoire.html#q-mem-virtuelle"}, {"id": "mem-defaut-page", "d": "linux", "t": "Qu'est-ce qu'un défaut de page, mineur ou majeur ?", "n": 2, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.03", "tags": ["memoire", "defaut-de-page", "copie-sur-ecriture", "perf"], "v": "labo", "h": "c-05-memoire.html#q-mem-defaut-page"}, {"id": "mem-oom-killer", "d": "linux", "t": "Que fait l'OOM killer, et comment choisit-il sa victime ?", "n": 2, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.04", "tags": ["memoire", "oom", "oom-score-adj", "sigkill"], "v": "labo", "h": "c-05-memoire.html#q-mem-oom-killer"}, {"id": "mem-swap", "d": "linux", "t": "Le swap : utile ou à proscrire, et que règle swappiness ?", "n": 2, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.05", "tags": ["memoire", "swap", "swappiness", "vmstat"], "v": "labo", "h": "c-05-memoire.html#q-mem-swap"}, {"id": "mem-vsz-rss-pss", "d": "linux", "t": "VSZ, RSS, PSS : quelle mémoire ce processus utilise-t-il vraiment ?", "n": 2, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.06", "tags": ["memoire", "rss", "pss", "smaps"], "v": "labo", "h": "c-05-memoire.html#q-mem-vsz-rss-pss"}, {"id": "mem-cache-cgroup", "d": "linux", "t": "Pourquoi un conteneur qui lit beaucoup de fichiers paraît-il proche de sa limite ?", "n": 3, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.07", "tags": ["memoire", "cgroup", "cache", "kubelet"], "v": "labo", "h": "c-05-memoire.html#q-mem-cache-cgroup"}, {"id": "mem-memory-high", "d": "linux", "t": "memory.high ou memory.max : ralentir ou tuer ?", "n": 3, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.08", "tags": ["memoire", "cgroup", "memory-high", "systemd"], "v": "labo", "h": "c-05-memoire.html#q-mem-memory-high"}, {"id": "mem-oom-cgroup", "d": "linux", "t": "OOM du système ou OOM d'un cgroup : comment les distinguer ?", "n": 3, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.09", "tags": ["memoire", "oom", "cgroup", "systemd"], "v": "labo", "h": "c-05-memoire.html#q-mem-oom-cgroup"}, {"id": "mem-overcommit", "d": "linux", "t": "Pourquoi malloc réussit-il alors que la mémoire manque ?", "n": 3, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.10", "tags": ["memoire", "overcommit", "sysctl", "commitlimit"], "v": "labo", "h": "c-05-memoire.html#q-mem-overcommit"}, {"id": "mem-tmpfs-shmem", "d": "linux", "t": "Un tmpfs ou /dev/shm qui se remplit : où part la mémoire ?", "n": 3, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.11", "tags": ["memoire", "tmpfs", "shmem", "cgroup"], "v": "labo", "h": "c-05-memoire.html#q-mem-tmpfs-shmem"}, {"id": "mem-fuite-ou-cache", "d": "linux", "t": "La mémoire d'un service monte sans fin : fuite, cache applicatif ou allocateur ?", "n": 4, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.12", "tags": ["memoire", "fuite", "cgroup", "malloc"], "v": "labo", "h": "c-05-memoire.html#q-mem-fuite-ou-cache"}, {"id": "mem-huge-pages", "d": "linux", "t": "Pages énormes et THP : quand les activer, quand les couper ?", "n": 4, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.13", "tags": ["memoire", "thp", "hugetlbfs", "tlb"], "v": "labo", "h": "c-05-memoire.html#q-mem-huge-pages"}, {"id": "mem-psi", "d": "linux", "t": "Comment mesurer la pression mémoire avant l'OOM ?", "n": 4, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.14", "tags": ["memoire", "psi", "pression", "systemd-oomd"], "v": "labo", "h": "c-05-memoire.html#q-mem-psi"}, {"id": "mem-incident-oom", "d": "linux", "t": "Des processus se font tuer la nuit sans alerte : comment mener l'enquête ?", "n": 5, "c": "c-05-memoire", "ct": "Mémoire : mémoire virtuelle, cache, swap et OOM", "num": "5.15", "tags": ["memoire", "oom", "incident", "systemd"], "v": "labo", "h": "c-05-memoire.html#q-mem-incident-oom"}, {"id": "sysd-enable-start", "d": "linux", "t": "start, enable, mask : quelle différence ?", "n": 1, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.01", "tags": ["systemd", "systemctl", "enable", "mask"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-enable-start"}, {"id": "sysd-role", "d": "linux", "t": "Qu'est-ce que systemd, et que fait le PID 1 d'une Debian moderne ?", "n": 1, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.02", "tags": ["systemd", "pid1", "cgroup", "journald"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-role"}, {"id": "sysd-unite-service", "d": "linux", "t": "Comment écris-tu un service systemd minimal, et que fait chaque ligne ?", "n": 1, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.03", "tags": ["systemd", "unite", "service", "daemon-reload"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-unite-service"}, {"id": "sysd-dependances-ordre", "d": "linux", "t": "Wants, Requires, After : pourquoi Requires ne suffit-il pas ?", "n": 2, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.04", "tags": ["systemd", "dependances", "ordre", "after"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-dependances-ordre"}, {"id": "sysd-journalctl", "d": "linux", "t": "Comment retrouves-tu les journaux d'un service depuis le dernier démarrage ?", "n": 2, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.05", "tags": ["journald", "journalctl", "priorite", "champs"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-journalctl"}, {"id": "sysd-restart", "d": "linux", "t": "Restart= et ses limites : pourquoi le service ne redémarre-t-il plus ?", "n": 2, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.06", "tags": ["systemd", "restart", "start-limit", "reset-failed"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-restart"}, {"id": "sysd-types", "d": "linux", "t": "Type=simple, exec, forking, oneshot, notify : comment systemd sait-il qu'un service est prêt ?", "n": 2, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.07", "tags": ["systemd", "service", "type", "notify"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-types"}, {"id": "sysd-drop-ins", "d": "linux", "t": "Comment modifies-tu l'unité fournie par un paquet sans la toucher ?", "n": 3, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.08", "tags": ["systemd", "drop-in", "override", "systemctl-edit"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-drop-ins"}, {"id": "sysd-journald-persistance", "d": "linux", "t": "Où journald garde-t-il les journaux, et pourquoi disparaissent-ils parfois au redémarrage ?", "n": 3, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.09", "tags": ["journald", "persistance", "storage", "rate-limit"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-journald-persistance"}, {"id": "sysd-socket-activation", "d": "linux", "t": "Qu'est-ce que l'activation par socket, et qu'apporte-t-elle ?", "n": 3, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.10", "tags": ["systemd", "socket", "activation", "listen-fds"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-socket-activation"}, {"id": "sysd-timers", "d": "linux", "t": "Remplacer une crontab par un timer systemd : quels avantages, quels pièges ?", "n": 3, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.11", "tags": ["systemd", "timer", "cron", "oncalendar"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-timers"}, {"id": "sysd-transaction", "d": "linux", "t": "Que se passe-t-il quand tu tapes systemctl start ?", "n": 3, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.12", "tags": ["systemd", "job", "transaction", "dependances"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-transaction"}, {"id": "sysd-cgroups-slices", "d": "linux", "t": "Comment systemd range-t-il chaque service dans un cgroup, et que peut-il y limiter ?", "n": 4, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.13", "tags": ["systemd", "cgroup", "slice", "ressources"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-cgroups-slices"}, {"id": "sysd-demarrage-lent", "d": "linux", "t": "Le démarrage prend deux minutes : comment trouves-tu le coupable ?", "n": 4, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.14", "tags": ["systemd", "systemd-analyze", "demarrage", "critical-chain"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-demarrage-lent"}, {"id": "sysd-panne-service", "d": "linux", "t": "Un service ne démarre plus après une mise à jour : quelle est ta démarche ?", "n": 5, "c": "c-06-systemd-journald", "ct": "systemd et journald : unités, dépendances, journaux", "num": "6.15", "tags": ["systemd", "depannage", "exit-code", "systemctl-status"], "v": "labo", "h": "c-06-systemd-journald.html#q-sysd-panne-service"}, {"id": "boot-noyau-courant", "d": "linux", "t": "Quel noyau tourne, et faut-il redémarrer après une mise à jour ?", "n": 1, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.01", "tags": ["noyau", "uname", "dpkg", "mise-a-jour"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-noyau-courant"}, {"id": "boot-sequence", "d": "linux", "t": "Peux-tu raconter le démarrage d'une machine Linux, de l'allumage au login ?", "n": 1, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.02", "tags": ["demarrage", "grub", "initramfs", "systemd"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-sequence"}, {"id": "boot-dmesg", "d": "linux", "t": "dmesg ou journalctl -k : que lit-on dans le journal du noyau ?", "n": 2, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.03", "tags": ["dmesg", "journald", "noyau", "diagnostic"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-dmesg"}, {"id": "boot-initramfs", "d": "linux", "t": "À quoi sert l'initramfs, et quand faut-il le régénérer ?", "n": 2, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.04", "tags": ["initramfs", "demarrage", "modules", "debian"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-initramfs"}, {"id": "boot-ligne-commande", "d": "linux", "t": "Que contient la ligne de commande du noyau, et comment la changer durablement ?", "n": 2, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.05", "tags": ["noyau", "grub", "cmdline", "demarrage"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-ligne-commande"}, {"id": "boot-modules", "d": "linux", "t": "Qu'est-ce qu'un module noyau, et comment le charger au démarrage ou l'interdire ?", "n": 2, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.06", "tags": ["modules", "modprobe", "noyau", "demarrage"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-modules"}, {"id": "boot-sysctl", "d": "linux", "t": "Qu'est-ce qu'un sysctl, et comment le rendre persistant ?", "n": 2, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.07", "tags": ["sysctl", "noyau", "systemd", "demarrage"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-sysctl"}, {"id": "boot-cloud-init", "d": "linux", "t": "Comment une VM cloud reçoit-elle sa configuration au premier démarrage ?", "n": 3, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.08", "tags": ["cloud-init", "demarrage", "cloud", "systemd"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-cloud-init"}, {"id": "boot-fstab-bloque", "d": "linux", "t": "Une ligne de fstab empêche le démarrage : pourquoi, et comment l'éviter ?", "n": 3, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.09", "tags": ["fstab", "systemd", "demarrage", "emergency"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-fstab-bloque"}, {"id": "boot-secours", "d": "linux", "t": "Le système ne démarre plus : comment entrer en mode secours ?", "n": 3, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.10", "tags": ["demarrage", "rescue", "emergency", "grub"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-secours"}, {"id": "boot-udev", "d": "linux", "t": "Qui crée /dev/vda, /dev/disk/by-uuid et le nom enp1s0 ?", "n": 3, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.11", "tags": ["udev", "devtmpfs", "peripheriques", "reseau"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-udev"}, {"id": "boot-mise-a-jour-noyau", "d": "linux", "t": "Comment mets-tu à jour le noyau d'une flotte, avec redémarrage, retour arrière et live patching ?", "n": 4, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.12", "tags": ["noyau", "grub", "mise-a-jour", "production"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-mise-a-jour-noyau"}, {"id": "boot-panique-oops", "d": "linux", "t": "Panique, oops, taint, hung task : que dit le noyau quand il va mal ?", "n": 4, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.13", "tags": ["noyau", "panic", "oops", "kdump"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-panique-oops"}, {"id": "boot-secure-boot", "d": "linux", "t": "Secure Boot : qu'est-ce qui est vérifié, et qu'est-ce que ça casse ?", "n": 5, "c": "c-07-demarrage-noyau", "ct": "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg", "num": "7.14", "tags": ["secure-boot", "signature", "modules", "lockdown"], "v": "labo", "h": "c-07-demarrage-noyau.html#q-boot-secure-boot"}, {"id": "iso-conteneur-quoi", "d": "linux", "t": "Qu'est-ce qu'un conteneur, vu du noyau ?", "n": 1, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.01", "tags": ["conteneur", "namespaces", "cgroups", "isolation"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-conteneur-quoi"}, {"id": "iso-namespaces", "d": "linux", "t": "Quels namespaces existent, et qu'isole chacun ?", "n": 1, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.02", "tags": ["namespaces", "lsns", "unshare", "nsenter"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-namespaces"}, {"id": "iso-cgroups-v2", "d": "linux", "t": "Qu'est-ce qu'un cgroup v2, et comment lis-tu l'arbre /sys/fs/cgroup ?", "n": 2, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.03", "tags": ["cgroups", "systemd", "slice", "controleurs"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-cgroups-v2"}, {"id": "iso-cpu-max", "d": "linux", "t": "Que veut dire « 0,5 CPU » pour le noyau ?", "n": 2, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.04", "tags": ["cgroups", "cpu", "quota", "throttling"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-cpu-max"}, {"id": "iso-pid-namespace", "d": "linux", "t": "Pourquoi le processus principal d'un conteneur est-il PID 1, et qu'est-ce que ça change ?", "n": 2, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.05", "tags": ["namespaces", "pid", "init", "signaux"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-pid-namespace"}, {"id": "iso-pids-max", "d": "linux", "t": "Comment limiter le nombre de processus d'un conteneur, et que voit-il à la limite ?", "n": 2, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.06", "tags": ["cgroups", "pids", "fork", "systemd"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-pids-max"}, {"id": "iso-net-namespace", "d": "linux", "t": "Que contient le namespace réseau d'un conteneur, et que lui manque-t-il au départ ?", "n": 3, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.07", "tags": ["namespaces", "reseau", "netns", "ip-netns"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-net-namespace"}, {"id": "iso-nsenter", "d": "linux", "t": "Comment entres-tu dans un conteneur qui n'a pas de shell ?", "n": 3, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.08", "tags": ["nsenter", "namespaces", "debogage", "proc"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-nsenter"}, {"id": "iso-rootfs", "d": "linux", "t": "Comment un conteneur obtient-il sa propre racine ?", "n": 3, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.09", "tags": ["overlayfs", "pivot-root", "montages", "namespaces"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-rootfs"}, {"id": "iso-runtime-oci", "d": "linux", "t": "Que fait un runtime OCI comme runc, et qui l'appelle ?", "n": 3, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.10", "tags": ["oci", "runc", "containerd", "runtime"], "v": "docs", "h": "c-08-cgroups-namespaces.html#q-iso-runtime-oci"}, {"id": "iso-user-namespace", "d": "linux", "t": "Qu'est-ce qu'un user namespace, et comment un conteneur sans root est-il « root » ?", "n": 3, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.11", "tags": ["namespaces", "user", "uid-map", "rootless"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-user-namespace"}, {"id": "iso-ce-qui-n-est-pas-isole", "d": "linux", "t": "Qu'est-ce qu'un conteneur ne protège pas ?", "n": 4, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.12", "tags": ["isolation", "securite", "sysctl", "noyau"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-ce-qui-n-est-pas-isole"}, {"id": "iso-io-max", "d": "linux", "t": "Comment limites-tu les entrées-sorties disque d'un groupe de processus, et quels sont les pièges ?", "n": 4, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.13", "tags": ["cgroups", "io", "writeback", "systemd"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-io-max"}, {"id": "iso-voisin-bruyant", "d": "linux", "t": "Un conteneur ralentit tous les autres sur le nœud : qu'est-ce qui n'est pas isolé, et comment le prouves-tu ?", "n": 5, "c": "c-08-cgroups-namespaces", "ct": "cgroups v2 et namespaces : ce qu'est un conteneur", "num": "8.14", "tags": ["cgroups", "psi", "performance", "isolation"], "v": "labo", "h": "c-08-cgroups-namespaces.html#q-iso-voisin-bruyant"}, {"id": "perf-load-average", "d": "linux", "t": "Que mesure le load average, et une charge de 8 est-elle grave ?", "n": 1, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.01", "tags": ["load-average", "ordonnanceur", "uptime"], "v": "labo", "h": "c-09-performance.html#q-perf-load-average"}, {"id": "perf-top", "d": "linux", "t": "Que lis-tu dans l'en-tête de top et sur la ligne du processus qui consomme ?", "n": 1, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.02", "tags": ["top", "cpu", "memoire"], "v": "labo", "h": "c-09-performance.html#q-perf-top"}, {"id": "perf-iostat", "d": "linux", "t": "Dans iostat -x, quelles colonnes crois-tu, et pourquoi pas %util ?", "n": 2, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.03", "tags": ["iostat", "disque", "latence", "sysstat"], "v": "labo", "h": "c-09-performance.html#q-perf-iostat"}, {"id": "perf-premieres-minutes", "d": "linux", "t": "Tu te connectes à une machine lente : quelles sont tes dix premières commandes ?", "n": 2, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.04", "tags": ["methode", "sysstat", "diagnostic", "checklist"], "v": "labo", "h": "c-09-performance.html#q-perf-premieres-minutes"}, {"id": "perf-steal", "d": "linux", "t": "Qu'est-ce que le temps volé, st, et que fais-tu quand il monte sur une VM cloud ?", "n": 2, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.05", "tags": ["steal", "virtualisation", "cloud", "cpu"], "v": "labo", "h": "c-09-performance.html#q-perf-steal"}, {"id": "perf-use", "d": "linux", "t": "Qu'est-ce que la méthode USE, et comment l'appliques-tu à une machine Linux ?", "n": 2, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.06", "tags": ["use", "methode", "saturation", "diagnostic"], "v": "labo", "h": "c-09-performance.html#q-perf-use"}, {"id": "perf-vmstat", "d": "linux", "t": "Que lis-tu dans vmstat 1 : r, b, si, so, wa, st ?", "n": 2, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.07", "tags": ["vmstat", "saturation", "cpu", "memoire"], "v": "labo", "h": "c-09-performance.html#q-perf-vmstat"}, {"id": "perf-on-off-cpu", "d": "linux", "t": "Le service est lent : calcul, attente disque, verrou ou dépendance externe, comment trancher ?", "n": 3, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.08", "tags": ["off-cpu", "wchan", "etats", "diagnostic"], "v": "labo", "h": "c-09-performance.html#q-perf-on-off-cpu"}, {"id": "perf-perf-flamegraph", "d": "linux", "t": "perf et les flame graphs : comment sais-tu où le CPU passe son temps ?", "n": 3, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.09", "tags": ["perf", "profilage", "flame-graph"], "v": "labo", "h": "c-09-performance.html#q-perf-perf-flamegraph"}, {"id": "perf-pidstat", "d": "linux", "t": "Qui consomme quoi : que montre pidstat, et que disent les changements de contexte ?", "n": 3, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.10", "tags": ["pidstat", "contexte", "cgroup", "sysstat"], "v": "labo", "h": "c-09-performance.html#q-perf-pidstat"}, {"id": "perf-strace", "d": "linux", "t": "Que montre strace, et pourquoi ne le lances-tu pas à la légère en production ?", "n": 3, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.11", "tags": ["strace", "ptrace", "appels-systeme"], "v": "labo", "h": "c-09-performance.html#q-perf-strace"}, {"id": "perf-attente-cpu", "d": "linux", "t": "Latence d'ordonnancement : comment vois-tu qu'un thread attend le CPU, et pourquoi ?", "n": 4, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.12", "tags": ["psi", "ordonnanceur", "cgroup", "schedstat"], "v": "labo", "h": "c-09-performance.html#q-perf-attente-cpu"}, {"id": "perf-ebpf", "d": "linux", "t": "Qu'apportent bpftrace et les outils eBPF par rapport à strace et perf ?", "n": 4, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.13", "tags": ["ebpf", "bpftrace", "tracage", "latence"], "v": "labo", "h": "c-09-performance.html#q-perf-ebpf"}, {"id": "perf-capacite", "d": "linux", "t": "Comment dimensionnes-tu les machines d'un service, des mesures jusqu'à un chiffre ?", "n": 5, "c": "c-09-performance", "ct": "Ordonnancement et performance : load average, USE, outils", "num": "9.14", "tags": ["capacite", "file-attente", "percentiles", "test-de-charge"], "v": "docs", "h": "c-09-performance.html#q-perf-capacite"}, {"id": "blk-ou-est-monte", "d": "linux", "t": "Quel disque est monté où, et combien de place reste-t-il ?", "n": 1, "c": "c-10-disques-es", "ct": "Disques et entrées-sorties vus du système", "num": "10.01", "tags": ["disque", "montage", "df", "findmnt"], "v": "labo", "h": "c-10-disques-es.html#q-blk-ou-est-monte"}, {"id": "blk-peripheriques", "d": "linux", "t": "Comment Linux voit-il un disque ?", "n": 1, "c": "c-10-disques-es", "ct": "Disques et entrées-sorties vus du système", "num": "10.02", "tags": ["disque", "peripherique-bloc", "sysfs", "lsblk"], "v": "labo", "h": "c-10-disques-es.html#q-blk-peripheriques"}, {"id": "blk-agrandir-racine", "d": "linux", "t": "Le disque cloud a été agrandi, mais df n'a pas bougé : pourquoi ?", "n": 2, "c": "c-10-disques-es", "ct": "Disques et entrées-sorties vus du système", "num": "10.03", "tags": ["growpart", "resize2fs", "cloud-init", "disque"], "v": "labo", "h": "c-10-disques-es.html#q-blk-agrandir-racine"}, {"id": "blk-ajouter-disque", "d": "linux", "t": "Comment ajoutes-tu un disque de données à une VM, de bout en bout ?", "n": 2, "c": "c-10-disques-es", "ct": "Disques et entrées-sorties vus du système", "num": "10.04", "tags": ["disque", "fstab", "mkfs", "nofail"], "v": "labo", "h": "c-10-disques-es.html#q-blk-ajouter-disque"}, {"id": "blk-fstab", "d": "linux", "t": "Lis une ligne de /etc/fstab : que veut dire chaque champ, et pourquoi un UUID ?", "n": 2, "c": "c-10-disques-es", "ct": "Disques et entrées-sorties vus du système", "num": "10.05", "tags": ["fstab", "montage", "uuid", "systemd"], "v": "labo", "h": "c-10-disques-es.html#q-blk-fstab"}, {"id": "blk-ecriture-differee", "d": "linux", "t": "Écrire est rapide, puis tout se fige : que fait l'écriture différée ?", "n": 3, "c": "c-10-disques-es", "ct": "Disques et entrées-sorties vus du système", "num": "10.06", "tags": ["writeback", "pages-sales", "fsync", "sysctl"], "v": "labo", "h": "c-10-disques-es.html#q-blk-ecriture-differee"}, {"id": "blk-ordonnanceur", "d": "linux", "t": "Ordonnanceur d'E/S : none, mq-deadline ou bfq, et pourquoi none sur un disque NVMe ?", "n": 3, "c": "c-10-disques-es", "ct": "Disques et entrées-sorties vus du système", "num": "10.07", "tags": ["ordonnanceur", "blk-mq", "nvme", "sysfs"], "v": "labo", "h": "c-10-disques-es.html#q-blk-ordonnanceur"}, {"id": "blk-qui-ecrit", "d": "linux", "t": "Le disque est saturé : quel processus écrit ?", "n": 3, "c": "c-10-disques-es", "ct": "Disques et entrées-sorties vus du système", "num": "10.08", "tags": ["iotop", "pidstat", "bpftrace", "cgroup"], "v": "labo", "h": "c-10-disques-es.html#q-blk-qui-ecrit"}, {"id": "blk-noms-nvme-cloud", "d": "linux", "t": "Sur une instance cloud, /dev/sdf est devenu /dev/nvme1n1 : comment t'y retrouves-tu ?", "n": 4, "c": "c-10-disques-es", "ct": "Disques et entrées-sorties vus du système", "num": "10.09", "tags": ["nvme", "udev", "cloud", "by-id"], "v": "labo", "h": "c-10-disques-es.html#q-blk-noms-nvme-cloud"}, {"id": "blk-disque-lent", "d": "linux", "t": "Les écritures prennent des secondes par moments : quelle est ta démarche, du disque au processus ?", "n": 5, "c": "c-10-disques-es", "ct": "Disques et entrées-sorties vus du système", "num": "10.10", "tags": ["iostat", "psi", "latence", "cloud"], "v": "labo", "h": "c-10-disques-es.html#q-blk-disque-lent"}, {"id": "sh-code-retour", "d": "linux", "t": "Que valent les codes de retour 0, 1, 2, 126, 127 et 128+n ?", "n": 1, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.01", "tags": ["bash", "code-retour", "signaux"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-code-retour"}, {"id": "sh-commande-trouvee", "d": "linux", "t": "Comment le shell trouve-t-il la commande que tu tapes ?", "n": 1, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.02", "tags": ["bash", "path", "alias", "hash"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-commande-trouvee"}, {"id": "sh-guillemets-expansion", "d": "linux", "t": "Guillemets simples, doubles ou rien : que devient une variable qui contient des espaces ?", "n": 1, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.03", "tags": ["bash", "guillemets", "expansion", "glob"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-guillemets-expansion"}, {"id": "sh-env-export", "d": "linux", "t": "Variable de shell ou d'environnement : pourquoi ton script ne voit-il pas ta variable ?", "n": 2, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.04", "tags": ["bash", "environnement", "export", "execve"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-env-export"}, {"id": "sh-find-xargs", "d": "linux", "t": "find, xargs, -exec : comment traiter des milliers de fichiers aux noms bizarres ?", "n": 2, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.05", "tags": ["find", "xargs", "arg-max", "fichiers"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-find-xargs"}, {"id": "sh-pipeline-statuts", "d": "linux", "t": "Quel est le code de retour d'un pipeline, et comment avoir celui de chaque étage ?", "n": 2, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.06", "tags": ["bash", "pipeline", "pipestatus", "sous-shell"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-pipeline-statuts"}, {"id": "sh-set-euo", "d": "linux", "t": "set -euo pipefail : que protège chaque option, et où te trahit-elle ?", "n": 2, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.07", "tags": ["bash", "set-e", "pipefail", "script"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-set-euo"}, {"id": "sh-texte", "d": "linux", "t": "Avec grep, awk, sort et uniq, comment sors-tu le top 10 d'un journal ?", "n": 2, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.08", "tags": ["awk", "grep", "sort", "journalctl"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-texte"}, {"id": "sh-ps-proc", "d": "linux", "t": "Comment trouves-tu un processus et sais-tu tout de lui en trois commandes ?", "n": 3, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.09", "tags": ["ps", "pgrep", "proc", "processus"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-ps-proc"}, {"id": "sh-trap", "d": "linux", "t": "Comment nettoies-tu derrière un script, même s'il est interrompu ?", "n": 3, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.10", "tags": ["bash", "trap", "signaux", "mktemp"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-trap"}, {"id": "sh-script-robuste", "d": "linux", "t": "Comment écris-tu un script d'exploitation qui ne fait pas de dégâts ?", "n": 4, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.11", "tags": ["bash", "flock", "idempotence", "shellcheck"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-script-robuste"}, {"id": "sh-ssh-flotte", "d": "linux", "t": "Comment travailles-tu sur cinquante machines en SSH, et pourquoi pas avec une simple boucle shell ?", "n": 4, "c": "c-11-shell-outils", "ct": "Shell et outils du quotidien", "num": "11.12", "tags": ["ssh", "proxyjump", "controlmaster", "flotte"], "v": "labo", "h": "c-11-shell-outils.html#q-sh-ssh-flotte"}, {"id": "diag-methode", "d": "linux", "t": "Une machine « ne va pas bien » : par quoi commences-tu ?", "n": 1, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.01", "tags": ["methode", "diagnostic", "use", "journal"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-methode"}, {"id": "diag-disque-plein", "d": "linux", "t": "Disque plein en production : comment trouves-tu ce qui le remplit et comment libères-tu de la place sans rien casser ?", "n": 2, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.02", "tags": ["disque", "df", "du", "lsof"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-disque-plein"}, {"id": "diag-ssh-refuse", "d": "linux", "t": "Tu ne peux plus te connecter en SSH à un serveur : où cherches-tu, et dans quel ordre ?", "n": 2, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.03", "tags": ["ssh", "sshd", "permissions", "pam"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-ssh-refuse"}, {"id": "diag-tache-muette", "d": "linux", "t": "Ton script marche quand tu le lances à la main, mais pas en tâche planifiée : pourquoi ?", "n": 2, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.04", "tags": ["cron", "systemd", "timer", "environnement"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-tache-muette"}, {"id": "diag-charge-sans-cpu", "d": "linux", "t": "Load average à 30, CPU à 5 % : où cherches-tu ?", "n": 3, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.05", "tags": ["load-average", "etat-d", "hung-task", "stockage"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-charge-sans-cpu"}, {"id": "diag-heure", "d": "linux", "t": "L'horloge d'une machine dérive ou fait un saut : quelles conséquences, et comment le vérifies-tu ?", "n": 3, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.06", "tags": ["ntp", "horloge", "timedatectl", "journal"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-heure"}, {"id": "diag-port-occupe", "d": "linux", "t": "« Address already in use », ou un service qui ne répond pas sur son port : qui écoute, et sur quelle adresse ?", "n": 3, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.07", "tags": ["ss", "socket", "ports", "descripteurs"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-port-occupe"}, {"id": "diag-segfault", "d": "linux", "t": "Un programme plante en segfault : comment récupères-tu un core dump, et comment le lis-tu ?", "n": 3, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.08", "tags": ["segfault", "core", "gdb", "signaux"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-segfault"}, {"id": "diag-ce-qui-a-change", "d": "linux", "t": "On te dit que « rien n'a changé » sur la machine : comment retrouves-tu ce qui a changé ?", "n": 4, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.09", "tags": ["apt", "dpkg", "journal", "changements"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-ce-qui-a-change"}, {"id": "diag-latence-intermittente", "d": "linux", "t": "Ton service a des pics de latence toutes les N minutes : comment les rattaches-tu à une cause ?", "n": 4, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.10", "tags": ["latence", "psi", "timers", "sar"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-latence-intermittente"}, {"id": "diag-machine-figee", "d": "linux", "t": "La machine répond au ping mais plus en SSH : quelle est ta démarche ?", "n": 4, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.11", "tags": ["console", "sysrq", "swap", "journal"], "v": "labo", "h": "c-12-depannage-linux.html#q-diag-machine-figee"}, {"id": "diag-post-mortem", "d": "linux", "t": "Peux-tu me raconter un incident Linux que tu as vécu, et la post-mortem qui a suivi ?", "n": 5, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.12", "tags": ["incident", "post-mortem", "sre", "methode"], "v": "docs", "h": "c-12-depannage-linux.html#q-diag-post-mortem"}, {"id": "diag-scenario-entretien", "d": "linux", "t": "Depuis ce matin, l'API répond en 30 secondes, mais sur une seule VM : comment mènes-tu l'enquête ?", "n": 5, "c": "c-12-depannage-linux", "ct": "Dépannage Linux en production", "num": "12.13", "tags": ["scenario", "latence", "methode", "entretien"], "v": "docs", "h": "c-12-depannage-linux.html#q-diag-scenario-entretien"}]</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

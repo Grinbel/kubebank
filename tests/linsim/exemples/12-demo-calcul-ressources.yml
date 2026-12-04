@@ -1,0 +1,73 @@
+# Module d'exemple du moteur Linux (tests/linsim) : questions de calcul du sous-système ressources. Pas un contenu publié.
+id: demo-calcul-ressources
+numero: 12
+titre: "Exemple : charge, cpu.max, surengagement, OOM, namespaces"
+resume: "Exemple de référence des questions de calcul du sous-système ressources (M08, M09, M13, M14)."
+exercices:
+  - id: lire-les-chiffres
+    titre: "Lire la charge, cpu.max et CommitLimit"
+    type: calcul
+    types_erreur: [load-par-cpu, unite-mesure, overcommit]
+    concept: |
+      Une charge se rapporte au nombre de CPU ; cpu.max s'écrit « quota période » en microsecondes ; CommitLimit vaut le swap plus la part de la RAM donnée par overcommit_ratio.
+    consigne: "Remplis les cinq champs."
+    champs:
+      - {id: a, libelle: "a) Load average 6 sur 8 CPU : charge par CPU", question: charge-par-cpu, entree: {load: 6, cpus: 8}, saisie: nombre}
+      - {id: b, libelle: "b) cpu.max « 150000 100000 » : nombre de CPU", question: cpu-max, entree: {ligne: "150000 100000"}, saisie: nombre}
+      - {id: c, libelle: "c) CPUQuota=25% écrit dans cpu.max", question: cpu-quota, entree: {pourcentage: 25}, saisie: texte}
+      - {id: d, libelle: "d) CommitLimit en kB : 4 Gio de RAM, 1 Gio de swap, ratio 50", question: commit-limit, entree: {ram: 4G, swap: 1G, ratio: 50}, saisie: nombre}
+      - {id: e, libelle: "e) Load average sur 1 minute après deux minutes de quatre tâches en D, depuis zéro", question: load-moyenne, entree: {phases: [{actives: 4, duree: 120}], depart: [0, 0, 0], fenetre: 1}, saisie: nombre}
+    indices:
+      - "Une charge se juge par CPU : divise par le nombre de processeurs."
+      - "Dans cpu.max, le premier nombre est le quota, le second la période, tous deux en microsecondes."
+      - "La moyenne d'une minute est exponentielle : elle n'atteint pas tout de suite la charge réelle."
+    solution: {a: "0.75", b: "1.5", c: "25000 100000", d: "3145728", e: "3.46"}
+    erreurs_typiques:
+      - {nom: "charge brute", reponse: {a: "6", b: "1.5", c: "25000 100000", d: "3145728", e: "3.46"}, code: PERF_LOAD_PAR_CPU, ou: {id: a}}
+      - {nom: "quota lu comme des CPU", reponse: {a: "0.75", b: "150000", c: "25000 100000", d: "3145728", e: "3.46"}, code: CG_CPU_CALCUL, ou: {id: b}}
+      - {nom: "pourcentage recopié", reponse: {a: "0.75", b: "1.5", c: "25 100", d: "3145728", e: "3.46"}, code: CG_CPU_CALCUL, ou: {id: c}}
+      - {nom: "limite en Mio", reponse: {a: "0.75", b: "1.5", c: "25000 100000", d: "3072", e: "3.46"}, code: PERF_UNITE, ou: {id: d}}
+      - {nom: "moyenne prise pour la charge", reponse: {a: "0.75", b: "1.5", c: "25000 100000", d: "3145728", e: "4"}, code: PERF_LOAD_CALCUL, ou: {id: e}}
+
+  - id: choisir-la-victime
+    titre: "Le score de l'OOM"
+    type: calcul
+    types_erreur: [oom-cible, oom-score-adj]
+    concept: |
+      oom_badness() compte les pages résidentes, le swap et les tables de pages, puis ajoute oom_score_adj multiplié par le millième de la mémoire totale.
+    consigne: "Une machine de 4 Gio sans swap. A (PID 100) occupe 1 Gio, ajustement 0 ; B (PID 200) occupe 600 Mio, ajustement 500. Remplis les champs."
+    champs:
+      - {id: badness-b, libelle: "Score de badness de B, en pages", question: oom-badness, entree: {total: 4G, processus: {rss: 600M}, oom_score_adj: 500}, saisie: nombre}
+      - {id: victime, libelle: "PID choisi par l'OOM du système", question: oom-victime, entree: {total: 4G, processus: [{pid: 100, rss: 1G, oom_score_adj: 0}, {pid: 200, rss: 600M, oom_score_adj: 500}]}, saisie: nombre}
+      - {id: score-a, libelle: "/proc/<PID de A>/oom_score", question: oom-score, entree: {total: 4G, processus: {rss: 1G}, oom_score_adj: 0}, saisie: nombre}
+    indices:
+      - "Convertis les tailles en pages de 4 Kio."
+      - "L'ajustement se multiplie par le millième de la mémoire totale, en pages, avant d'être ajouté."
+      - "oom_score ramène le score sur une échelle de 0 à 2000, puis le multiplie par deux tiers."
+    solution: {badness-b: "677600", victime: "200", score-a: "833"}
+    erreurs_typiques:
+      - {nom: "ajustement oublié", reponse: {badness-b: "153600", victime: "200", score-a: "833"}, code: MEM_OOM_SCORE_ADJ, ou: {id: badness-b}}
+      - {nom: "le plus gros RSS", reponse: {badness-b: "677600", victime: "100", score-a: "833"}, code: MEM_OOM_SCORE_ADJ, ou: {id: victime}}
+
+  - id: namespaces
+    titre: "Ce que voit un conteneur"
+    type: calcul
+    types_erreur: [namespace-manquant, user-namespace, mount-propagation]
+    concept: |
+      Un namespace non demandé est partagé avec le parent ; dans un user namespace, un UID de l'hôte sans correspondance apparaît comme nobody ; unshare rend les montages privés par défaut.
+    consigne: "Remplis les quatre champs."
+    champs:
+      - {id: reseau, libelle: "unshare --pid --fork --mount-proc sh : le réseau est-il isolé ou partagé ?", question: ns-isole, entree: {commande: "unshare --pid --fork --mount-proc sh", ns: net}, saisie: choix}
+      - {id: montages, libelle: "Même commande : les montages sont-ils isolés ou partagés ?", question: ns-isole, entree: {commande: "unshare --pid --fork --mount-proc sh", ns: mnt}, saisie: choix}
+      - {id: uid, libelle: "uid_map « 0 1001 1 » : sous quel UID apparaît un fichier de l'UID 1002 de l'hôte ?", question: userns-uid, entree: {uid_map: ["0 1001 1"], uid: 1002}, saisie: nombre}
+      - {id: propagation, libelle: "unshare -m (par défaut) : un montage fait ensuite sur l'hôte est-il visible dans le namespace ?", question: propagation, entree: {hote: shared, sens: hote-vers-ns}, saisie: choix}
+    indices:
+      - "Liste les namespaces que chaque option crée, y compris ceux qu'elle implique."
+      - "Un UID sans ligne dans uid_map prend l'UID de débordement."
+      - "Quelle propagation unshare donne-t-il aux montages quand on ne précise rien ?"
+    solution: {reseau: partage, montages: isole, uid: "65534", propagation: invisible}
+    erreurs_typiques:
+      - {nom: "tout est isolé", reponse: {reseau: isole, montages: isole, uid: "65534", propagation: invisible}, code: NS_MANQUANT, ou: {id: reseau}}
+      - {nom: "mount-proc oublié", reponse: {reseau: partage, montages: partage, uid: "65534", propagation: invisible}, code: NS_MANQUANT, ou: {id: montages}}
+      - {nom: "UID recopié", reponse: {reseau: partage, montages: isole, uid: "1002", propagation: invisible}, code: NS_USER_MAPPAGE, ou: {id: uid}}
+      - {nom: "propagation de l'hôte", reponse: {reseau: partage, montages: isole, uid: "65534", propagation: visible}, code: NS_PROPAGATION, ou: {id: propagation}}

@@ -1,0 +1,47 @@
+# Module d'exemple du moteur Linux (tests/linsim) : un exercice « panne ». Pas un contenu publié.
+id: demo-panne
+numero: 6
+titre: "Exemple : le disque plein que du ne voit pas"
+resume: "Exemple de référence du type panne pour le moteur Linux."
+exercices:
+  - id: disque-plein
+    titre: "/var est plein"
+    type: panne
+    types_erreur: [fichier-supprime-ouvert]
+    concept: |
+      df compte les blocs occupés, du ne compte que les fichiers qui ont un nom.
+    consigne: "/var est plein alors que du n'y trouve presque rien. Trouve la cause, puis rends de l'espace sans arrêter le service."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}, {nom: bob, groupes: []}]
+        montages:
+          - {point: /, fs: ext4, options: [rw]}
+          - {point: /var, fs: ext4, options: [rw], source: /dev/vdb1, taille: 1G}
+        arbre:
+          - {chemin: /var/log, type: d, mode: "0755", proprio: root, groupe: root}
+        processus:
+          - {pid: 2001, comm: app, utilisateur: bob, fds: [{fd: 3, chemin: /var/log/app.log, supprime: true, taille: 900M}]}
+    outils: [df, du, lsof, ps, ls]
+    modifiable:
+      - {commandes: [truncate, kill]}
+    diagnostic:
+      objets: ["/var", "/var/log", "pid:2001"]
+      causes:
+        - {id: supprime-ouvert, libelle: "Un fichier supprimé est encore ouvert"}
+        - {id: inodes, libelle: "Plus d'inode libre"}
+        - {id: montage-masque, libelle: "Des données sont cachées sous un point de montage"}
+      piste: {outil: lsof}
+    objectifs:
+      - {id: espace-rendu, type: espace, point: /var, libre_min: 500M}
+      - {id: service-vivant, type: vivant, pid: 2001}
+    indices:
+      - "Compare ce que df et du disent de /var."
+      - "Un fichier supprimé encore ouvert occupe toujours ses blocs."
+      - "Quel processus garde un fichier supprimé ouvert, et comment vider ce fichier sans arrêter ce processus ?"
+    solution:
+      diagnostic: {objet: "pid:2001", cause: supprime-ouvert}
+      commandes: [": > /proc/2001/fd/3"]
+    erreurs_typiques:
+      - {nom: "mauvais diagnostic", reponse: {diagnostic: {objet: "/var/log", cause: inodes}}, code: PANNE_DIAGNOSTIC, ou: {outil: lsof}}
+      - {nom: "tuer le service", reponse: {diagnostic: {objet: "pid:2001", cause: supprime-ouvert}, commandes: ["kill 2001"]}, code: PROC_SURVIE, objectif: service-vivant}
+      - {nom: "diagnostic juste, rien corrigé", reponse: {diagnostic: {objet: "pid:2001", cause: supprime-ouvert}}, code: FS_SUPPRIME_OUVERT, objectif: espace-rendu}

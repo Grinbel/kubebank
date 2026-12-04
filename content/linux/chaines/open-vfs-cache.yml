@@ -1,0 +1,232 @@
+id: open-vfs-cache
+titre: "open() puis read() : du chemin au disque, et retour par le cache de pages"
+resume: "cat /srv/lch1/docs/f ouvre le fichier : le VFS résout le chemin composant par composant, en contrôlant le droit x de chaque répertoire, trouve l'inode et rend un descripteur. Puis read() : si la page du fichier est dans le cache de pages, la copie est immédiate ; sinon ext4 traduit l'offset en bloc du disque, la couche bloc lit le disque virtuel, la page entre dans le cache et les octets sont copiés vers le programme."
+verifie: "2026-12-04 dans la VM de labo (Debian 13, noyau 6.12, ext4 sur virtio vda1) : traces strace, namei, stat, filefrag, /proc/PID/fd et fdinfo, iostat recopiés ; fincore (util-linux-extra) relevé dans un clone jetable, avant et après vidage du cache (drop_caches) ; refus de traversée rejoué avec le compte alice, boucle de liens, épuisement des descripteurs (Python) et disque lent (unité transitoire bridée par IOReadBandwidthMax, lecture O_DIRECT) provoqués sous /srv/lch1 ; man path_resolution(7), open(2), read(2), proc(5) ; docs.kernel.org admin-guide/sysctl/fs (dentry-state)."
+colonnes:
+  - {id: proc, titre: "Processus", sous_titre: "cat, en espace utilisateur"}
+  - {id: sys, titre: "Appel système", sous_titre: "l'entrée dans le noyau"}
+  - {id: vfs, titre: "Résolution du chemin", sous_titre: "VFS, commun à tous les systèmes de fichiers"}
+  - {id: ouvert, titre: "Inode et fichier ouvert", sous_titre: "ce que le descripteur désigne"}
+  - {id: cache, titre: "Cache de pages", sous_titre: "le contenu des fichiers en RAM"}
+  - {id: bloc, titre: "Couche bloc et disque", sous_titre: "ext4, file d'E/S, vda"}
+noeuds:
+  - id: proc
+    col: proc
+    type: acteur
+    titre: "cat /srv/lch1/docs/f"
+    sous: "un programme qui veut lire un fichier"
+    lignes:
+      - {k: "appelle", v: "openat(), puis read() en boucle jusqu'à 0, puis close()"}
+    voir: "strace -e trace=openat,read,close cat /srv/lch1/docs/f 2>&1 >/dev/null | tail -7"
+    voir_options:
+      - {o: "-e trace=openat,read,close", d: "ne montre que ces appels : « openat(AT_FDCWD, \"/srv/lch1/docs/f\", O_RDONLY) = 3 », « read(3, \"bonjour\\n\", 262144) = 8 », puis read(…) = 0 : fin du fichier, et les close()"}
+      - {o: "2>&1 >/dev/null", d: "envoie la trace (sortie d'erreur) dans le tube et jette ce que cat affiche"}
+      - {o: "tail -7", d: "garde la fin de la trace, à partir de l'ouverture du fichier ; le début montre l'ouverture des bibliothèques et des fichiers de langue"}
+  - id: open
+    col: sys
+    type: geste
+    titre: "openat(AT_FDCWD, \"/srv/lch1/docs/f\", O_RDONLY)"
+    sous: "renvoie le plus petit numéro de descripteur libre"
+    lignes:
+      - {k: "chemin absolu", v: "la résolution part de la racine du processus"}
+      - {k: "relatif", v: "AT_FDCWD : elle part du répertoire courant"}
+    voir: "strace -e trace=openat cat /srv/lch1/docs/f 2>&1 | grep docs"
+    voir_options:
+      - {o: "trace=openat", d: "glibc passe toujours par openat() : open() n'apparaît plus dans les traces"}
+      - {o: "grep docs", d: "isole la ligne du fichier visé, terminée par « = 3 » : le descripteur obtenu"}
+  - id: resolution
+    col: vfs
+    type: acteur
+    titre: "Résolution composant par composant"
+    sous: "/ → srv → lch1 → docs → f"
+    lignes:
+      - {k: "chaque composant", v: "cherché dans le répertoire précédent"}
+      - {k: "lien symbolique", v: "suivi ; 40 au plus pour tout le chemin, sinon ELOOP"}
+      - {k: "erreurs", v: "ENOENT (absent), ENOTDIR (pas un répertoire)"}
+    voir: "namei /srv/lch1/docs/f"
+    voir_options:
+      - {o: "namei", d: "rejoue la résolution et affiche un composant par ligne : d pour un répertoire, l pour un lien (avec sa cible), - pour un fichier"}
+  - id: dentries
+    col: vfs
+    type: objet
+    titre: "Cache des dentries"
+    sous: "nom → inode, gardé en mémoire"
+    lignes:
+      - {k: "rôle", v: "éviter de relire les répertoires sur le disque"}
+      - {k: "négatives", v: "il retient aussi les noms absents"}
+    voir: "cat /proc/sys/fs/dentry-state"
+    voir_options:
+      - {o: "dentry-state", d: "six nombres : nr_dentry (entrées en cache, 53771 dans le labo), nr_unused, age_limit, want_pages, nr_negative, un champ vide"}
+  - id: droits
+    col: vfs
+    type: acteur
+    titre: "Contrôle d'accès"
+    sous: "path_resolution(7)"
+    lignes:
+      - {k: "répertoires", v: "droit x (recherche) sur chacun"}
+      - {k: "fichier", v: "droit r pour O_RDONLY"}
+      - {k: "ordre", v: "propriétaire, sinon groupe, sinon autres : une seule classe s'applique"}
+      - {k: "root", v: "CAP_DAC_OVERRIDE passe outre"}
+    voir: "namei -l /srv/lch1/docs/f"
+    voir_options:
+      - {o: "-l", d: "affiche mode, propriétaire et groupe de chaque composant : « drwxrwxr-x admin admin docs », « -rw-rw-r-- admin admin f »"}
+  - id: montage
+    col: vfs
+    type: config
+    titre: "Montage traversé"
+    sous: "/ : ext4 sur /dev/vda1"
+    lignes:
+      - {k: "options", v: "rw,relatime,discard,errors=remount-ro"}
+      - {k: "effet", v: "au passage d'un point de montage, la résolution change de système de fichiers"}
+    voir: "findmnt -T /srv/lch1/docs/f"
+    voir_options:
+      - {o: "-T", d: "trouve le montage qui contient ce chemin : TARGET /, SOURCE /dev/vda1, FSTYPE ext4, OPTIONS"}
+  - id: inode
+    col: ouvert
+    type: objet
+    titre: "Inode 262314"
+    sous: "métadonnées du fichier, sans son nom"
+    lignes:
+      - {k: "contient", v: "taille, mode, propriétaire, liens, dates, blocs"}
+      - {k: "fichier", v: "8 octets, mode 0664, 1 lien"}
+    voir: "stat /srv/lch1/docs/f"
+    voir_options:
+      - {o: "stat", d: "affiche l'inode : « Inode: 262314 Links: 1 », « Access: (0664/-rw-rw-r--) Uid: ( 1000/ admin) », taille et dates"}
+  - id: descripteur
+    col: ouvert
+    type: objet
+    titre: "Fichier ouvert et descripteur 3"
+    sous: "table des descripteurs du processus"
+    lignes:
+      - {k: "fichier ouvert", v: "position courante, drapeaux, renvoi vers l'inode"}
+      - {k: "descripteur", v: "un entier, index dans la table du processus"}
+      - {k: "limite", v: "RLIMIT_NOFILE : 1024 (souple) par défaut dans le labo"}
+    voir: "exec 5</srv/lch1/docs/f; ls -l /proc/$$/fd; cat /proc/$$/fdinfo/5"
+    voir_options:
+      - {o: "exec 5<…", d: "ouvre le fichier en lecture sur le descripteur 5 du shell courant"}
+      - {o: "/proc/$$/fd", d: "un lien par descripteur du shell ($$) : « 5 -> /srv/lch1/docs/f »"}
+      - {o: "fdinfo/5", d: "l'état du fichier ouvert : pos (position), flags, mnt_id, ino 262314"}
+  - id: read
+    col: sys
+    type: geste
+    titre: "read(3, buf, 262144)"
+    sous: "lit à partir de la position courante"
+    lignes:
+      - {k: "renvoie", v: "le nombre d'octets lus (8), puis 0 à la fin du fichier"}
+      - {k: "avance", v: "la position du fichier ouvert"}
+    voir: "strace -T -e trace=read cat /srv/lch1/docs/f 2>&1 >/dev/null | tail -3"
+    voir_options:
+      - {o: "-T", d: "ajoute la durée passée dans chaque appel, entre chevrons : « read(3, \"bonjour\\n\", 262144) = 8 <0.000016> », 16 microsecondes, la page était en cache"}
+      - {o: "2>&1 >/dev/null", d: "garde la trace (sortie d'erreur) dans le tube et jette ce que cat affiche"}
+  - id: cache
+    col: cache
+    type: objet
+    titre: "Page du fichier en cache ?"
+    sous: "cache de pages, indexé par inode et offset"
+    lignes:
+      - {k: "présente", v: "copie immédiate, aucun accès disque"}
+      - {k: "absente", v: "lecture du disque, puis la page reste en cache"}
+      - {k: "mémoire", v: "compte dans buff/cache ; libérable, donc dans available"}
+    voir: "sudo fincore /srv/lch1/docs/f /usr/bin/ls"
+    voir_options:
+      - {o: "fincore", d: "dit combien de pages de chaque fichier sont dans le cache : « 4K 1 8B /srv/lch1/docs/f » (RES, PAGES, SIZE) ; après un vidage du cache, « 0B 0 » jusqu'à la lecture suivante. Sur Debian 13, fincore est dans le paquet util-linux-extra"}
+      - {o: "sudo", d: "sans droits, fincore 2.41 se plaint « failed to do cachestat: … Operation not permitted » sur les fichiers d'autrui (puis affiche tout de même le résultat, obtenu autrement)"}
+  - id: ext4
+    col: bloc
+    type: acteur
+    titre: "ext4 : offset → bloc du disque"
+    sous: "extents de l'inode"
+    lignes:
+      - {k: "fichier", v: "1 extent : bloc logique 0 → bloc physique 635963"}
+      - {k: "bloc", v: "4096 octets"}
+    voir: "sudo filefrag -v /srv/lch1/docs/f"
+    voir_options:
+      - {o: "filefrag", d: "affiche la correspondance entre blocs du fichier et blocs du disque (paquet e2fsprogs)"}
+      - {o: "-v", d: "détaille chaque extent : logical_offset 0..0, physical_offset 635963..635963 ; sur un fichier tout juste écrit, physical_offset vaut 0 avec le drapeau delalloc (ext4 n'a pas encore choisi de bloc) jusqu'à l'écriture sur le disque, que sync force"}
+  - id: blk
+    col: bloc
+    type: acteur
+    titre: "Couche bloc (blk-mq)"
+    sous: "file de requêtes de vda"
+    lignes:
+      - {k: "ordonnanceur", v: "none : virtio transmet les requêtes dans l'ordre"}
+      - {k: "files", v: "2 files matérielles (une par vCPU)"}
+    voir: "cat /sys/block/vda/queue/scheduler; ls /sys/block/vda/mq"
+    voir_options:
+      - {o: "queue/scheduler", d: "l'ordonnanceur actif est entre crochets : « [none] »"}
+      - {o: "mq", d: "un répertoire par file matérielle de la couche bloc multi-files"}
+  - id: disque
+    col: bloc
+    type: externe
+    titre: "Disque virtuel vda"
+    sous: "virtio-blk, servi par l'hyperviseur"
+    lignes:
+      - {k: "mesures", v: "r/s, rkB/s, r_await (ms par lecture), %util"}
+    voir: "iostat -xz 1 3"
+    voir_options:
+      - {o: "-x", d: "statistiques étendues par périphérique : r/s, rkB/s, r_await, aqu-sz, %util"}
+      - {o: "-z", d: "masque les périphériques sans activité"}
+      - {o: "1 3", d: "un rapport par seconde, trois fois ; le premier couvre la période depuis le démarrage"}
+  - id: tampon
+    col: proc
+    type: paquet
+    titre: "« bonjour\\n » dans le tampon de cat"
+    sous: "copie du noyau vers l'espace utilisateur"
+    lignes:
+      - {k: "8 octets", v: "copiés de la page en cache vers buf"}
+      - {k: "puis", v: "cat les écrit sur sa sortie standard"}
+    voir: "strace -e trace=read,write cat /srv/lch1/docs/f 2>&1 >/dev/null | tail -4"
+    voir_options:
+      - {o: "trace=read,write", d: "le read(3, \"bonjour\\n\", …) = 8 suivi du write(1, \"bonjour\\n\", 8) : les octets passent du fichier au programme puis à la sortie"}
+liens:
+  - {de: proc, a: open, type: declenche, etape: 1, label: "openat(…, O_RDONLY)", recit: "cat demande au noyau d'ouvrir /srv/lch1/docs/f en lecture seule ; glibc passe par l'appel système openat()."}
+  - {de: open, a: resolution, type: declenche, etape: 2, label: "résoudre le chemin", recit: "Le chemin est absolu : le VFS part de la racine et le parcourt composant par composant, /, srv, lch1, docs, puis f."}
+  - {de: resolution, a: dentries, type: lit, etape: 2, label: "nom → inode, en cache", recit: "Pour chaque composant, il cherche d'abord dans le cache des dentries ; les répertoires ne sont relus sur le disque que si le nom n'y est pas."}
+  - {de: resolution, a: montage, type: lit, etape: 2, label: "/ : ext4 sur vda1", recit: "Chaque point de montage traversé fait passer la résolution sur un autre système de fichiers ; ici tout le chemin est sur la racine ext4."}
+  - {de: resolution, a: droits, type: declenche, etape: 3, label: "x sur chaque répertoire, r sur f", recit: "Pendant ce parcours, avant d'entrer dans chaque répertoire, le noyau vérifie le droit x (recherche) pour l'utilisateur ; une fois l'inode de f atteint, il vérifie le droit r, puisque le fichier est ouvert en lecture."}
+  - {de: resolution, a: inode, type: lit, etape: 4, label: "f → inode 262314", recit: "Le dernier composant mène à l'inode 262314 : taille, mode, propriétaire, emplacement des données."}
+  - {de: inode, a: descripteur, type: cree, etape: 5, label: "fichier ouvert, pos 0", recit: "Le noyau crée une description de fichier ouvert (position 0, drapeaux, renvoi vers l'inode) et la range au plus petit numéro libre de la table du processus : openat() renvoie 3. Désormais cat ne parle plus que du descripteur 3, plus jamais du chemin."}
+  - {de: proc, a: read, type: declenche, etape: 6, label: "read(3, buf, 262144)", recit: "cat appelle read() sur le descripteur 3 avec un tampon de 256 Kio."}
+  - {de: read, a: descripteur, type: lit, etape: 6, label: "position, inode", recit: "Le noyau retrouve le fichier ouvert derrière le descripteur 3 : son inode et sa position courante, 0."}
+  - {de: read, a: cache, type: lit, etape: 7, label: "page 0 du fichier ?", recit: "Il cherche la page 0 du fichier dans le cache de pages. Si elle y est, on passe directement à la copie : aucun accès disque."}
+  - {de: cache, a: ext4, type: declenche, etape: 8, label: "page absente : quel bloc ?", recit: "La page est absente : ext4 consulte les extents de l'inode et traduit l'offset 0 en bloc physique 635963."}
+  - {de: ext4, a: blk, type: envoie, etape: 8, label: "requête de lecture", recit: "ext4 soumet une requête de lecture à la couche bloc, qui la place dans une file de vda."}
+  - {de: blk, a: disque, type: envoie, etape: 8, label: "lecture virtio", recit: "La requête part vers le disque virtuel ; le processus dort en attendant (état D si l'attente dure)."}
+  - {de: disque, a: cache, type: repond, etape: 9, label: "remplit la page", recit: "Le disque répond, la page est remplie et reste dans le cache : la prochaine lecture de ce fichier, par n'importe quel processus, sera servie depuis la RAM."}
+  - {de: cache, a: tampon, type: envoie, etape: 10, label: "copie 8 octets", recit: "Le noyau copie les 8 octets de la page vers le tampon de cat, avance la position à 8 et renvoie 8 ; le read() suivant renverra 0, la fin du fichier."}
+pannes:
+  - id: traversee-refusee
+    titre: "Un répertoire du chemin n'est pas traversable"
+    casse: ["lien:resolution>droits"]
+    symptome: "En alice : cat: /srv/lch1/prive/f: Permission denied — alors que f est en -rw-rw-r--, lisible par tous."
+    diagnostic: "namei -l /srv/lch1/prive/f"
+    diagnostic_options:
+      - {o: "namei -l", d: "lancé en alice, il s'arrête au composant fautif : « drwxr-x--- admin admin prive », puis « f - Permission denied »"}
+    explication: "Le droit r du fichier ne suffit pas : il faut aussi x sur chaque répertoire du chemin. prive est en 750 et alice n'est ni admin ni du groupe admin : la classe « autres » s'applique, sans x, et la résolution s'arrête sur EACCES avant même d'atteindre f. On ajoute x pour la bonne classe (chmod o+x, ou un groupe commun), pas r sur le fichier."
+  - id: lien-boucle
+    titre: "Une boucle de liens symboliques"
+    casse: ["noeud:resolution"]
+    symptome: "cat: boucle1/f: Too many levels of symbolic links"
+    diagnostic: "namei /srv/lch1/boucle1/f"
+    diagnostic_options:
+      - {o: "namei", d: "déroule les liens : « l boucle1 -> boucle2 », « l boucle2 -> boucle1 », … puis « namei: /srv/lch1/boucle1/f: exceeded limit of symlinks »"}
+    explication: "boucle1 vise boucle2 qui vise boucle1. Le noyau suit au plus 40 liens symboliques pour tout le chemin (path_resolution(7)) puis renvoie ELOOP. La même erreur apparaît avec une chaîne de liens trop longue sans boucle. On corrige la cible d'un des liens (readlink pour la lire, ln -sfn pour la remplacer)."
+  - id: disque-lent
+    titre: "Le disque répond lentement"
+    casse: ["lien:blk>disque"]
+    symptome: "La lecture n'avance plus qu'à 100 Kio/s : dd reste en état « Ds », iostat montre 49,75 % d'iowait et 49,75 % d'inactivité, et la charge (load average) monte alors que le CPU ne travaille pas."
+    diagnostic: "ps -eo pid,stat,wchan:30,comm | awk '$2 ~ /D/'\nsudo cat /proc/PID/stack\niostat -xz 1 3"
+    diagnostic_options:
+      - {o: "ps -eo pid,stat,… | awk '$2 ~ /D/'", d: "liste les processus en sommeil non interruptible (D), qui attendent une E/S"}
+      - {o: "/proc/PID/stack", d: "la pile noyau du processus bloqué (root seulement) : vfs_read → ext4_file_read_iter → iomap_dio_rw, une lecture en attente du disque"}
+      - {o: "iostat -xz 1 3", d: "par disque : r_await (ms par lecture) et %util élevés signalent un disque lent ou saturé ; la ligne avg-cpu donne %iowait"}
+    explication: "Le processus dort en D dans le noyau tant que la lecture n'est pas revenue. Les processus en D comptent dans la charge : une charge élevée avec un CPU inactif oriente vers les E/S. Dans le labo, la lenteur est simulée par un bridage du cgroup (IOReadBandwidthMax=/dev/vda 100K, lecture O_DIRECT qui contourne le cache) : la requête attend avant d'atteindre le disque, si bien que iostat montre peu de lectures (r/s 2, rkB/s 128) plutôt qu'un r_await élevé. Avec un vrai disque lent, c'est r_await qui grimpe."
+  - id: trop-de-fichiers
+    titre: "Plus de descripteur libre"
+    casse: ["noeud:descripteur"]
+    symptome: "[Errno 24] Too many open files: 'docs/f' — un programme Python qui ouvre des fichiers sans les fermer s'arrête quand il tient 1024 descripteurs : 1021 fichiers plus l'entrée, la sortie et l'erreur standard."
+    diagnostic: "ls /proc/PID/fd | wc -l\ngrep 'open files' /proc/PID/limits"
+    diagnostic_options:
+      - {o: "ls /proc/PID/fd | wc -l", d: "compte les descripteurs ouverts du processus : 1024"}
+      - {o: "grep 'open files'", d: "la limite RLIMIT_NOFILE du processus : « Max open files 1024 524288 files », souple puis dure"}
+    explication: "open() renvoie EMFILE quand le processus a atteint sa limite souple RLIMIT_NOFILE (1024 ici). Si le nombre de descripteurs grimpe sans cesse, c'est une fuite (fichiers ou sockets jamais fermés) : relever la limite ne fait que retarder la panne. Pour un service systemd, la limite se règle avec LimitNOFILE= ; dans un shell, ulimit -n la monte jusqu'à la limite dure."

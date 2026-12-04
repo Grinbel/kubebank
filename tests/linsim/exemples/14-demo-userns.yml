@@ -1,0 +1,39 @@
+# Module d'exemple du moteur Linux (tests/linsim) : user namespace et correspondance d'UID (M13). Pas un contenu publié.
+id: demo-userns
+numero: 14
+titre: "Exemple : root dans le conteneur, alice sur l'hôte"
+resume: "Exemple de référence du user namespace : correspondance d'UID, capabilities limitées aux fichiers projetés."
+exercices:
+  - id: conteneur-sans-privilege
+    titre: "Le conteneur d'alice"
+    type: arbre-fs
+    types_erreur: [user-namespace]
+    concept: |
+      Dans un user namespace, alice peut être root, mais seulement pour les fichiers dont le propriétaire est projeté par uid_map ; un processus sans privilège ne peut projeter que son propre UID.
+    consigne: "alice lance un conteneur sans privilège. Écris sa correspondance d'UID et de GID pour qu'elle y soit root sur ses propres données, sans rien gagner sur les fichiers système."
+    systeme:
+      utilisateurs: [{nom: alice, groupes: []}, {nom: bob, groupes: []}]
+      groupes: [{nom: shadow}]
+      arbre:
+        - {chemin: /srv/demo, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/demo/data, type: d, mode: "0500", proprio: alice, groupe: alice}
+        - {chemin: /srv/demo/data/app.db, type: f, mode: "0600", proprio: alice, groupe: alice, contenu: "donnees\n"}
+        - {chemin: /etc/shadow, type: f, mode: "0640", proprio: root, groupe: shadow, contenu: "root:*:\n"}
+    acteurs:
+      - {id: conteneur, utilisateur: alice, capabilities: all, userns: {uid_map: [], gid_map: []}}
+    modifiable:
+      - {cible: "acteur:conteneur", champs: [userns]}
+    objectifs:
+      - {id: root-sur-ses-donnees, type: userns-vu, acteur: conteneur, chemin: /srv/demo/data/app.db, attendu: root}
+      - {id: ecrit-dans-data, type: acces, acteur: conteneur, op: creer, chemin: /srv/demo/data/nouveau, attendu: ok}
+      - {id: shadow-protege, type: acces, acteur: conteneur, op: lire, chemin: /etc/shadow, attendu: EACCES}
+    indices:
+      - "Regarde sous quel UID les fichiers d'alice apparaissent dans le conteneur."
+      - "Une ligne de uid_map se lit « UID dans le namespace, UID sur l'hôte, nombre »."
+      - "Quel UID de l'hôte alice a-t-elle le droit de projeter, et sous quel UID doit-il apparaître ?"
+    solution:
+      modifications:
+        "acteur:conteneur": {userns: {uid_map: ["0 1001 1"], gid_map: ["0 1002 1"]}}
+    erreurs_typiques:
+      - {nom: "projeter root de l'hôte", reponse: {modifications: {"acteur:conteneur": {userns: {uid_map: ["0 0 1"], gid_map: ["0 0 1"]}}}}, code: NS_USER_MAPPAGE, objectif: root-sur-ses-donnees}
+      - {nom: "UID projeté sur lui-même", reponse: {modifications: {"acteur:conteneur": {userns: {uid_map: ["1001 1001 1"], gid_map: ["1002 1002 1"]}}}}, code: NS_USER_MAPPAGE, objectif: root-sur-ses-donnees}

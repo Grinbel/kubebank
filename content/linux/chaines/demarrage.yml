@@ -1,0 +1,241 @@
+id: demarrage
+titre: "De l'allumage au login : firmware, GRUB, noyau, initramfs, systemd, cibles"
+resume: "À l'allumage de la VM, le firmware (SeaBIOS) lance GRUB, qui charge le noyau et l'initramfs avec une ligne de commande. Le noyau décompresse l'initramfs et lance son /init : udev trouve le disque, la racine est montée en lecture seule, puis run-init en fait la racine et exécute systemd. PID 1 lance ses générateurs (fstab devient des unités .mount), monte les systèmes de fichiers locaux, passe sysinit.target (sysctl, modules), laisse cloud-init configurer la machine et atteint multi-user.target : sshd accepte la connexion."
+verifie: "2026-12-04 dans la VM de labo (Debian 13, SeaBIOS 1.16.3, GRUB, noyau 6.12 cloud, initramfs-tools, systemd 257, cloud-init) : sorties de /proc/cmdline, journalctl -k, lsinitramfs, systemd-analyze, des générateurs et de cloud-init recopiées ; script /init de l'initramfs lu après unmkinitramfs ; les quatre pannes provoquées dans un clone jetable et relevées sur sa console série ; man bootup(7), systemd-fstab-generator(8), systemd.special(7), sysctl.d(5), kernel-command-line(7)."
+colonnes:
+  - {id: firmware, titre: "Firmware", sous_titre: "BIOS ou UEFI"}
+  - {id: chargeur, titre: "Chargeur", sous_titre: "GRUB"}
+  - {id: noyau, titre: "Noyau", sous_titre: "vmlinuz"}
+  - {id: initramfs, titre: "initramfs", sous_titre: "une racine provisoire en mémoire"}
+  - {id: pid1, titre: "systemd (PID 1)", sous_titre: "le gestionnaire de services"}
+  - {id: cibles, titre: "Cibles et services", sous_titre: "les étapes nommées du démarrage"}
+  - {id: login, titre: "Login", sous_titre: "la machine accepte des connexions"}
+noeuds:
+  - id: firmware
+    col: firmware
+    type: externe
+    titre: "SeaBIOS 1.16.3"
+    sous: "firmware BIOS de la VM (QEMU)"
+    lignes:
+      - {k: "fait", v: "initialise le matériel virtuel, cherche un disque amorçable"}
+      - {k: "BIOS", v: "lit le premier secteur du disque, qui charge GRUB"}
+      - {k: "UEFI", v: "lancerait un programme EFI de /boot/efi"}
+    voir: "cat /sys/class/dmi/id/bios_vendor /sys/class/dmi/id/bios_version\n[ -d /sys/firmware/efi ] && echo UEFI || echo BIOS"
+    voir_options:
+      - {o: "/sys/class/dmi/id/bios_*", d: "fabricant et version du firmware, lus dans les tables SMBIOS : « SeaBIOS », « 1.16.3-debian-1.16.3-2 »"}
+      - {o: "/sys/firmware/efi", d: "ce répertoire n'existe que si la machine a démarré en UEFI ; ici « BIOS »"}
+  - id: grub
+    col: chargeur
+    type: config
+    titre: "GRUB et /boot/grub/grub.cfg"
+    sous: "généré par update-grub"
+    lignes:
+      - {k: "linux", v: "/boot/vmlinuz-6.12.118+deb13-cloud-amd64 root=PARTUUID=1593293c-… ro console=ttyS0,115200 …"}
+      - {k: "initrd", v: "/boot/initrd.img-6.12.118+deb13-cloud-amd64"}
+      - {k: "réglages", v: "dans /etc/default/grub, jamais dans grub.cfg"}
+    voir: "cat /proc/cmdline"
+    voir_options:
+      - {o: "/proc/cmdline", d: "la ligne de commande que GRUB a passée au noyau : « BOOT_IMAGE=/boot/vmlinuz-… root=PARTUUID=1593293c-a732-44cd-acdb-651f97532215 ro console=tty0 console=ttyS0,115200 … »"}
+  - id: noyau
+    col: noyau
+    type: acteur
+    titre: "Noyau 6.12.118+deb13-cloud-amd64"
+    sous: "décompressé en mémoire par lui-même"
+    lignes:
+      - {k: "fait", v: "initialise mémoire, processeurs, pilotes intégrés"}
+      - {k: "lit", v: "sa ligne de commande (root=, ro, console=…)"}
+      - {k: "puis", v: "décompresse l'initramfs et lance son /init"}
+    voir: "uname -r\nsudo journalctl -k -b -g 'Command line|initramfs|initrd|Run /init'"
+    voir_options:
+      - {o: "uname -r", d: "la version du noyau qui tourne"}
+      - {o: "journalctl -k -b -g …", d: "messages du noyau de ce démarrage : « Kernel command line: … », « Trying to unpack rootfs image as initramfs... », « Freeing initrd memory: 21588K », « Run /init as init process »"}
+  - id: initramfs
+    col: initramfs
+    type: objet
+    titre: "initrd.img (initramfs-tools)"
+    sous: "archive cpio : 525 entrées"
+    lignes:
+      - {k: "contient", v: "/init (script shell), udev, modules, scripts/local"}
+      - {k: "rôle", v: "trouver et monter la vraie racine, puis lui passer la main"}
+      - {k: "régénérer", v: "update-initramfs -u après un changement de modules ou de racine"}
+    voir: "sudo lsinitramfs /boot/initrd.img-$(uname -r) | head"
+    voir_options:
+      - {o: "lsinitramfs", d: "liste le contenu de l'archive sans l'extraire (paquet initramfs-tools) ; grep -c . compte les entrées"}
+      - {o: "$(uname -r)", d: "insère la version du noyau courant dans le nom du fichier"}
+  - id: racine
+    col: initramfs
+    type: acteur
+    titre: "udev, puis montage de la racine"
+    sous: "scripts/local de l'initramfs"
+    lignes:
+      - {k: "udev", v: "crée /dev/disk/by-partuuid/… quand le disque apparaît"}
+      - {k: "monte", v: "root=PARTUUID=… sur /root, en lecture seule (ro)"}
+      - {k: "échec", v: "« ALERT! … does not exist. Dropping to a shell! »"}
+    voir: "sudo journalctl -k -b -g 'EXT4-fs \\(vda1\\)'"
+    voir_options:
+      - {o: "-g 'EXT4-fs \\(vda1\\)'", d: "« EXT4-fs (vda1): mounted filesystem … ro » par l'initramfs, puis « re-mounted … r/w » plus tard, par systemd"}
+  - id: switchroot
+    col: initramfs
+    type: geste
+    titre: "run-init : la racine change"
+    sous: "équivalent de switch_root"
+    lignes:
+      - {k: "fait", v: "vide l'initramfs, fait de /root la racine /"}
+      - {k: "puis", v: "exec /sbin/init : le même PID 1 devient systemd"}
+    voir: "sudo lsinitramfs /boot/initrd.img-$(uname -r) | grep -E '^(init|usr/bin/run-init)$'\nsudo readlink /proc/1/exe"
+    voir_options:
+      - {o: "grep -E '^(init|usr/bin/run-init)$'", d: "le script /init et l'outil run-init sont bien dans l'archive ; /init se termine par « exec run-init … \"${rootmnt}\" \"${init}\" »"}
+      - {o: "sudo readlink /proc/1/exe", d: "le programme du PID 1 après le changement de racine : /usr/lib/systemd/systemd (sans sudo, la lecture est refusée et rien ne s'affiche)"}
+  - id: pid1
+    col: pid1
+    type: acteur
+    titre: "systemd, PID 1"
+    sous: "systemd 257"
+    lignes:
+      - {k: "cible", v: "default.target → graphical.target dans cette image"}
+      - {k: "fait", v: "construit la transaction de démarrage et lance tout en parallèle selon l'ordre"}
+      - {k: "mesure", v: "kernel 2.266s + userspace 5.309s"}
+    voir: "systemd-analyze"
+    voir_options:
+      - {o: "systemd-analyze", d: "durée du démarrage : « Startup finished in 2.266s (kernel) + 5.309s (userspace) = 7.576s », puis « graphical.target reached after 5.137s in userspace »"}
+  - id: generateurs
+    col: pid1
+    type: acteur
+    titre: "Générateurs"
+    sous: "lancés avant tout, résultat dans /run/systemd/generator"
+    lignes:
+      - {k: "fstab", v: "systemd-fstab-generator : une unité .mount par ligne de /etc/fstab"}
+      - {k: "dans le labo", v: "-.mount (/), boot-efi.mount (/boot/efi)"}
+      - {k: "autres", v: "getty sur la console série, cloud-init, ssh…"}
+    voir: "ls /run/systemd/generator\ncat /run/systemd/generator/-.mount"
+    voir_options:
+      - {o: "/run/systemd/generator", d: "les unités produites à ce démarrage, avec leurs répertoires .wants et .requires"}
+      - {o: "-.mount", d: "l'unité du montage de / : « # Automatically generated by systemd-fstab-generator », SourcePath=/etc/fstab, Before=local-fs.target, What=/dev/disk/by-partuuid/…"}
+  - id: local-fs
+    col: cibles
+    type: objet
+    titre: "local-fs.target"
+    sous: "tous les montages locaux sont faits"
+    lignes:
+      - {k: "exige", v: "les .mount de fstab (sauf nofail)"}
+      - {k: "échec", v: "un montage manquant fait basculer en mode emergency"}
+    voir: "systemctl list-dependencies local-fs.target"
+    voir_options:
+      - {o: "list-dependencies", d: "l'arbre des unités tirées par la cible : -.mount, boot-efi.mount, run-lock.mount, tmp.mount, systemd-remount-fs.service…"}
+  - id: cloudinit
+    col: cibles
+    type: acteur
+    titre: "cloud-init"
+    sous: "configure la VM depuis sa source de données"
+    lignes:
+      - {k: "source", v: "DataSourceNoCloud [seed=/dev/sr0]"}
+      - {k: "processus", v: "cloud-init-main.service (cloud-init --all-stages), lancé dès que / est en écriture"}
+      - {k: "étapes", v: "local et network avant sysinit.target ; config et final après basic.target"}
+      - {k: "fait", v: "nom d'hôte, comptes, clés ssh, réseau"}
+    voir: "cloud-init status --long"
+    voir_options:
+      - {o: "status --long", d: "« status: done », la source utilisée (« detail: DataSourceNoCloud [seed=/dev/sr0] ») et les erreurs (« errors: [] »)"}
+  - id: sysinit
+    col: cibles
+    type: objet
+    titre: "sysinit.target"
+    sous: "initialisation de base du système"
+    lignes:
+      - {k: "sysctl", v: "systemd-sysctl applique /etc/sysctl.d/*.conf et /usr/lib/sysctl.d/"}
+      - {k: "modules", v: "systemd-modules-load charge /etc/modules-load.d/"}
+      - {k: "aussi", v: "udev, tmpfiles, swap, journal"}
+    voir: "systemctl status systemd-sysctl systemd-modules-load"
+    voir_options:
+      - {o: "systemd-sysctl", d: "« Apply Kernel Variables », active (exited) : il a appliqué les fichiers puis s'est terminé"}
+      - {o: "systemd-modules-load", d: "« Load Kernel Modules », même principe pour les modules listés"}
+  - id: multi-user
+    col: cibles
+    type: objet
+    titre: "multi-user.target"
+    sous: "système complet, sans interface graphique"
+    lignes:
+      - {k: "après", v: "basic.target (sockets, timers, chemins)"}
+      - {k: "tire", v: "les services activés : ssh, cron, getty…"}
+      - {k: "défaut", v: "graphical.target dans cette image, qui exige multi-user.target"}
+    voir: "systemctl get-default\nsystemd-analyze critical-chain"
+    voir_options:
+      - {o: "get-default", d: "la cible visée au démarrage : graphical.target"}
+      - {o: "critical-chain", d: "la chaîne d'unités qui a fixé la durée du démarrage, avec l'instant où chacune est devenue active (@) et sa durée (+) : graphical.target @5.137s └─multi-user.target @5.133s └─ssh.service @5.011s +119ms…"}
+  - id: sshd
+    col: login
+    type: acteur
+    titre: "ssh.service et getty"
+    sous: "ce qui accepte une connexion"
+    lignes:
+      - {k: "ssh", v: "ssh.service sur Debian (sshd ailleurs)"}
+      - {k: "consoles", v: "getty@tty1, serial-getty@ttyS0"}
+    voir: "systemctl list-units 'getty@*' 'serial-getty@*' ssh.service"
+    voir_options:
+      - {o: "list-units 'getty@*' …", d: "les unités qui attendent un utilisateur : getty@tty1, serial-getty@ttyS0 et ssh.service, toutes « active running »"}
+  - id: connexion
+    col: login
+    type: geste
+    titre: "ssh alice@labo"
+    sous: "une session ouverte"
+    lignes:
+      - {k: "suite", v: "PAM, systemd-logind, session-N.scope"}
+    voir: "loginctl list-sessions"
+    voir_options:
+      - {o: "list-sessions", d: "les sessions ouvertes, avec UID, utilisateur, terminal et classe (user, manager)"}
+liens:
+  - {de: firmware, a: grub, type: declenche, etape: 1, label: "charge GRUB depuis le disque", recit: "Le firmware de la VM initialise le matériel virtuel et lit le début du disque, où se trouve le chargeur GRUB."}
+  - {de: grub, a: noyau, type: declenche, etape: 2, label: "charge vmlinuz, passe root=… ro", recit: "GRUB lit grub.cfg, charge le noyau en mémoire et lui passe une ligne de commande : où est la racine (root=PARTUUID=…), en lecture seule (ro), où écrire la console."}
+  - {de: grub, a: initramfs, type: cree, etape: 2, label: "charge l'initrd en mémoire", recit: "GRUB charge aussi l'initramfs en mémoire, à côté du noyau : une petite racine provisoire avec de quoi trouver la vraie."}
+  - {de: noyau, a: initramfs, type: declenche, etape: 3, label: "décompresse, lance /init", recit: "Le noyau s'initialise, décompresse l'archive dans un système de fichiers en mémoire et lance son /init comme premier processus, PID 1."}
+  - {de: initramfs, a: racine, type: declenche, etape: 4, label: "montage ro", recit: "Le script /init lance udev, qui charge les pilotes et crée /dev/disk/by-partuuid/…, attend le disque nommé par root= et le monte en lecture seule."}
+  - {de: racine, a: switchroot, type: declenche, etape: 5, label: "run-init /root /sbin/init", recit: "La racine est prête : run-init vide l'initramfs, fait du disque monté la racine /, puis exécute /sbin/init. C'est toujours le PID 1, mais désormais c'est systemd."}
+  - {de: switchroot, a: pid1, type: declenche, etape: 5, label: "exec systemd", recit: "systemd démarre en PID 1 sur la vraie racine et lit sa configuration."}
+  - {de: pid1, a: generateurs, type: declenche, etape: 6, label: "avant toute unité", recit: "Avant de charger les unités, systemd lance ses générateurs : systemd-fstab-generator transforme chaque ligne de /etc/fstab en unité .mount dans /run/systemd/generator."}
+  - {de: generateurs, a: local-fs, type: cree, etape: 7, label: "-.mount, boot-efi.mount", recit: "Les montages générés sont exigés par local-fs.target : systemd-remount-fs remonte / en lecture-écriture, /boot/efi est monté."}
+  - {de: local-fs, a: cloudinit, type: declenche, etape: 8, label: "/ en écriture : cloud-init démarre", recit: "Dès que / est en lecture-écriture (After=systemd-remount-fs.service), cloud-init-main.service lance le processus cloud-init, sans attendre que local-fs.target soit atteinte : dans le labo, son étape local finit à 3,76 s et local-fs.target est atteinte à 4,07 s. Ses étapes local puis network s'exécutent avant sysinit.target : elles fixent le nom d'hôte, le réseau et les comptes."}
+  - {de: local-fs, a: sysinit, type: declenche, etape: 9, label: "montages locaux faits", recit: "sysinit.target tire local-fs.target et ne peut être atteinte qu'après elle (Wants= et After=)."}
+  - {de: cloudinit, a: sysinit, type: declenche, etape: 9, label: "sysctl, modules, udev", recit: "sysinit.target est atteinte quand l'initialisation de base est finie : réglages sysctl appliqués, modules chargés, udev prêt."}
+  - {de: sysinit, a: multi-user, type: declenche, etape: 10, label: "basic.target, puis services", recit: "Viennent basic.target (sockets, timers), puis tous les services activés en parallèle, dans l'ordre fixé par After= et Before= : multi-user.target est atteinte, puis graphical.target, la cible par défaut de cette image."}
+  - {de: multi-user, a: sshd, type: declenche, etape: 11, label: "ssh.service, getty", recit: "Parmi ces services, ssh.service écoute sur le port 22 et des getty attendent sur la console et le port série."}
+  - {de: sshd, a: connexion, type: repond, etape: 12, label: "session ouverte", recit: "alice se connecte : sshd authentifie, PAM et systemd-logind créent la session. La machine est démarrée."}
+pannes:
+  - id: racine-introuvable
+    titre: "L'initramfs ne trouve pas la racine"
+    casse: ["lien:initramfs>racine"]
+    symptome: "La console série répète « Begin: Running /scripts/local-block ... done. » pendant 30 s, puis : « Gave up waiting for root file system device. Common problems: - Boot args (cat /proc/cmdline) … ALERT!  PARTUUID=00000000-dead-beef-0000-000000000000 does not exist.  Dropping to a shell! » et l'invite « (initramfs) ». ssh ne répond pas."
+    diagnostic: "virsh console sb-linux-lch1\ncat /proc/cmdline\nblkid\nls /dev/disk/by-partuuid"
+    diagnostic_options:
+      - {o: "virsh console", d: "depuis l'hyperviseur, ouvre la console série de la VM : le seul accès quand le réseau n'est pas monté (Ctrl+] pour sortir)"}
+      - {o: "cat /proc/cmdline", d: "à l'invite (initramfs) : root=PARTUUID=00000000-dead-beef-… est ce que GRUB a demandé"}
+      - {o: "blkid", d: "les partitions réellement vues : « /dev/vda1: UUID=\"1754ee4a-…\" TYPE=\"ext4\" PARTUUID=\"1593293c-a732-44cd-acdb-651f97532215\" »"}
+      - {o: "ls /dev/disk/by-partuuid", d: "les liens créés par udev : 1593293c-… -> ../../vda1, mais aucun 00000000-dead-beef-…"}
+    explication: "Le noyau et l'initramfs ont démarré, udev a trouvé le disque, mais aucune partition ne porte l'identifiant demandé par root= : au bout de 30 s (le défaut de initramfs-tools, rootdelay= pour attendre plus), l'initramfs abandonne et ouvre un shell. Causes courantes : grub.cfg modifié à la main ou disque cloné avec de nouveaux identifiants, pilote du disque absent de l'initramfs (ls /dev ne montre alors aucun vda), racine chiffrée ou LVM non ouverte. On corrige root= une fois au menu GRUB (touche e), puis durablement avec update-grub ou update-initramfs -u. Panne reproduite dans un clone en remplaçant le PARTUUID dans /boot/grub/grub.cfg."
+  - id: fstab-bloquant
+    titre: "Une ligne de /etc/fstab vise un disque absent"
+    casse: ["noeud:local-fs"]
+    symptome: "Au démarrage, la console série affiche après 90 s : « [ TIME ] Timed out waiting for device dev-d…00aaaa-1111-2222-3333-444455556666. », « [DEPEND] Dependency failed for srv-donnees.mount - /srv/donnees. », « [DEPEND] Dependency failed for local-fs.target - Local File Systems. », puis « You are in emergency mode. » et « Cannot open access to console, the root account is locked. » ssh refuse la connexion."
+    diagnostic: "sudo journalctl -b -g 'Timed out|Dependency failed'\nsystemctl status srv-donnees.mount\nlsblk -f"
+    diagnostic_options:
+      - {o: "journalctl -b -g …", d: "une fois la machine accessible : « Timed out waiting for device dev-disk-by\\x2duuid-0000aaaa… », « Dependency failed for srv-donnees.mount - /srv/donnees. »"}
+      - {o: "systemctl status srv-donnees.mount", d: "l'unité générée depuis fstab : « Loaded: loaded (/etc/fstab; generated) », « What: /dev/disk/by-uuid/0000aaaa-… »"}
+      - {o: "lsblk -f", d: "les systèmes de fichiers présents et leur UUID, à comparer avec la ligne de fstab"}
+    explication: "systemd-fstab-generator a fait de la ligne une unité srv-donnees.mount exigée par local-fs.target. Le périphérique n'apparaît jamais : après 90 s, le montage échoue, local-fs.target aussi, et systemd bascule en mode emergency, sans réseau ni ssh. Sur cette image le compte root est verrouillé : sulogin refuse d'ouvrir un shell, il ne reste que la console pour continuer ou un disque de secours. L'option nofail rend le montage facultatif : rejouée avec nofail,x-systemd.device-timeout=10s, la machine démarre normalement, le journal garde l'échec et systemctl --failed reste vide. Pour tout disque amovible ou réseau, nofail est la règle."
+  - id: service-bloquant
+    titre: "Un service lent retient la fin du démarrage"
+    casse: ["lien:sysinit>multi-user"]
+    symptome: "La machine répond en ssh, mais systemd-analyze annonce « Startup finished in 2.764s (kernel) + 43.279s (userspace) = 46.044s » et « graphical.target reached after 43.201s in userspace », contre 5 s d'habitude. La console a affiché « Starting lch1-lent.service - Tache lente de demonstration (lch1)... »."
+    diagnostic: "systemd-analyze\nsystemd-analyze blame | head -3\nsystemd-analyze critical-chain"
+    diagnostic_options:
+      - {o: "systemd-analyze", d: "la durée totale, noyau puis espace utilisateur"}
+      - {o: "blame | head -3", d: "les unités classées par durée de démarrage : « 40.028s lch1-lent.service » en tête"}
+      - {o: "critical-chain", d: "la chaîne qui a retardé la cible ; elle ne liste que les unités encore actives, si bien qu'un oneshot terminé comme lch1-lent n'y figure pas : blame le trouve"}
+    explication: "lch1-lent.service (Type=oneshot, ExecStart=/usr/bin/sleep 40) est activé par WantedBy=multi-user.target. Une cible attend par défaut toutes les unités qu'elle tire (After= implicite) : multi-user.target, puis graphical.target, sont atteintes 40 s plus tard. ssh et la connexion n'en dépendent pas, d'où une machine qui semble prête alors que le démarrage n'est pas fini. On raccourcit le service, on lui donne un TimeoutStartSec=, ou on le sort du chemin du démarrage (Type=exec, ou une minuterie)."
+  - id: sysctl-perdu
+    titre: "Un réglage sysctl disparaît au redémarrage"
+    casse: ["noeud:sysinit"]
+    symptome: "sudo sysctl -w vm.swappiness=10 affiche « vm.swappiness = 10 » ; après redémarrage, sudo sysctl -n vm.swappiness redonne 60."
+    diagnostic: "sudo sysctl -n vm.swappiness\nsystemd-analyze cat-config sysctl.d | grep swappiness"
+    diagnostic_options:
+      - {o: "sysctl -n", d: "la valeur actuelle seule ; sysctl est dans /usr/sbin, hors du PATH d'un utilisateur ordinaire sur Debian, d'où sudo"}
+      - {o: "systemd-analyze cat-config sysctl.d", d: "tous les fichiers lus par systemd-sysctl au démarrage, dans l'ordre et précédés de leur chemin ; grep ne trouve rien (code 1) : aucun fichier ne fixe la clé"}
+    explication: "sysctl -w écrit dans /proc/sys, en mémoire du noyau : la valeur vit jusqu'au prochain démarrage. Au démarrage, systemd-sysctl (dans sysinit.target) n'applique que les fichiers de /etc/sysctl.d/, /run/sysctl.d/, /usr/local/lib/sysctl.d/ et /usr/lib/sysctl.d/. Debian 13 n'a plus de /etc/sysctl.conf. On écrit la clé dans un fichier, par exemple /etc/sysctl.d/90-lch1.conf avec « vm.swappiness = 10 » ; après redémarrage, la valeur reste 10 et cat-config affiche « # /etc/sysctl.d/90-lch1.conf » suivi de la ligne."

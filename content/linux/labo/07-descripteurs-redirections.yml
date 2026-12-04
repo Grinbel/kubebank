@@ -1,0 +1,285 @@
+id: descripteurs-redirections
+numero: 7
+titre: "Descripteurs, redirections et tubes"
+resume: "Lire une table de descripteurs, ordonner des redirections, comprendre SIGPIPE, l'EOF qui n'arrive pas, close-on-exec, la position partagée et la limite de descripteurs."
+exercices:
+  - id: table-descripteurs
+    titre: "La table des descripteurs"
+    type: processus
+    types_erreur: [fd-herite]
+    oracle: true
+    concept: |
+      Un processus désigne ses fichiers ouverts par de petits entiers, les descripteurs. Par convention, 0 est l'entrée standard, 1 la sortie standard, 2 la sortie d'erreur ; un open() prend le plus petit numéro libre, ou celui que l'on demande.
+
+      Dans bash, `exec 3> f` ouvre f en écriture sur le descripteur 3 pour le shell lui-même. `exec 1>&3` fait du descripteur 1 une copie du descripteur 3 (dup2(3, 1)) : les deux désignent alors le même fichier ouvert, et le 3 reste ouvert.
+    consigne: "Le shell 900 exécute `exec 3> /srv/m07/f`, puis `exec 4< /srv/m07/g`, puis `exec 1>&3`. Indique vers quoi pointent ses descripteurs 1, 2, 3 et 4 à la fin, comme les montrerait `ls -l /proc/900/fd` (le terminal du shell est /dev/pts/0), ou « fermé »."
+    depart:
+      pid_base: 1000
+      fichiers: {/srv/m07/g: "ligne de g\n"}
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: bash, pgid: 900, sid: 900, tty: pts/0, utilisateur: alice}
+    programme:
+      - {t: 1, pid: 900, action: open, chemin: /srv/m07/f, mode: w, fd: 3}
+      - {t: 2, pid: 900, action: open, chemin: /srv/m07/g, mode: r, fd: 4}
+      - {t: 3, pid: 900, action: dup2, de: 3, vers: 1}
+    champs:
+      - {id: fd1, libelle: "Descripteur 1 à la fin", question: proc-fd, entree: {pid: 900, fd: 1, t: 4}, saisie: texte}
+      - {id: fd2, libelle: "Descripteur 2 à la fin", question: proc-fd, entree: {pid: 900, fd: 2, t: 4}, saisie: texte}
+      - {id: fd3, libelle: "Descripteur 3 à la fin", question: proc-fd, entree: {pid: 900, fd: 3, t: 4}, saisie: texte}
+      - {id: fd4, libelle: "Descripteur 4 à la fin", question: proc-fd, entree: {pid: 900, fd: 4, t: 4}, saisie: texte}
+    indices:
+      - "Rejoue les trois lignes une à une et suis la table du shell après chacune."
+      - "Une copie de descripteur fait pointer le descripteur de gauche vers le fichier qu'a déjà celui de droite ; elle ne ferme pas celui de droite et ne touche à aucun autre."
+      - "Après la copie, combien de descripteurs désignent le fichier ouvert en premier, et lesquels pointent encore vers le terminal ?"
+    solution:
+      fd1: /srv/m07/f
+      fd2: /dev/pts/0
+      fd3: /srv/m07/f
+      fd4: /srv/m07/g
+    erreurs_typiques:
+      - {nom: "copie lue à l'envers", reponse: {fd1: /dev/pts/0, fd2: /dev/pts/0, fd3: /dev/pts/0, fd4: /srv/m07/g}, code: PROC_DESCRIPTEUR, ou: {id: fd1}}
+      - {nom: "la copie déplace au lieu de dupliquer", reponse: {fd1: /srv/m07/f, fd2: /dev/pts/0, fd3: fermé, fd4: /srv/m07/g}, code: PROC_DESCRIPTEUR, ou: {id: fd3}}
+      - {nom: "la sortie d'erreur suit la sortie standard", reponse: {fd1: /srv/m07/f, fd2: /srv/m07/f, fd3: /srv/m07/f, fd4: /srv/m07/g}, code: PROC_DESCRIPTEUR, ou: {id: fd2}}
+
+  - id: ordre-redirections
+    titre: "L'ordre des redirections"
+    type: redirections
+    types_erreur: [ordre-redirections]
+    oracle: true
+    concept: |
+      Le shell applique les redirections d'une commande de gauche à droite, avant de la lancer. `2>&1` copie le descripteur 1 tel qu'il est **à cet instant** dans le descripteur 2 ; une redirection de 1 écrite après ne change plus le 2.
+    consigne: "alice veut que les messages normaux et les erreurs de ls arrivent tous dans out, et que rien ne s'affiche au terminal. Corrige la ligne."
+    systeme:
+      arbre:
+        - {chemin: /srv/m07, type: d, mode: "0777", proprio: root, groupe: root}
+        - {chemin: /srv/m07/rapport, type: f, mode: "0644", proprio: alice, groupe: alice}
+    acteur: {id: alice, utilisateur: alice, cwd: /srv/m07}
+    ligne_depart: "ls rapport absent 2>&1 > out"
+    objectifs:
+      - {id: out-complet, type: fichier-contient, chemin: /srv/m07/out, contient: ["rapport", "cannot access"]}
+      - {id: terminal-muet, type: terminal, vide: true}
+    indices:
+      - "Lis les redirections de la ligne de gauche à droite, en notant où pointent 1 et 2 après chacune."
+      - "Une copie de descripteur prend la cible de l'autre descripteur au moment où elle s'applique, pas celle qu'il aura plus tard."
+      - "Au moment où la sortie d'erreur copie la sortie standard, où pointe la sortie standard ?"
+    solution: {ligne: "ls rapport absent > out 2>&1"}
+    erreurs_typiques:
+      - {nom: "ligne de départ", reponse: {ligne: "ls rapport absent 2>&1 > out"}, code: REDIR_ORDRE, ou: {etage: 1, rang: 1}}
+      - {nom: "sortie standard seule", reponse: {ligne: "ls rapport absent > out"}, code: SHELL_CONTENU}
+      - {nom: "erreurs seules", reponse: {ligne: "ls rapport absent 2> out"}, code: SHELL_CONTENU}
+
+  - id: separer-les-flux
+    titre: "Séparer les flux sans perdre l'historique"
+    type: redirections
+    types_erreur: [ordre-redirections]
+    oracle: true
+    concept: |
+      `> f` ouvre f en le tronquant ; `>> f` l'ouvre en ajout (O_APPEND) et garde ce qu'il contient. Le numéro devant l'opérateur choisit le descripteur : `2>> f` ajoute la sortie d'erreur à f.
+    consigne: "Les messages normaux de ls doivent remplacer le contenu de ok.log, ses erreurs s'ajouter à err.log sans effacer ce qu'il contient déjà, et rien ne doit s'afficher au terminal."
+    systeme:
+      arbre:
+        - {chemin: /srv/m07, type: d, mode: "0777", proprio: root, groupe: root}
+        - {chemin: /srv/m07/rapport, type: f, mode: "0644", proprio: alice, groupe: alice}
+        - {chemin: /srv/m07/err.log, type: f, mode: "0644", proprio: alice, groupe: alice, contenu: "hier : disque plein\n"}
+    acteur: {id: alice, utilisateur: alice, cwd: /srv/m07}
+    ligne_depart: "ls rapport absent > ok.log"
+    objectifs:
+      - {id: ok-seul, type: fichier-contient, chemin: /srv/m07/ok.log, lignes: ["rapport"]}
+      - {id: err-complet, type: fichier-contient, chemin: /srv/m07/err.log, contient: ["hier : disque plein", "cannot access"]}
+      - {id: terminal-muet, type: terminal, vide: true}
+    indices:
+      - "Regarde où part chacun des deux flux de ls, et ce que devient l'ancien contenu de err.log."
+      - "Un opérateur simple tronque le fichier avant d'écrire ; un opérateur doublé écrit à la fin ; le chiffre devant l'opérateur choisit le flux."
+      - "Quel opérateur, précédé de quel numéro, ajoute la sortie d'erreur à un fichier sans le vider ?"
+    solution: {ligne: "ls rapport absent > ok.log 2>> err.log"}
+    erreurs_typiques:
+      - {nom: "erreurs qui écrasent l'historique", reponse: {ligne: "ls rapport absent > ok.log 2> err.log"}, code: SHELL_CONTENU, ou: {chemin: /srv/m07/err.log}}
+      - {nom: "copie avant la redirection de la sortie", reponse: {ligne: "ls rapport absent 2>&1 > ok.log"}, code: REDIR_ORDRE, ou: {etage: 1, rang: 1}}
+      - {nom: "tout dans ok.log", reponse: {ligne: "ls rapport absent > ok.log 2>&1"}, code: SHELL_CONTENU, objectif: ok-seul}
+
+  - id: sigpipe
+    titre: "SIGPIPE et pipefail"
+    type: redirections
+    types_erreur: [sigpipe, statut-sortie]
+    oracle: true
+    pipefail: true
+    concept: |
+      Quand le lecteur d'un tube se termine, le prochain write() de l'écrivain reçoit SIGPIPE, qui le tue par défaut ; le shell note alors 128 plus le numéro du signal. `head -n 1` s'arrête après une ligne : `yes`, qui écrit sans fin, meurt de SIGPIPE à sa prochaine écriture.
+
+      `$?` d'un pipeline vaut le statut de la dernière commande ; avec `set -o pipefail`, il vaut le statut le plus à droite qui n'est pas nul. `PIPESTATUS` garde le statut de chaque étage.
+    consigne: "Sans pipefail, que contient PIPESTATUS après `yes | head -n 1` ? Puis, le shell étant en pipefail, écris une ligne qui affiche une seule ligne « y » à travers un tube et dont $? vaut zéro."
+    systeme:
+      arbre:
+        - {chemin: /srv/m07, type: d, mode: "0777", proprio: root, groupe: root}
+    acteur: {id: alice, utilisateur: alice, cwd: /srv/m07}
+    ligne_depart: "yes | head -n 1"
+    champs:
+      - {id: pipestatus, libelle: "PIPESTATUS après yes | head -n 1, sans pipefail (deux nombres séparés par une espace)", question: shell-pipestatus, entree: {ligne: "yes | head -n 1", pipefail: false}, saisie: texte}
+    objectifs:
+      - {id: une-ligne, type: terminal, lignes: ["y"]}
+      - {id: statut-nul, type: statut, attendu: 0}
+    indices:
+      - "Regarde comment se termine le premier étage une fois que le second a fini."
+      - "Un écrivain sans fin meurt de SIGPIPE dès que son lecteur s'arrête ; pipefail fait remonter ce statut dans $?."
+      - "Quel producteur écrit une seule ligne puis s'arrête de lui-même, avant que head ait fini ?"
+    solution: {pipestatus: "141 0", ligne: "echo y | head -n 1"}
+    erreurs_typiques:
+      - {nom: "un tube n'a pas d'échec", reponse: {pipestatus: "0 0", ligne: "echo y | head -n 1"}, code: CALC_STATUT, ou: {id: pipestatus}}
+      - {nom: "numéro du signal seul", reponse: {pipestatus: "13 0", ligne: "echo y | head -n 1"}, code: CALC_STATUT, ou: {id: pipestatus}}
+      - {nom: "ligne de départ gardée", reponse: {pipestatus: "141 0", ligne: "yes | head -n 1"}, code: FD_SIGPIPE, ou: {etage: 1}}
+      - {nom: "erreurs de yes jetées", reponse: {pipestatus: "141 0", ligne: "yes 2>/dev/null | head -n 1"}, code: FD_SIGPIPE, ou: {etage: 1}}
+
+  - id: eof-qui-n-arrive-pas
+    titre: "L'EOF qui n'arrive pas"
+    type: processus
+    types_erreur: [eof-ecrivain-ouvert, fd-herite]
+    oracle: true
+    concept: |
+      Le lecteur d'un tube reçoit la fin de fichier quand **tous** les descripteurs d'écriture de ce tube sont fermés, dans tous les processus. Un enfant créé par fork hérite des descripteurs de son parent : un démon lancé en arrière-plan garde la sortie du shell, donc l'extrémité d'écriture du tube.
+
+      Dans `bash -c 'sleep 600 & echo fini' | cat`, bash écrit « fini » et se termine, mais cat attend dix minutes.
+    consigne: "Ajoute au programme ce qu'il faut pour que cat (PID 1001) obtienne la fin de fichier au plus tard à t = 5, sans toucher à bash ni à cat, et sans tuer sleep."
+    depart:
+      pid_base: 1002
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 1000, ppid: 1, comm: bash, fds: [{fd: 0, chemin: /dev/null}, {fd: 1, tube: 1, extremite: ecriture}, {fd: 2, chemin: /dev/null}]}
+        - {pid: 1001, ppid: 1, comm: cat, fds: [{fd: 0, tube: 1, extremite: lecture}, {fd: 1, chemin: /dev/null}, {fd: 2, chemin: /dev/null}]}
+    programme:
+      - {t: 1, pid: 1001, action: read, fd: 0, jusqua_eof: true}
+      - {t: 1, pid: 1000, action: fork}
+      - {t: 3, pid: 1002, action: exec, comm: sleep}
+      - {t: 4, pid: 1002, action: sommeil, jusqua: 600}
+      - {t: 3, pid: 1000, action: write, fd: 1, texte: fini}
+      - {t: 4, pid: 1000, action: exit, code: 0}
+    modifiable: {actions: [close, open, dup2], ajouts: true}
+    objectifs:
+      - {id: eof-cat, type: eof, pid: 1001, fd: 0, t: 5}
+    indices:
+      - "À la fin de bash, regarde qui garde encore une extrémité d'écriture du tube."
+      - "Un enfant hérite de tous les descripteurs de son parent ; le lecteur n'a la fin de fichier que lorsque plus aucun écrivain n'existe."
+      - "Entre sa naissance et le changement de programme, que doit faire l'enfant de sa sortie standard ?"
+    solution:
+      modifications:
+        ajouts:
+          "1002": [{t: 2, action: close, fd: 1}]
+    erreurs_typiques:
+      - {nom: "fermer dans bash, qui se termine déjà", reponse: {modifications: {ajouts: {"1000": [{t: 2, action: close, fd: 1}]}}}, code: FD_EOF_ECRIVAIN, ou: {pid: 1002, fd: 1}}
+      - {nom: "fermer l'entrée de l'enfant", reponse: {modifications: {ajouts: {"1002": [{t: 2, action: close, fd: 0}]}}}, code: FD_EOF_ECRIVAIN, ou: {pid: 1002, fd: 1}}
+      - {nom: "fermer trop tard", reponse: {modifications: {ajouts: {"1002": [{t: 6, action: close, fd: 1}]}}}, code: FD_EOF_ECRIVAIN, ou: {pid: 1002, fd: 1}}
+      - {nom: "tuer le démon", reponse: {modifications: {ajouts: {"1000": [{t: 2, action: kill, cible: 1002, signal: KILL}]}}}, code: OBJ_MODIF_INTERDITE}
+
+  - id: port-qui-reste-pris
+    titre: "Le port qui reste pris"
+    type: processus
+    types_erreur: [cloexec, fd-herite]
+    oracle: true
+    concept: |
+      execve() garde ouverts les descripteurs du processus, sauf ceux qui portent le drapeau close-on-exec (O_CLOEXEC, SOCK_CLOEXEC ou FD_CLOEXEC). Un serveur qui lance un programme auxiliaire lui transmet donc sa socket d'écoute : quand le serveur meurt, l'auxiliaire tient encore le port, et le serveur relancé échoue en EADDRINUSE.
+    consigne: "Le serveur 900 écoute, lance un auxiliaire (fork puis exec), puis meurt ; à t = 5, sa nouvelle instance (950) n'arrive pas à écouter sur le même port. Corrige le programme du serveur pour que la relance réussisse, sans tuer l'auxiliaire."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: serveur}
+        - {pid: 950, ppid: 1, comm: serveur}
+    programme:
+      - {t: 1, pid: 900, action: ecoute, port: 18080}
+      - {t: 2, pid: 900, action: fork}
+      - {t: 3, pid: 1000, action: exec, comm: sleep}
+      - {t: 4, pid: 900, action: exit, code: 0}
+      - {t: 5, pid: 950, action: ecoute, port: 18080}
+    modifiable: {programme: [1], actions: [ecoute, close, cloexec], ajouts: true}
+    objectifs:
+      - {id: relance, type: bind, pid: 950, port: 18080}
+    indices:
+      - "Quand la relance échoue, regarde quel processus tient encore le port, et par quel descripteur."
+      - "Un descripteur traverse fork et execve, sauf s'il porte le drapeau qui le ferme au changement de programme."
+      - "Où poser ce drapeau pour que l'auxiliaire ne reçoive jamais la socket, tout en laissant le serveur écouter ?"
+    solution:
+      modifications:
+        programme:
+          "1": {cloexec: true}
+    erreurs_typiques:
+      - {nom: "le serveur ferme sa socket avant de mourir", reponse: {modifications: {ajouts: {"900": [{t: 3, action: close, fd: 3}]}}}, code: FD_CLOEXEC, ou: {pid: 1000, fd: 3}}
+      - {nom: "close-on-exec sur un autre descripteur", reponse: {modifications: {ajouts: {"900": [{t: 1, action: cloexec, fd: 1}]}}}, code: FD_CLOEXEC, ou: {pid: 1000, fd: 3}}
+      - {nom: "tuer l'auxiliaire", reponse: {modifications: {ajouts: {"900": [{t: 3, action: kill, cible: 1000, signal: KILL}]}}}, code: OBJ_MODIF_INTERDITE}
+
+  - id: journal-partage
+    titre: "Deux processus, un journal"
+    type: processus
+    types_erreur: [offset-partage]
+    oracle: true
+    concept: |
+      open() crée une description de fichier ouverte qui porte la **position** d'écriture. Deux processus qui ouvrent chacun le fichier ont chacun leur position : partis tous deux de zéro, ils écrivent l'un par-dessus l'autre. Avec O_APPEND (`>>` dans le shell), chaque write() se place d'abord à la fin du fichier, de façon atomique.
+    consigne: "Le worker 900 et son enfant 1000 ouvrent chacun /srv/m07/journal.log, puis y écrivent tour à tour. Prédis combien de lignes reste-t-il à la fin, puis corrige leurs ouvertures pour qu'aucune ligne ne soit écrasée."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: worker}
+    programme:
+      - {t: 1, pid: 900, action: fork}
+      - {t: 2, pid: 900, action: open, chemin: /srv/m07/journal.log, mode: w, fd: 3}
+      - {t: 2, pid: 1000, action: open, chemin: /srv/m07/journal.log, mode: w, fd: 3}
+      - {t: 3, pid: 900, action: write, fd: 3, texte: "A: lot 1"}
+      - {t: 4, pid: 1000, action: write, fd: 3, texte: "B: lot 1"}
+      - {t: 5, pid: 900, action: write, fd: 3, texte: "A: lot 2"}
+      - {t: 6, pid: 1000, action: write, fd: 3, texte: "B: lot 2"}
+    modifiable: {programme: [2, 3], actions: [open]}
+    champs:
+      - {id: lignes, libelle: "Nombre de lignes du journal à la fin, avec le programme de départ", question: libre, code_erreur: FD_OFFSET_PARTAGE, saisie: nombre}
+    objectifs:
+      - {id: rien-d-ecrase, type: fichier-contient, chemin: /srv/m07/journal.log, contient: ["A: lot 1", "B: lot 1", "A: lot 2", "B: lot 2"]}
+    indices:
+      - "Suis la position d'écriture de chaque processus après chaque écriture."
+      - "Chaque ouverture a sa propre position ; un mode d'ouverture place chaque écriture à la fin du fichier, quelle que soit cette position."
+      - "Quel mode d'ouverture faut-il aux deux processus pour qu'aucune écriture ne retombe sur une ligne déjà écrite ?"
+    solution:
+      lignes: "2"
+      modifications:
+        programme:
+          "2": {mode: a}
+          "3": {mode: a}
+    erreurs_typiques:
+      - {nom: "chacun écrit sa ligne", reponse: {lignes: "4", modifications: {programme: {"2": {mode: a}, "3": {mode: a}}}}, code: FD_OFFSET_PARTAGE, ou: {id: lignes}}
+      - {nom: "ajout pour le parent seulement", reponse: {lignes: "2", modifications: {programme: {"2": {mode: a}}}}, code: FD_OFFSET_PARTAGE, ou: {pid: 1000, fd: 3}}
+      - {nom: "ajout pour l'enfant seulement", reponse: {lignes: "2", modifications: {programme: {"3": {mode: a}}}}, code: FD_OFFSET_PARTAGE, ou: {pid: 900, fd: 3}}
+
+  - id: too-many-open-files
+    titre: "Too many open files"
+    type: processus
+    types_erreur: [nofile-limite, fd-herite]
+    oracle: true
+    concept: |
+      RLIMIT_NOFILE (`ulimit -n`, `LimitNOFILE=` dans une unité systemd) borne le nombre de descripteurs qu'un processus peut ouvrir : au-delà, open(), socket() et accept() échouent en EMFILE, « Too many open files ». Un programme qui oublie de fermer ses connexions finit toujours par l'atteindre : relever la limite ne fait que retarder la panne.
+    consigne: "Ce service, réduit à l'échelle (limite de 6 descripteurs), ouvre une connexion par requête et ne la ferme jamais. Corrige-le pour qu'il ne rencontre plus EMFILE et ne garde, à la fin, que ses descripteurs standard."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: api, limites: {nofile: 6}}
+    programme:
+      - {t: 1, pid: 900, action: open, chemin: /srv/m07/client-1}
+      - {t: 3, pid: 900, action: open, chemin: /srv/m07/client-2}
+      - {t: 5, pid: 900, action: open, chemin: /srv/m07/client-3}
+      - {t: 7, pid: 900, action: open, chemin: /srv/m07/client-4}
+      - {t: 9, pid: 900, action: open, chemin: /srv/m07/client-5}
+      - {t: 11, pid: 900, action: open, chemin: /srv/m07/client-6}
+    modifiable: {actions: [close], ajouts: true, depart: [900]}
+    objectifs:
+      - {id: sans-emfile, type: aucune-erreur, pid: 900, errno: EMFILE}
+      - {id: sans-fuite, type: descripteurs-max, pid: 900, max: 3, t: 13}
+    indices:
+      - "Compte les descripteurs ouverts du service après chaque requête."
+      - "Une connexion qui n'est jamais fermée occupe un descripteur jusqu'à la fin du processus ; la limite ne fait que fixer le moment de la panne."
+      - "Après chaque requête, que doit faire le service du descripteur qu'il vient d'ouvrir ?"
+    solution:
+      modifications:
+        ajouts:
+          "900": [{t: 2, action: close, fd: 3}, {t: 4, action: close, fd: 3}, {t: 6, action: close, fd: 3}, {t: 8, action: close, fd: 3}, {t: 10, action: close, fd: 3}, {t: 12, action: close, fd: 3}]
+    erreurs_typiques:
+      - {nom: "relever la limite seulement", reponse: {modifications: {depart: {"900": {limites: {nofile: 64}}}}}, code: FD_NOFILE, ou: {pid: 900}, objectif: sans-fuite}
+      - {nom: "une requête sur deux fermée", reponse: {modifications: {ajouts: {"900": [{t: 2, action: close, fd: 3}, {t: 6, action: close, fd: 4}, {t: 10, action: close, fd: 5}]}}}, code: FD_NOFILE, ou: {pid: 900}, objectif: sans-fuite}
+      - {nom: "tout fermer à la fin", reponse: {modifications: {ajouts: {"900": [{t: 12, action: close, fd: 3}, {t: 12, action: close, fd: 4}, {t: 12, action: close, fd: 5}]}}}, code: FD_NOFILE, ou: {pid: 900}, objectif: sans-emfile}

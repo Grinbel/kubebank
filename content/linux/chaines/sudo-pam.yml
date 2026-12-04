@@ -1,0 +1,203 @@
+id: sudo-pam
+titre: "sudo : du mot de passe à la commande en root"
+resume: "sudo est un programme setuid root : à l'exécution, le noyau lui donne l'UID effectif 0 alors que l'UID réel reste celui de l'utilisateur. Avec ce droit, il lit la politique de /etc/sudoers ; si la règle exige un mot de passe et qu'aucun horodatage récent n'existe, il fait authentifier l'utilisateur par PAM (pam_unix et /etc/shadow). Il journalise sa décision, prend l'identité de la cible, remet l'environnement à zéro et exécute la commande."
+verifie: "2026-12-04 dans la VM de labo (Debian 13, sudo 1.9.16p2) : compte lch2-dave avec mot de passe ; règle sudoers ajoutée seulement dans un namespace de montage privé (unshare -m, montage bind sur /etc/sudoers.d/README), session interactive dans un pseudo-terminal ; ps (RUID, EUID), /run/sudo/ts, sudo -l, sudo env et journalctl -t sudo recopiés ; refus nosuid et no_new_privs rejoués dans un namespace de montage et avec setpriv ; man sudo, sudoers (env_reset, secure_path, timestamp_timeout, use_pty), pam_unix(8), man 2 execve (bits setuid, no_new_privs), man 2 prctl."
+colonnes:
+  - {id: utilisateur, titre: "Utilisateur", sous_titre: "ce qui est tapé"}
+  - {id: setuid, titre: "sudo (setuid)", sous_titre: "le noyau donne l'UID effectif 0"}
+  - {id: politique, titre: "Politique sudoers", sous_titre: "qui peut lancer quoi"}
+  - {id: pam, titre: "PAM", sous_titre: "prouver qui l'on est"}
+  - {id: journal, titre: "Décision et journal", sous_titre: "autorisé ou non, toujours tracé"}
+  - {id: exec, titre: "Exécution", sous_titre: "la commande en root"}
+noeuds:
+  - id: geste
+    col: utilisateur
+    type: geste
+    titre: "lch2-dave tape sudo id"
+    sous: "depuis son shell, sur pts/0"
+    lignes:
+      - {k: "shell", v: "cherche sudo dans PATH, puis fork et execve(\"/usr/bin/sudo\")"}
+      - {k: "redirections", v: "> et | sont traités par ce shell, avec les droits de lch2-dave"}
+    voir: "sudo id"
+    voir_options:
+      - {o: "sudo id", d: "après le mot de passe : « uid=0(root) gid=0(root) groups=0(root) »"}
+  - id: binaire
+    col: setuid
+    type: objet
+    titre: "/usr/bin/sudo, setuid root"
+    sous: "-rwsr-xr-x root root"
+    lignes:
+      - {k: "s", v: "à la place du x du propriétaire : bit setuid"}
+      - {k: "effet", v: "le processus prend l'UID du propriétaire du fichier, root"}
+    voir: "ls -l /usr/bin/sudo\nfindmnt -T /usr/bin/sudo -o TARGET,OPTIONS"
+    voir_options:
+      - {o: "ls -l", d: "« -rwsr-xr-x 1 root root … /usr/bin/sudo »"}
+      - {o: "findmnt -T … -o TARGET,OPTIONS", d: "le montage qui porte le fichier et ses options : il ne doit pas avoir nosuid"}
+  - id: euid
+    col: setuid
+    type: objet
+    titre: "UID réel 1008, UID effectif 0"
+    sous: "fixés par le noyau à l'execve"
+    lignes:
+      - {k: "RUID", v: "1008 : qui a lancé (lch2-dave)"}
+      - {k: "EUID, SUID", v: "0 : les droits avec lesquels sudo travaille"}
+      - {k: "use_pty", v: "un second sudo surveille la commande sur un nouveau terminal (pts/1)"}
+    voir: "ps -o pid,ppid,ruid,euid,suid,tty,cmd -C sudo,sleep"
+    voir_options:
+      - {o: "ruid,euid,suid", d: "UID réel, effectif et sauvegardé : « 1008 0 0 » pour sudo, « 0 0 0 » pour la commande"}
+      - {o: "-C sudo,sleep", d: "pendant un sudo sleep 4 : sudo sur pts/0, son fils sur pts/1, puis sleep"}
+  - id: politique
+    col: politique
+    type: config
+    titre: "/etc/sudoers et /etc/sudoers.d/"
+    sous: "fichiers 0440, lisibles par root seul"
+    lignes:
+      - {k: "règle", v: "lch2-dave ALL=(root) /usr/bin/id, /usr/bin/sleep, …"}
+      - {k: "Debian", v: "%sudo ALL=(ALL:ALL) ALL : tout membre du groupe sudo"}
+      - {k: "Defaults", v: "env_reset, mail_badpass, secure_path=…, use_pty"}
+    voir: "sudo -l\nsudo -l -U lch2-dave"
+    voir_options:
+      - {o: "-l", d: "ce que l'utilisateur courant a le droit de lancer, avec les Defaults qui s'appliquent"}
+      - {o: "-l -U lch2-dave", d: "la même liste pour un autre compte, demandée par un administrateur"}
+  - id: horodatage
+    col: politique
+    type: objet
+    titre: "Horodatage /run/sudo/ts/1008"
+    sous: "évite de redemander le mot de passe"
+    lignes:
+      - {k: "durée", v: "timestamp_timeout = 15 minutes par défaut"}
+      - {k: "portée", v: "par utilisateur et par terminal"}
+      - {k: "effacer", v: "sudo -k"}
+    voir: "sudo ls -l /run/sudo/ts/"
+    voir_options:
+      - {o: "/run/sudo/ts/", d: "un fichier par UID : « -rw------- 1 root lch2-dave 168 … 1008 » ; dans /run, il disparaît au redémarrage"}
+  - id: pam-pile
+    col: pam
+    type: config
+    titre: "Pile PAM « sudo »"
+    sous: "/etc/pam.d/sudo"
+    lignes:
+      - {k: "auth", v: "@include common-auth → pam_unix.so nullok"}
+      - {k: "account", v: "@include common-account"}
+      - {k: "session", v: "pam_limits, common-session-noninteractive"}
+    voir: "grep -vE '^#|^$' /etc/pam.d/sudo /etc/pam.d/common-auth"
+    voir_options:
+      - {o: "grep -vE '^#|^$'", d: "les lignes actives, sans commentaires ni lignes vides"}
+  - id: pam-unix
+    col: pam
+    type: acteur
+    titre: "pam_unix et /etc/shadow"
+    sous: "compare le mot de passe à l'empreinte"
+    lignes:
+      - {k: "empreinte", v: "$y$… : yescrypt, l'algorithme par défaut de Debian"}
+      - {k: "échec", v: "délai, « Sorry, try again. », trois essais"}
+    voir: "sudo getent shadow lch2-dave | cut -c1-22"
+    voir_options:
+      - {o: "getent shadow", d: "la ligne du compte dans /etc/shadow (root seulement)"}
+      - {o: "cut -c1-22", d: "garde le début : « lch2-dave:$y$j9T$… », le préfixe $y$ désigne yescrypt"}
+  - id: decision
+    col: journal
+    type: geste
+    titre: "Décision : autorisé"
+    sous: "règle trouvée et utilisateur authentifié"
+    lignes:
+      - {k: "autorisé", v: "la commande et ses arguments correspondent à une règle"}
+      - {k: "refusé", v: "aucune règle, commande non listée, ou authentification ratée"}
+    voir: "sudo -l /usr/bin/id; echo \"$?\"\nsudo -l /usr/bin/cat; echo \"$?\""
+    voir_options:
+      - {o: "sudo -l commande", d: "demande si cette commande précise serait permise : affiche « /usr/bin/id » et code 0, ou rien et code 1 pour /usr/bin/cat"}
+  - id: journal
+    col: journal
+    type: objet
+    titre: "Ligne de journal de sudo"
+    sous: "à chaque commande, acceptée ou refusée"
+    lignes:
+      - {k: "accepté", v: "lch2-dave : TTY=pts/0 ; PWD=/home/lch2-dave ; USER=root ; COMMAND=/usr/bin/id"}
+      - {k: "refusé", v: "user NOT in sudoers, 3 incorrect password attempts…"}
+    voir: "sudo journalctl -t sudo -n 5"
+    voir_options:
+      - {o: "-t sudo", d: "filtre sur l'identifiant syslog (SYSLOG_IDENTIFIER=sudo) : toutes les lignes écrites par sudo, y compris celles de pam_unix. Plus sûr que _COMM=sudo : ce champ est lu dans /proc par journald, et manque quand sudo est déjà sorti (constaté sur la ligne « 3 incorrect password attempts »)"}
+  - id: identite
+    col: exec
+    type: geste
+    titre: "Identité de la cible"
+    sous: "setgid, initgroups, setuid vers root"
+    lignes:
+      - {k: "cible", v: "root par défaut, un autre compte avec -u"}
+      - {k: "trace", v: "SUDO_USER=lch2-dave, SUDO_UID=1008 dans l'environnement"}
+    voir: "sudo id"
+    voir_options:
+      - {o: "id", d: "« uid=0(root) gid=0(root) groups=0(root) » : les groupes de lch2-dave ne suivent pas"}
+  - id: env
+    col: exec
+    type: config
+    titre: "Environnement remis à zéro"
+    sous: "Defaults env_reset et secure_path"
+    lignes:
+      - {k: "PATH", v: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin, pas celui de lch2-dave"}
+      - {k: "HOME, USER, LOGNAME", v: "/root, root, root"}
+    voir: "sudo env | grep -E '^(PATH|HOME|USER|SUDO_USER|SUDO_UID|LOGNAME)='"
+    voir_options:
+      - {o: "sudo env", d: "l'environnement que reçoit la commande : PATH vient de secure_path, et /srv/lch2/bin de l'utilisateur a disparu"}
+  - id: commande
+    col: exec
+    type: acteur
+    titre: "execve(\"/usr/bin/id\")"
+    sous: "la commande, en root"
+    lignes:
+      - {k: "chemin", v: "doit correspondre exactement à la règle sudoers"}
+      - {k: "parent", v: "le sudo surveillant attend sa fin et rend son code"}
+    voir: "ps -o pid,ppid,ruid,euid,tty,cmd -C sleep"
+    voir_options:
+      - {o: "-C sleep", d: "pendant sudo sleep 4 : « 0 0 pts/1 sleep 4 », un processus entièrement root"}
+liens:
+  - {de: geste, a: binaire, type: declenche, etape: 1, label: "execve(\"/usr/bin/sudo\")", recit: "Le shell de lch2-dave trouve sudo dans PATH et l'exécute. Rien n'est encore privilégié : c'est un processus de lch2-dave."}
+  - {de: binaire, a: euid, type: cree, etape: 2, label: "bit setuid : EUID 0", recit: "À l'execve, le noyau voit le bit setuid sur un fichier de root : l'UID effectif devient 0, l'UID réel reste 1008. sudo sait ainsi qui l'a lancé et a les droits de root."}
+  - {de: euid, a: politique, type: lit, etape: 3, label: "lit /etc/sudoers (0440)", recit: "Avec son UID effectif 0, sudo lit /etc/sudoers et /etc/sudoers.d/, que lch2-dave ne peut pas lire, et cherche une règle qui autorise /usr/bin/id pour lui."}
+  - {de: politique, a: horodatage, type: lit, etape: 4, label: "horodatage récent ?", recit: "La règle exige un mot de passe (pas de NOPASSWD). sudo regarde d'abord s'il existe un horodatage de moins de 15 minutes pour cet utilisateur et ce terminal ; si oui, il passe directement à la décision."}
+  - {de: politique, a: pam-pile, type: declenche, etape: 5, label: "authentifier lch2-dave", recit: "Sans horodatage valide, sudo confie l'authentification à PAM, avec la pile du service sudo, et affiche « [sudo] password for lch2-dave: »."}
+  - {de: pam-pile, a: pam-unix, type: declenche, etape: 6, label: "auth : pam_unix", recit: "La pile auth de Debian appelle pam_unix, qui calcule l'empreinte du mot de passe saisi et la compare à celle de /etc/shadow."}
+  - {de: pam-unix, a: horodatage, type: cree, etape: 7, label: "succès : horodatage écrit", recit: "Le mot de passe est bon : sudo écrit l'horodatage dans /run/sudo/ts/1008. Pendant 15 minutes, ce terminal n'aura plus à le saisir."}
+  - {de: pam-unix, a: decision, type: declenche, etape: 8, label: "authentifié", recit: "Authentifié (ou couvert par l'horodatage) et autorisé par la règle : la décision est prise."}
+  - {de: decision, a: journal, type: cree, etape: 8, label: "décision journalisée", recit: "sudo écrit sa décision dans le journal : qui, depuis quel terminal et quel répertoire, en tant que qui, et la commande exacte."}
+  - {de: decision, a: identite, type: declenche, etape: 9, label: "autorisé : devenir root", recit: "La commande est autorisée. sudo ouvre la session PAM puis prend complètement l'identité de la cible : groupes, GID, puis UID réel et effectif 0."}
+  - {de: env, a: commande, type: configure, etape: 10, label: "env_reset, secure_path", recit: "L'environnement de lch2-dave n'est pas transmis : sudo en construit un nouveau, avec le PATH de secure_path, HOME=/root, et les variables SUDO_USER et SUDO_UID."}
+  - {de: identite, a: commande, type: declenche, etape: 11, label: "execve(\"/usr/bin/id\")", recit: "Avec use_pty, un sudo surveillant crée un nouveau terminal et y exécute la commande : un processus entièrement root, qui affiche uid=0(root)."}
+pannes:
+  - id: pas-dans-sudoers
+    titre: "Aucune règle sudoers pour ce compte"
+    casse: ["noeud:politique"]
+    aval: ["lien:decision>identite", "lien:env>commande", "lien:identite>commande"]
+    symptome: "« [sudo] password for lch2-dave: » puis, même avec le bon mot de passe : « lch2-dave is not in the sudoers file. » Journal : « lch2-dave : user NOT in sudoers ; TTY=pts/0 ; PWD=/home/admin ; USER=root ; COMMAND=/usr/bin/true »."
+    diagnostic: "sudo -l -U lch2-dave\nid lch2-dave"
+    diagnostic_options:
+      - {o: "-l -U lch2-dave", d: "par un administrateur : « User lch2-dave is not allowed to run sudo on labo. »"}
+      - {o: "id lch2-dave", d: "« groups=1008(lch2-dave) » : pas membre du groupe sudo, seul autorisé par la règle %sudo de Debian"}
+    explication: "sudo demande le mot de passe avant d'annoncer le refus, puis journalise la tentative. Sur Debian, le droit passe d'habitude par le groupe sudo (usermod -aG sudo, effectif à la prochaine connexion) ; sinon, une règle dans un fichier de /etc/sudoers.d/, éditée avec visudo -f qui vérifie la syntaxe avant d'enregistrer."
+  - id: mauvais-mot-de-passe
+    titre: "Mot de passe refusé par pam_unix"
+    casse: ["lien:pam-pile>pam-unix"]
+    symptome: "« Sorry, try again. » deux fois, puis « sudo: 3 incorrect password attempts », code de sortie 1. Journal : « pam_unix(sudo:auth): authentication failure; … ruser=lch2-dave rhost=  user=lch2-dave » puis « lch2-dave : 3 incorrect password attempts ; TTY=pts/0 ; … COMMAND=/usr/bin/id »."
+    diagnostic: "sudo journalctl -t sudo -n 5\nsudo passwd -S lch2-dave"
+    diagnostic_options:
+      - {o: "-t sudo", d: "les échecs de pam_unix et le compte d'essais, avec le terminal"}
+      - {o: "passwd -S", d: "état du mot de passe : P (utilisable), L (verrouillé), NP (aucun)"}
+    explication: "Le mot de passe demandé est celui de l'utilisateur, pas celui de root. Chaque échec ajoute un délai avant de redemander (environ 2 s constatées ici). Un compte verrouillé ou sans mot de passe, comme les comptes du labo qui se connectent par clé, échoue toujours ici : il lui faut une règle NOPASSWD ou un mot de passe."
+  - id: nosuid-ou-nnp
+    titre: "sudo ne reçoit pas l'UID effectif 0"
+    casse: ["lien:binaire>euid"]
+    symptome: "Avec no_new_privs : « sudo: The \"no new privileges\" flag is set, which prevents sudo from running as root. » (et une ligne sur les conteneurs). Sur un montage nosuid : « sudo: effective uid is not 0, is /usr/bin/sudo on a file system with the 'nosuid' option set or an NFS file system without root privileges? »"
+    diagnostic: "grep NoNewPrivs /proc/self/status\nfindmnt -T /usr/bin/sudo -o TARGET,OPTIONS"
+    diagnostic_options:
+      - {o: "NoNewPrivs", d: "« NoNewPrivs: 1 » : le drapeau hérité interdit à execve d'accorder des droits"}
+      - {o: "findmnt -T", d: "« /usr/bin rw,nosuid,… » : le système de fichiers ignore les bits setuid"}
+    explication: "Le bit setuid n'est appliqué que si le montage n'a pas l'option nosuid et si le processus n'a pas le drapeau no_new_privs (man 2 execve). Ce drapeau, posé par prctl(PR_SET_NO_NEW_PRIVS), est hérité et ne se retire pas : un service systemd avec NoNewPrivileges=yes, un conteneur, ou setpriv --no-new-privs l'ont. sudo s'exécute alors avec l'UID effectif de l'utilisateur et refuse. Rejoué avec setpriv --no-new-privs et dans un namespace de montage où /usr/bin est remonté en nosuid."
+  - id: redirection-shell
+    titre: "La redirection est faite par le shell de l'utilisateur"
+    casse: ["lien:geste>binaire"]
+    symptome: "sudo echo x > /srv/lch2/racine/f répond « bash: /srv/lch2/racine/f: Permission denied » : c'est bash qui parle, pas sudo, et la commande n'est jamais lancée."
+    diagnostic: "echo x | sudo tee /srv/lch2/racine/f\nls -l /srv/lch2/racine/f"
+    diagnostic_options:
+      - {o: "sudo tee", d: "c'est tee, lancé en root, qui ouvre le fichier : « -rw-r--r-- 1 root root 2 … f »"}
+      - {o: "tee -a", d: "pour ajouter à la fin au lieu d'écraser"}
+    explication: "Le shell de lch2-dave ouvre le fichier de la redirection avant même d'exécuter sudo, avec ses propres droits : le répertoire appartient à root, l'ouverture échoue et la ligne s'arrête là. sudo ne s'applique qu'à la commande qu'il exécute. On fait ouvrir le fichier par un programme lancé par sudo (sudo tee), ou on lance tout un shell en root : sudo sh -c 'echo x > f', si la règle le permet."

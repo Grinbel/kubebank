@@ -336,6 +336,20 @@ NODE_KEYS = {"id", "col", "type", "titre", "sous", "lignes", "voir", "voir_optio
 LINK_KEYS = {"de", "a", "type", "label", "etape", "recit"}
 PANNE_KEYS = {"id", "titre", "casse", "symptome", "diagnostic", "explication", "diagnostic_options", "aval"}
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+# Simulateurs : labo_moteur de domaine.yml → dossier des fichiers sous theme/ et sous
+# docs/assets/ (engine.js, ui.js, sim.css). theme/sim/core.js, commun à tous, va dans
+# docs/assets/sim/core.js. Libellé et chapeau par défaut de la page labo, si domaine.yml ne
+# donne pas labo_libelle ou labo_chapeau.
+LABO_MOTEURS = {"reseau": "sim/", "linux": "sim/linux/"}
+LABO_LIBELLES = {"reseau": "Simulateur réseau", "linux": "Simulateur Linux"}
+LABO_CHAPEAUX = {
+    "reseau": "Tu construis, tu configures, tu envoies un paquet. Quand l'objectif échoue, le "
+              "simulateur montre où le trajet casse et quel type d'erreur tu as commise, avec des "
+              "indices de plus en plus précis, sans jamais donner la valeur attendue.",
+    "linux": "Tu modifies un système simulé et tu observes ce qu'il fait. Quand l'objectif échoue, "
+             "le simulateur montre où ça casse et quel type d'erreur tu as commise, avec des "
+             "indices de plus en plus précis, sans jamais donner la valeur attendue.",
+}
 # Identifiants internes d'une chaîne (colonnes, nœuds, pannes) : sans espace, « : » ni « > »,
 # qui servent de séparateurs dans « noeud:id » et « lien:de>a ».
 NODE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
@@ -392,6 +406,11 @@ def load_site(problems):
         if unknown:
             problems.error(dpath, f"pages inconnues : {', '.join(map(str, unknown))} ; pages admises : "
                                   + ", ".join(list(PAGE_LABELS)[1:]))
+        if dom.get("labo_moteur") is not None and dom["labo_moteur"] not in LABO_MOTEURS:
+            problems.error(dpath, f"labo_moteur doit valoir {' ou '.join(LABO_MOTEURS)}")
+        for key in ("labo_libelle", "labo_chapeau"):
+            if dom.get(key) is not None and not (isinstance(dom[key], str) and dom[key].strip()):
+                problems.error(dpath, f"{key} doit être un texte non vide")
         if dom.get("etat") == "a-venir" and not dom.get("programme"):
             problems.error(dpath, "un domaine à venir annonce son « programme » (liste de thèmes)")
         domains.append(dom)
@@ -539,6 +558,18 @@ def load_domain(dom, problems, titles):
     dom.update(questions=questions, interviews=interviews, pages=pages,
                chaines=load_chains(ddir / "chaines", problems, r),
                labo=load_labo(ddir / "labo", problems))
+    labo_defauts(dom)
+
+
+def labo_defauts(dom):
+    """Moteur, libellé et chapeau du simulateur d'un domaine. Un domaine qui a des modules
+    de labo sans labo_moteur utilise le simulateur réseau (le cas du Réseau)."""
+    moteur = dom.get("labo_moteur")
+    if moteur not in LABO_MOTEURS:
+        moteur = "reseau" if dom.get("labo") else None
+    dom["labo_moteur"] = moteur
+    dom["labo_libelle"] = str(dom.get("labo_libelle") or LABO_LIBELLES.get(moteur, LABO_LIBELLES["reseau"])).strip()
+    dom["labo_chapeau"] = str(dom.get("labo_chapeau") or LABO_CHAPEAUX.get(moteur, LABO_CHAPEAUX["reseau"])).strip()
 
 
 def slugify(text):
@@ -991,7 +1022,7 @@ def domain_nav(dom):
         "sources": bool(dom["questions"] or dom["interviews"] or dom["pages"]),
     }
     nav = [("accueil", "Chapitres" if dom["questions"] else "Programme")]
-    nav += [(p, PAGE_LABELS[p]) for p in dom["nav_pages"] if has.get(p)]
+    nav += [(p, dom["labo_libelle"] if p == "labo" else PAGE_LABELS[p]) for p in dom["nav_pages"] if has.get(p)]
     return nav
 
 
@@ -1016,27 +1047,57 @@ def domain_views(dom):
         views.append(("chaines", "chains.html", {}, "Chaînes"))
         views += [(c["page"], "chain.html", {"chain": c}, plain(c["titre"])) for c in dom["chaines"]]
     if "labo" in nav:
-        views.append(("labo", "labo.html", {}, "Simulateur réseau"))
+        views.append(("labo", "labo.html", {}, dom["labo_libelle"]))
     if "sources" in nav:
         views.append(("sources", "sources.html", {}, "Sources"))
     return views
 
 
+ES_MODULE_RE = re.compile(r"^\s*(export|import)\s", re.M)
+
+
 def theme_assets():
-    """Fichiers partagés fournis par d'autres modules du thème, s'ils existent déjà."""
-    a = {"chain_css": THEME / "chain.css", "chain_js": THEME / "chain.js",
-         "sim_css": THEME / "sim" / "sim.css", "sim_engine": THEME / "sim" / "engine.js",
-         "sim_ui": THEME / "sim" / "ui.js"}
-    out = {}
-    for k, p in a.items():
-        out[k] = p.read_text(encoding="utf-8") if p.exists() else None
+    """Fichiers partagés fournis par d'autres modules du thème, s'ils existent déjà.
+
+    « moteurs » : pour chaque simulateur de LABO_MOTEURS, le texte de son engine.js, ui.js
+    et sim.css (None si absent) ; « ok » quand le moteur et l'interface existent tous deux.
+    Un domaine ne charge que le simulateur de son labo_moteur (voir sim_ctx)."""
+    def lire(p):
+        return p.read_text(encoding="utf-8") if p.exists() else None
+    out = {"chain_css": lire(THEME / "chain.css"), "chain_js": lire(THEME / "chain.js"),
+           "sim_core": lire(THEME / "sim" / "core.js")}
     out["chain"] = bool(out["chain_js"])
-    out["sim"] = bool(out["sim_engine"] and out["sim_ui"])
-    # Un fichier écrit comme module ES (export/import en tête de ligne) se charge en type="module".
-    out["sim_module"] = any(v and re.search(r"^\s*(export|import)\s", v, re.M)
-                            for v in (out["sim_engine"], out["sim_ui"]))
-    out["chain_module"] = bool(out["chain_js"] and re.search(r"^\s*(export|import)\s", out["chain_js"], re.M))
+    out["chain_module"] = bool(out["chain_js"] and ES_MODULE_RE.search(out["chain_js"]))
+    out["moteurs"] = {}
+    for mid, dossier in LABO_MOTEURS.items():
+        d = THEME / dossier
+        m = {"id": mid, "dossier": dossier, "css": lire(d / "sim.css"),
+             "engine": lire(d / "engine.js"), "ui": lire(d / "ui.js")}
+        m["ok"] = bool(m["engine"] and m["ui"] and out["sim_core"])
+        # Un fichier écrit comme module ES (export/import en tête de ligne) se charge en type="module".
+        m["module"] = any(v and ES_MODULE_RE.search(v) for v in (m["engine"], m["ui"]))
+        out["moteurs"][mid] = m
     return out
+
+
+def sim_ctx(dom, assets):
+    """Ce que labo.html et site.html savent du simulateur d'un domaine : dossier des
+    fichiers, présence du moteur, libellé, chapeau, identifiants des éléments de la page et
+    préfixe des routes (#/m/… pour le réseau, #/<moteur>/… pour les autres)."""
+    mid = dom.get("labo_moteur")
+    if not mid or not dom.get("labo"):
+        return None
+    m = assets["moteurs"][mid]
+    ids = ("labo-data", "labo-root") if mid == "reseau" else (f"labo-{mid}-data", f"labo-{mid}-root")
+    return {"moteur": mid, "dossier": m["dossier"], "ok": m["ok"], "css": m["css"] is not None,
+            "module": m["module"], "libelle": dom["labo_libelle"], "chapeau": dom["labo_chapeau"],
+            "data_id": ids[0], "root_id": ids[1], "route": "/m/" if mid == "reseau" else f"/{mid}/"}
+
+
+def sim_utilises(domains, assets):
+    """Les simulateurs dont au moins un domaine actif a besoin, dans l'ordre de LABO_MOTEURS."""
+    ids = {d["labo_moteur"] for d in domains if d["etat"] == "actif" and d.get("labo") and d.get("labo_moteur")}
+    return [assets["moteurs"][mid] for mid in LABO_MOTEURS if mid in ids]
 
 
 def make_env(target, site, domains, dom=None):
@@ -1117,7 +1178,7 @@ def qindex(questions, target, from_root=False):
     return Markup(json.dumps(out, ensure_ascii=False).replace("</", "<\\/"))
 
 
-def domain_ctx(dom, today, report):
+def domain_ctx(dom, today, report, assets):
     ctx = dict(dom=dom, book=dom, today=today, report=report)
     if dom["etat"] != "actif":
         return ctx
@@ -1127,7 +1188,7 @@ def domain_ctx(dom, today, report):
                ranked=sorted(questions, key=lambda q: (q["niveau"], q["chapter"]["num"], q["num"])),
                sources=collect_sources(dom["chapters"], dom["interviews"], dom["pages"]),
                nlinks=len({u for u, _ in all_links(questions, dom["interviews"], dom["pages"])}),
-               nav=domain_nav(dom),
+               nav=domain_nav(dom), labo_sim=sim_ctx(dom, assets),
                labo_json=Markup(json.dumps(public_labo(dom["labo"]), ensure_ascii=False, default=str).replace("</", "<\\/")))
     return ctx
 
@@ -1185,9 +1246,18 @@ def build(site, domains):
         (OUT / "assets" / "chain.css").write_text(assets["chain_css"], encoding="utf-8")
     if assets["chain_js"] is not None:
         (OUT / "assets" / "chain.js").write_text(assets["chain_js"], encoding="utf-8")
-    if (THEME / "sim").is_dir():
-        shutil.copytree(THEME / "sim", OUT / "assets" / "sim",
-                        ignore=shutil.ignore_patterns("*.md", "__pycache__"))
+    # Simulateurs : seulement ceux qu'un domaine utilise, chacun dans son dossier
+    # (assets/sim/ pour le réseau, assets/sim/linux/ pour Linux), plus le noyau commun.
+    utilises = sim_utilises(domains, assets)
+    if utilises and assets["sim_core"] is not None:
+        (OUT / "assets" / "sim").mkdir(parents=True, exist_ok=True)
+        (OUT / "assets" / "sim" / "core.js").write_text(assets["sim_core"], encoding="utf-8")
+    for m in utilises:
+        for nom, cle in (("engine.js", "engine"), ("ui.js", "ui"), ("sim.css", "css")):
+            if m[cle] is not None:
+                cible = OUT / "assets" / m["dossier"] / nom
+                cible.parent.mkdir(parents=True, exist_ok=True)
+                cible.write_text(m[cle], encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
 
     npages = 0
@@ -1201,7 +1271,7 @@ def build(site, domains):
     old_pages = []
     for dom in domains:
         env = make_env("site", site, domains, dom)
-        ctx = domain_ctx(dom, today, report)
+        ctx = domain_ctx(dom, today, report, assets)
         ctx["index_json"] = qindex(dom.get("questions") or [], "site")
         for page, tpl, extra, title in domain_views(dom):
             name = "index.html" if page == "accueil" else f"{page}.html"
@@ -1221,7 +1291,7 @@ def build(site, domains):
     navs = []
     for dom in domains:
         env = make_env("artifact", site, domains, dom)
-        ctx = domain_ctx(dom, today, report)
+        ctx = domain_ctx(dom, today, report, assets)
         if dom["etat"] == "actif":
             navs.append({"id": dom["id"], "nav": ctx["nav"]})
         for page, tpl, extra, title in domain_views(dom):
@@ -1233,10 +1303,16 @@ def build(site, domains):
     old = DIST / "kubebank.html"
     if old.exists():
         old.unlink()
+    def inline(v):
+        return Markup(v.replace("</script", "<\\/script")) if isinstance(v, str) else v
+    # Chaque simulateur utilisé une seule fois ; chaque interface trouve sa section par ses
+    # propres identifiants (labo-data / labo-<moteur>-data).
+    sim_inline = [{"id": m["id"], "ok": m["ok"], "module": m["module"], "css": inline(m["css"]),
+                   "engine": inline(m["engine"]), "ui": inline(m["ui"])} for m in sim_utilises(domains, assets)]
     single = env.get_template("artifact.html").render(
         sections=sections, navs=navs, css=Markup(css), js=Markup(js), assets=assets,
-        asset_text={k: Markup(v.replace("</script", "<\\/script")) if isinstance(v, str) else v
-                    for k, v in assets.items()},
+        asset_text={k: inline(v) for k, v in assets.items() if k != "moteurs"},
+        sim_moteurs=sim_inline, sim_core=inline(assets["sim_core"]),
         index_json=qindex(all_q, "artifact"), today=today, dom=None, summaries=summaries)
     (DIST / "sysbank.html").write_text(single, encoding="utf-8")
     return npages, len(single)

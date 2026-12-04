@@ -1,0 +1,43 @@
+# Module d'exemple du moteur Linux (tests/linsim) : un exercice « arbre-fs ». Pas un contenu publié.
+id: demo-arbre-fs
+numero: 3
+titre: "Exemple : ouvrir un répertoire de projet au groupe"
+resume: "Exemple de référence du type arbre-fs pour le moteur Linux."
+exercices:
+  - id: projet-du-groupe
+    titre: "Le projet du groupe dev"
+    type: arbre-fs
+    types_erreur: [composant-sans-x, bit-mode]
+    concept: |
+      Pour atteindre un fichier, il faut traverser chaque répertoire du chemin, avec le droit x de la classe qui s'applique.
+    consigne: "alice (groupe dev) doit lire notes.txt ; bob, hors du groupe, ne doit rien voir. Change seulement ce qui bloque."
+    systeme:
+      utilisateurs: [{nom: alice, groupes: [dev]}, {nom: bob, groupes: []}]
+      groupes: [{nom: dev}]
+      arbre:
+        - {chemin: /srv/demo, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/demo/projet, type: d, mode: "0700", proprio: root, groupe: dev}
+        - {chemin: /srv/demo/projet/notes.txt, type: f, mode: "0640", proprio: root, groupe: dev, contenu: "réunion lundi\n"}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+      - {id: bob, utilisateur: bob}
+    modifiable:
+      - {cible: /srv/demo/projet, champs: [mode]}
+      - {cible: /srv/demo/projet/notes.txt, champs: [mode]}
+    objectifs:
+      - {id: alice-lit, type: acces, acteur: alice, op: lire, chemin: /srv/demo/projet/notes.txt, attendu: ok}
+      - {id: bob-refuse, type: acces, acteur: bob, op: lire, chemin: /srv/demo/projet/notes.txt, attendu: EACCES}
+      - {id: rien-pour-les-autres, type: mode-max, chemin: /srv/demo/projet, masque: "0770"}
+      - {id: notes-intact, type: inchange, chemin: /srv/demo/projet/notes.txt}
+    indices:
+      - "Suis le chemin d'alice répertoire par répertoire."
+      - "Sur chaque répertoire, une seule classe s'applique à alice, et elle doit porter x."
+      - "Quelle classe de projet s'applique à alice, et que lui manque-t-il ?"
+    solution:
+      modifications:
+        /srv/demo/projet: {mode: "0750"}
+    erreurs_typiques:
+      - {nom: "tout ouvrir", reponse: {modifications: {/srv/demo/projet: {mode: "0777"}}}, code: FS_MODE_TROP_LARGE, objectif: rien-pour-les-autres}
+      - {nom: "lecture pour les autres", reponse: {modifications: {/srv/demo/projet: {mode: "0754"}}}, code: FS_MODE_TROP_LARGE, ou: {classe: autres}}
+      - {nom: "changer le fichier au lieu du répertoire", reponse: {modifications: {/srv/demo/projet/notes.txt: {mode: "0644"}}}, code: FS_COMPOSANT_SANS_X, ou: {composant: 3}}
+      - {nom: "lecture sans traversée", reponse: {modifications: {/srv/demo/projet: {mode: "0740"}}}, code: FS_COMPOSANT_SANS_X, objectif: alice-lit}

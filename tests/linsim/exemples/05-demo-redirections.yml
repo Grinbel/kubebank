@@ -1,0 +1,30 @@
+# Module d'exemple du moteur Linux (tests/linsim) : un exercice « redirections ». Pas un contenu publié.
+id: demo-redirections
+numero: 5
+titre: "Exemple : tout envoyer dans un journal"
+resume: "Exemple de référence du type redirections pour le moteur Linux."
+exercices:
+  - id: sortie-et-erreurs
+    titre: "Sortie et erreurs dans le même fichier"
+    type: redirections
+    types_erreur: [ordre-redirections]
+    concept: |
+      Les redirections s'appliquent de gauche à droite.
+    consigne: "Corrige la ligne pour que journal reçoive la sortie et les erreurs de ls, et que rien n'arrive au terminal."
+    systeme:
+      arbre:
+        - {chemin: /srv/demo, type: d, mode: "0777", proprio: root, groupe: root}
+        - {chemin: /srv/demo/existe, type: f, mode: "0644", proprio: root, groupe: root}
+    acteur: {id: alice, utilisateur: alice, cwd: /srv/demo}
+    ligne_depart: "ls existe absent 2>&1 > journal"
+    objectifs:
+      - {id: journal-complet, type: fichier-contient, chemin: /srv/demo/journal, contient: ["existe", "cannot access"]}
+      - {id: terminal-muet, type: terminal, vide: true}
+    indices:
+      - "Lis les redirections de gauche à droite."
+      - "Une copie de descripteur prend la cible qu'a l'autre descripteur à ce moment-là."
+      - "Au moment de la copie, où pointe la sortie standard ?"
+    solution: {ligne: "ls existe absent > journal 2>&1"}
+    erreurs_typiques:
+      - {nom: "ligne de départ", reponse: {ligne: "ls existe absent 2>&1 > journal"}, code: REDIR_ORDRE, ou: {etage: 1, rang: 1}}
+      - {nom: "erreurs seules", reponse: {ligne: "ls existe absent 2> journal"}, code: SHELL_CONTENU}

@@ -29,7 +29,7 @@
 {% if labo or chaines %}
   <div class="dom-cta">
 {% if labo %}
-    <a class="btn primary" href="{{ url('labo') }}">Ouvrir le simulateur réseau</a>
+    <a class="btn primary" href="{{ url('labo') }}">Ouvrir le {{ labo_sim.libelle[:1]|lower ~ labo_sim.libelle[1:] if labo_sim else 'simulateur' }}</a>
 {% endif %}
 {% if chaines %}
     <a class="btn" href="{{ url('chaines') }}">Voir les chaînes</a>

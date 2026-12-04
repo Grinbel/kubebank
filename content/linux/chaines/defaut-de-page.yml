@@ -1,0 +1,196 @@
+id: defaut-de-page
+titre: "Un accès mémoire qui fait une faute de page : mineure, majeure ou SIGSEGV"
+resume: "Un programme lit ou écrit à une adresse virtuelle. La MMU cherche la traduction dans le TLB puis dans la table des pages ; si l'entrée manque ou interdit l'accès, le processeur lève une faute de page. Le noyau cherche la région (VMA) qui contient l'adresse : sans région valide, c'est SIGSEGV ; sinon il fournit la page, neuve et remplie de zéros, copiée après un fork, prise dans le cache de fichiers (faute mineure) ou lue sur le disque ou le swap (faute majeure), met la table à jour et fait rejouer l'instruction."
+verifie: "2026-12-04 dans la VM de labo (Debian 13, noyau 6.12, x86-64, pages de 4 Kio, THP « always ») : compteurs relevés par getrusage, ps et perf stat ; fautes majeures tracées par perf trace ; deux SIGSEGV provoqués avec Python ctypes et messages du noyau recopiés ; échange continu provoqué dans un clone jetable (1 Gio de RAM, fichier d'échange de 1 Gio) et relevé avec vmstat ; code du noyau v6.12 (arch/x86/include/asm/trap_pf.h pour le code d'erreur, mm/memory.c pour fault_around) ; man proc_pid_maps(5), getrusage(2), fork(2), mmap(2)."
+colonnes:
+  - {id: instr, titre: "Instruction", sous_titre: "le programme touche une adresse"}
+  - {id: mmu, titre: "MMU et TLB", sous_titre: "traduction matérielle"}
+  - {id: noyau, titre: "Noyau : gestionnaire de faute", sous_titre: "do_page_fault, puis la VMA"}
+  - {id: source, titre: "Source de la page", sous_titre: "d'où vient le contenu"}
+  - {id: reprise, titre: "Reprise ou signal", sous_titre: "l'issue de la faute"}
+noeuds:
+  - id: acces
+    col: instr
+    type: geste
+    titre: "Lecture ou écriture à une adresse virtuelle"
+    sous: "chaque processus a son propre espace d'adressage"
+    lignes:
+      - {k: "exemple", v: "m[i] = 1 dans une zone fraîchement projetée"}
+      - {k: "adresse", v: "virtuelle : la MMU la traduit en adresse physique"}
+    voir: "cat /proc/self/maps | head -5"
+    voir_options:
+      - {o: "/proc/self/maps", d: "les régions de l'espace d'adressage du processus qui lit le fichier (ici cat lui-même) : adresses virtuelles de début et de fin, droits, fichier projeté"}
+  - id: tlb
+    col: mmu
+    type: objet
+    titre: "TLB"
+    sous: "cache matériel des traductions récentes"
+    lignes:
+      - {k: "présente", v: "traduction immédiate"}
+      - {k: "manquée", v: "la MMU parcourt la table des pages en mémoire"}
+    voir: "sudo perf stat -e dTLB-load-misses ls > /dev/null"
+    voir_options:
+      - {o: "perf stat -e dTLB-load-misses", d: "compte les traductions de données manquées dans le TLB pendant l'exécution de ls : 804 dans le labo"}
+      - {o: "sudo", d: "Debian interdit perf aux utilisateurs ordinaires par défaut (kernel.perf_event_paranoid)"}
+  - id: table
+    col: mmu
+    type: objet
+    titre: "Table des pages du processus"
+    sous: "4 niveaux sur x86-64"
+    lignes:
+      - {k: "entrée", v: "page physique, droits (écriture, exécution), présence"}
+      - {k: "absente", v: "jamais touchée, ou évincée vers le disque"}
+      - {k: "protégée", v: "écriture sur une page en lecture seule (copie sur écriture comprise)"}
+    voir: "grep -E 'VmRSS|VmPTE' /proc/self/status"
+    voir_options:
+      - {o: "VmPTE", d: "mémoire occupée par les tables de pages du processus : 48 kB pour grep"}
+      - {o: "VmRSS", d: "mémoire physique réellement projetée : les pages dont l'entrée est présente"}
+  - id: faute
+    col: noyau
+    type: paquet
+    titre: "Faute de page"
+    sous: "exception du processeur, code d'erreur et adresse"
+    lignes:
+      - {k: "code (x86)", v: "bit 0 : protection ; bit 1 : écriture ; bit 2 : mode utilisateur"}
+      - {k: "fréquence", v: "105 fautes pour un simple ls"}
+    voir: "sudo perf stat -e page-faults,minor-faults,major-faults ls > /dev/null"
+    voir_options:
+      - {o: "page-faults,minor-faults,major-faults", d: "compteurs logiciels du noyau : « 105 page-faults, 105 minor-faults, 0 major-faults »"}
+  - id: vma
+    col: noyau
+    type: acteur
+    titre: "Recherche de la région (VMA)"
+    sous: "une ligne de /proc/PID/maps"
+    lignes:
+      - {k: "pas de région", v: "adresse invalide : SIGSEGV"}
+      - {k: "droits refusés", v: "écriture dans r-x ou r-- : SIGSEGV"}
+      - {k: "région valide", v: "le noyau fournit la page"}
+    voir: "sleep 30 & cat /proc/$!/maps"
+    voir_options:
+      - {o: "/proc/$!/maps", d: "les VMA de sleep : début-fin, droits (r, w, x, p = privée), offset, périphérique, inode, fichier ; [heap], [stack] et les régions anonymes n'ont pas de fichier"}
+  - id: zero
+    col: source
+    type: objet
+    titre: "Page anonyme neuve"
+    sous: "remplie de zéros à la première écriture"
+    lignes:
+      - {k: "100 Mio de 4 Kio", v: "25600 fautes mineures, une par page"}
+      - {k: "avec THP", v: "50 fautes : une page de 2 Mio par faute"}
+    voir: "python3 -c 'import mmap,resource as r\nm=mmap.mmap(-1,100<<20,flags=mmap.MAP_PRIVATE|mmap.MAP_ANONYMOUS)\na=r.getrusage(0).ru_minflt\nfor i in range(0,len(m),4096): m[i]=1\nprint(r.getrusage(0).ru_minflt-a)'"
+    voir_options:
+      - {o: "mmap.MAP_PRIVATE|mmap.MAP_ANONYMOUS", d: "réserve 100 Mio de mémoire anonyme privée : rien n'est alloué avant le premier accès"}
+      - {o: "m[i]=1 tous les 4096 octets", d: "touche chaque page une fois ; ru_minflt compte les fautes mineures : 50 dans le labo, car les pages géantes transparentes (THP, réglage « always ») servent 2 Mio par faute"}
+      - {o: "cat /sys/kernel/mm/transparent_hugepage/enabled", d: "le réglage THP : « [always] madvise never » ; une zone partagée (mmap sans MAP_PRIVATE) n'en profite pas et coûte 25600 fautes, une par page de 4 Kio"}
+  - id: cow
+    col: source
+    type: objet
+    titre: "Copie sur écriture après fork"
+    sous: "parent et enfant partagent les pages, en lecture seule"
+    lignes:
+      - {k: "1re écriture", v: "faute de protection : le noyau copie la page"}
+      - {k: "mesure", v: "20 Mio écrits par l'enfant : 5142 fautes mineures"}
+    voir: "python3 -c 'import os,resource as r\nb=bytearray(os.urandom(20<<20))\nif os.fork()==0:\n m=r.getrusage(0).ru_minflt\n for i in range(0,len(b),4096): b[i]^=1\n print(r.getrusage(0).ru_minflt-m,flush=True); os._exit(0)\nos.wait()'"
+    voir_options:
+      - {o: "bytearray(os.urandom(20<<20))", d: "20 Mio remplis par le parent avant le fork"}
+      - {o: "os.fork()==0", d: "dans l'enfant : écrit un octet par page et affiche les fautes mineures subies, environ une par page de 4 Kio (5142 pour 5120 pages)"}
+  - id: pagecache
+    col: source
+    type: objet
+    titre: "Page déjà dans le cache de fichiers"
+    sous: "fichier projeté par mmap, ou code d'un programme"
+    lignes:
+      - {k: "faute mineure", v: "il suffit de remplir l'entrée de la table"}
+      - {k: "fault-around", v: "16 pages voisines déjà en cache projetées d'un coup : 641 fautes pour 40 Mio"}
+    voir: "python3 /srv/lch1/mineur.py"
+    voir_options:
+      - {o: "mineur.py", d: "projette un fichier de 40 Mio déjà en cache et lit un octet par page : « fautes majeures : 0 mineures : 641 »"}
+  - id: disque-swap
+    col: source
+    type: externe
+    titre: "Lecture sur le disque ou le swap"
+    sous: "le processus dort pendant l'E/S"
+    lignes:
+      - {k: "faute majeure", v: "page absente de la RAM : fichier évincé du cache, ou page anonyme partie dans le swap"}
+      - {k: "mesure", v: "40 Mio hors cache, sans lecture anticipée : 10240 fautes majeures"}
+    voir: "sudo perf trace -F maj --no-syscalls python3 /srv/lch1/majeur.py"
+    voir_options:
+      - {o: "perf trace -F maj", d: "affiche chaque faute majeure : « python3/14232 majfault [0x2fcb] => /srv/lch1/donnees@0x1000 (d.) », le fichier et l'offset lus"}
+      - {o: "--no-syscalls", d: "ne trace pas les appels système, seulement les fautes"}
+      - {o: "majeur.py", d: "chasse le fichier du cache (posix_fadvise DONTNEED), interdit la lecture anticipée (MADV_RANDOM), puis lit une page sur 4 Kio"}
+  - id: sigsegv
+    col: reprise
+    type: paquet
+    titre: "SIGSEGV"
+    sous: "Segmentation fault, code de sortie 139"
+    lignes:
+      - {k: "noyau", v: "écrit « segfault at ADRESSE ip … error N » dans son journal"}
+      - {k: "défaut", v: "fin du processus, avec image mémoire si autorisée"}
+    voir: "sudo journalctl -k -g segfault -n 3"
+    voir_options:
+      - {o: "-g segfault", d: "les lignes du noyau pour chaque SIGSEGV : programme, PID, adresse fautive, adresse de l'instruction (ip), code d'erreur, bibliothèque"}
+  - id: compteurs
+    col: noyau
+    type: objet
+    titre: "Compteurs min_flt et maj_flt"
+    sous: "par processus, cumulés depuis son démarrage"
+    lignes:
+      - {k: "min_flt", v: "fautes servies sans E/S"}
+      - {k: "maj_flt", v: "fautes qui ont attendu le disque"}
+    voir: "ps -o pid,min_flt,maj_flt,rss,comm -p PID"
+    voir_options:
+      - {o: "min_flt,maj_flt", d: "colonnes MINFL et MAJFL de ps ; une montée continue de MAJFL signale un programme qui attend le disque pour sa mémoire"}
+  - id: rejouer
+    col: reprise
+    type: geste
+    titre: "L'instruction est rejouée"
+    sous: "le programme ne voit rien, sauf le temps passé"
+    lignes:
+      - {k: "mineure", v: "de l'ordre de la microseconde"}
+      - {k: "majeure", v: "le temps d'une lecture disque"}
+    voir: "time python3 /srv/lch1/majeur.py; time python3 /srv/lch1/mineur.py"
+    voir_options:
+      - {o: "time", d: "durée totale de chaque programme ; même travail, mais l'un subit 10240 fautes majeures (real 0m0.620s) et l'autre aucune (real 0m0.016s)"}
+liens:
+  - {de: acces, a: tlb, type: lit, etape: 1, label: "traduction en cache ?", recit: "Le programme accède à une adresse virtuelle. La MMU cherche d'abord sa traduction dans le TLB, le cache matériel des traductions récentes."}
+  - {de: tlb, a: table, type: lit, etape: 2, label: "manquée : parcours de la table", recit: "Absente du TLB, la traduction est cherchée dans la table des pages du processus, parcourue par le matériel."}
+  - {de: table, a: faute, type: declenche, etape: 3, label: "entrée absente ou interdite", recit: "L'entrée est absente (page jamais touchée, ou évincée) ou ne permet pas l'accès (écriture sur une page en lecture seule) : le processeur lève une faute de page et passe la main au noyau avec l'adresse et un code d'erreur."}
+  - {de: faute, a: vma, type: lit, etape: 4, label: "quelle région contient l'adresse ?", recit: "Le noyau cherche la VMA, la région de l'espace d'adressage, qui contient l'adresse, et vérifie que ses droits permettent l'accès demandé."}
+  - {de: vma, a: zero, type: cree, etape: 5, label: "anonyme, 1er accès", recit: "Région anonyme jamais touchée : à la première écriture, le noyau alloue une page physique remplie de zéros (une simple lecture reçoit d'abord la page zéro partagée, en lecture seule). Faute mineure, aucune E/S."}
+  - {de: vma, a: cow, type: cree, etape: 5, label: "écriture sur page partagée", recit: "Page partagée avec un autre processus depuis un fork : l'écriture provoque une faute de protection, le noyau copie la page et donne la copie à l'écrivain seul."}
+  - {de: vma, a: pagecache, type: lit, etape: 5, label: "fichier déjà en cache", recit: "Région qui projette un fichier dont la page est déjà dans le cache : il suffit de remplir l'entrée de la table. Le noyau projette au passage jusqu'à 16 pages voisines déjà en cache."}
+  - {de: vma, a: disque-swap, type: lit, etape: 6, label: "page hors RAM : E/S", recit: "La page n'est pas en RAM : fichier évincé du cache ou page anonyme envoyée dans le swap. Le noyau lance la lecture et le processus dort jusqu'à son retour. C'est une faute majeure."}
+  - {de: disque-swap, a: pagecache, type: cree, etape: 7, label: "page lue, mise en cache", recit: "La page lue entre dans le cache : un second accès, par ce processus ou un autre, ne coûtera plus qu'une faute mineure."}
+  - {de: faute, a: compteurs, type: cree, etape: 8, label: "min_flt ou maj_flt +1", recit: "Le noyau compte la faute pour le processus : mineure si elle a été servie sans E/S, majeure sinon."}
+  - {de: zero, a: rejouer, type: declenche, etape: 9, label: "table mise à jour", recit: "L'entrée de la table pointe maintenant vers la page physique : le noyau rend la main et le processeur rejoue l'instruction, qui réussit cette fois."}
+  - {de: cow, a: rejouer, type: declenche, etape: 9, label: "copie projetée en écriture", recit: "Après une copie sur écriture, l'entrée pointe vers la copie, inscriptible : l'écriture est rejouée et réussit."}
+  - {de: pagecache, a: rejouer, type: declenche, etape: 9, label: "table mise à jour", recit: "Même issue pour une page de fichier : l'instruction est rejouée, le programme n'a rien vu, sauf le temps passé."}
+  - {de: vma, a: sigsegv, type: declenche, etape: 10, label: "pas de région, ou droits refusés", recit: "Si aucune région ne contient l'adresse, ou si ses droits interdisent l'accès, le noyau envoie SIGSEGV au processus, qui meurt par défaut : « Segmentation fault », code 139."}
+pannes:
+  - id: hors-region
+    titre: "Accès hors de toute région : l'adresse 0"
+    casse: ["lien:faute>vma"]
+    symptome: "bash: line 7: 9637 Segmentation fault python3 -c \"import ctypes; ctypes.string_at(0)\" — code 139. Le noyau écrit : « python3[9637]: segfault at 0 ip 00007f2f52c98a98 sp 00007ffd9b479f88 error 4 in libc.so.6[175a98,7f2f52b4b000+163000] »."
+    diagnostic: "sudo journalctl -k -g segfault -n 5"
+    diagnostic_options:
+      - {o: "-g segfault -n 5", d: "les cinq derniers SIGSEGV notés par le noyau"}
+      - {o: "segfault at 0", d: "l'adresse fautive : 0, un pointeur nul ; aucune VMA ne couvre la première page"}
+      - {o: "error 4", d: "code x86 : bit 2 (accès en mode utilisateur), bit 0 à 0 (page absente), bit 1 à 0 (lecture)"}
+    explication: "Aucune région ne contient l'adresse 0 : le noyau ne peut rien fournir et envoie SIGSEGV. Le message dit où l'instruction fautive se trouvait (ici dans libc.so.6, appelée avec un pointeur nul). Pour aller plus loin, on récupère l'image mémoire (coredumpctl si systemd-coredump est installé) et on l'ouvre avec gdb."
+  - id: ecriture-lecture-seule
+    titre: "Écriture dans une région en lecture seule"
+    casse: ["lien:vma>cow"]
+    symptome: "Segmentation fault, code 139, en écrivant dans le code de la libc : « python3[9638]: segfault at 7fe69f90e8c0 ip 00007fe69fa312a3 … error 7 in libc.so.6[17c2a3,7fe69f8dd000+163000] »."
+    diagnostic: "sudo journalctl -k -g segfault -n 5\ngrep libc /proc/PID/maps"
+    diagnostic_options:
+      - {o: "error 7", d: "bits 0, 1 et 2 : la page existe (faute de protection), c'est une écriture, en mode utilisateur"}
+      - {o: "grep libc /proc/PID/maps", d: "sur un processus vivant du même programme : la région du code de libc.so.6 porte les droits r-xp, sans w"}
+    explication: "La page est bien là, mais la VMA interdit l'écriture : ce n'est pas une copie sur écriture légitime (région privée inscriptible) mais une écriture dans du code ou des données en lecture seule, comme une chaîne littérale en C. Le noyau refuse et envoie SIGSEGV. Le code d'erreur distingue ce cas (bit 0 à 1) d'une adresse invalide (bit 0 à 0)."
+  - id: echange-continu
+    titre: "La machine échange sans arrêt avec le swap"
+    casse: ["noeud:disque-swap"]
+    symptome: "Tout devient lent. Dans un clone de 1 Gio de RAM avec 1 Gio de swap, deux programmes qui reparcourent chacun 500 Mio : vmstat montre si et so autour de 305000 Kio/s chaque seconde, wa à 18-19 %, et l'un des programmes en état D avec 291519 fautes majeures."
+    diagnostic: "vmstat 1 5\nps -eo pid,maj_flt,rss,comm --sort=-maj_flt | head -5"
+    diagnostic_options:
+      - {o: "vmstat 1 5", d: "un relevé par seconde, cinq fois ; si et so : Kio par seconde lus depuis et écrits vers le swap ; wa : temps CPU en attente d'E/S"}
+      - {o: "--sort=-maj_flt", d: "classe les processus par fautes majeures décroissantes : ceux qui attendent le disque pour leur mémoire"}
+    explication: "La mémoire réellement utilisée en boucle dépasse la RAM : chaque page envoyée au swap pour faire de la place est réclamée peu après, d'où une faute majeure, une lecture, et une autre page à évincer. Le CPU attend le disque (wa) et les processus dorment en D. Le swap n'est pas le problème mais le symptôme : il faut réduire la mémoire utilisée, ajouter de la RAM, ou borner les gros consommateurs dans un cgroup (MemoryMax=) pour que l'OOM tranche au lieu de laisser toute la machine ramer. Des si et so nuls ou rares sont normaux ; c'est leur présence continue qui signe l'échange incessant."

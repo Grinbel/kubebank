@@ -1,0 +1,405 @@
+# Module du simulateur Linux : dépannage de production (programme M15). Rédigé le 2026-12-04 (lmod5).
+# Scénarios rejoués dans la VM de labo (Debian 13, noyau 6.12.118, systemd 257) ou couverts par l'oracle
+# (verification/oracle-linux.json) : voir le compte rendu lmod5.
+id: depannage-production
+numero: 15
+titre: "Dépannage Linux de production"
+resume: "Huit machines qui marchaient hier : lire les bons outils, nommer la cause racine plutôt que le symptôme, puis corriger sans casser le service."
+exercices:
+  - id: disque-plein-du-vide
+    titre: "Disque plein, du ne voit rien"
+    type: panne
+    oracle: true
+    types_erreur: [fichier-supprime-ouvert, symptome-pris-pour-cause]
+    concept: |
+      df compte les blocs occupés du système de fichiers ; du additionne la taille des fichiers qu'il trouve par leur nom. Un fichier supprimé alors qu'un processus le tient ouvert n'a plus de nom, mais garde ses blocs jusqu'à la dernière fermeture : df le compte, du ne le voit pas. lsof +L1 liste ces fichiers (nombre de liens 0).
+
+      On rend l'espace sans arrêter le service en vidant le fichier par le descripteur que le processus tient encore : « : > /proc/PID/fd/N ». Relevé dans la VM de labo : un tmpfs de 100 Mio rempli à 80 % par un journal supprimé, du à 0, lsof +L1 qui montre « (deleted) », puis 0 % après la troncature, le service toujours actif.
+    consigne: "/var est plein depuis la rotation des journaux de cette nuit, alors que du n'y trouve presque rien. Trouve la cause, puis rends de l'espace sans arrêter nginx."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}, {nom: bob, groupes: []}]
+        montages:
+          - {point: /, fs: ext4, options: [rw]}
+          - {point: /var, fs: ext4, options: [rw], source: /dev/vdb1, taille: 2G}
+        arbre:
+          - {chemin: /var/log, type: d, mode: "0755", proprio: root, groupe: root}
+          - {chemin: /var/log/nginx, type: d, mode: "0755", proprio: root, groupe: adm}
+          - {chemin: /var/log/nginx/access.log, type: f, mode: "0640", proprio: root, groupe: adm, taille: 12M}
+          - {chemin: /var/log/nginx/access.log.1.gz, type: f, mode: "0640", proprio: root, groupe: adm, taille: 90M}
+        processus:
+          - {pid: 3101, comm: nginx, utilisateur: root, fds: [{fd: 5, chemin: /var/log/nginx/access.log.1, supprime: true, taille: 1800M}, {fd: 6, chemin: /var/log/nginx/access.log}]}
+    outils: [df, du, lsof, ps, ls]
+    modifiable:
+      - {commandes: [truncate, kill, rm]}
+    diagnostic:
+      objets: ["/var/log/nginx", "/var/log/nginx/access.log.1.gz", "pid:3101"]
+      causes:
+        - {id: supprime-ouvert, libelle: "Un fichier supprimé est encore tenu ouvert"}
+        - {id: archives, libelle: "Les archives compressées remplissent le disque"}
+        - {id: inodes, libelle: "Le système de fichiers n'a plus d'inode libre"}
+      piste: {outil: lsof}
+    objectifs:
+      - {id: espace-rendu, type: espace, point: /var, libre_min: 1G}
+      - {id: nginx-vivant, type: vivant, pid: 3101}
+    indices:
+      - "Compare ce que df et du disent de /var, puis cherche les fichiers ouverts qui n'ont plus de nom."
+      - "Un fichier supprimé garde ses blocs tant qu'un processus le tient ouvert ; le vider par ce descripteur rend l'espace sans arrêter le processus."
+      - "Quel processus tient un fichier supprimé, par quel descripteur, et comment le vider sans redémarrer le processus ?"
+    solution:
+      diagnostic: {objet: "pid:3101", cause: supprime-ouvert}
+      commandes: [": > /proc/3101/fd/5"]
+    erreurs_typiques:
+      - {nom: "les archives accusées", reponse: {diagnostic: {objet: "/var/log/nginx/access.log.1.gz", cause: archives}}, code: PANNE_DIAGNOSTIC, ou: {outil: lsof}}
+      - {nom: "archives supprimées", reponse: {diagnostic: {objet: "pid:3101", cause: supprime-ouvert}, commandes: ["rm /var/log/nginx/access.log.1.gz"]}, code: FS_SUPPRIME_OUVERT, objectif: espace-rendu}
+      - {nom: "nginx tué", reponse: {diagnostic: {objet: "pid:3101", cause: supprime-ouvert}, commandes: ["kill 3101"]}, code: PROC_SURVIE, objectif: nginx-vivant}
+      - {nom: "mauvais descripteur vidé", reponse: {diagnostic: {objet: "pid:3101", cause: supprime-ouvert}, commandes: [": > /proc/3101/fd/6"]}, code: FS_SUPPRIME_OUVERT, objectif: espace-rendu}
+
+  - id: inodes-epuises
+    titre: "No space left, df dit 30 %"
+    type: panne
+    oracle: true
+    types_erreur: [inodes-epuises]
+    concept: |
+      Un système de fichiers a deux réserves : des blocs pour les données et des inodes, un par fichier, fixés à sa création pour ext4 ou par l'option nr_inodes pour un tmpfs. Quand les inodes manquent, créer un fichier échoue en ENOSPC (« No space left on device ») alors que df -h montre de la place ; df -i montre IUse% à 100 %. Des milliers de petits fichiers, un cache de sessions par exemple, épuisent les inodes sans remplir le disque.
+    consigne: "L'application ne peut plus créer de fichier dans /srv/app/tmp : « No space left on device », alors que df donne de la place. Trouve la cause, puis libère ce qu'il faut sans toucher aux données de l'application."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}, {nom: bob, groupes: []}]
+        montages:
+          - {point: /, fs: ext4, options: [rw]}
+          - {point: /srv/app, fs: ext4, options: [rw], source: /dev/vdc1, taille: 1G, inodes: 64}
+        arbre:
+          - {chemin: /srv/app/tmp, type: d, mode: "1777", proprio: root, groupe: root}
+          - {chemin: /srv/app/data, type: d, mode: "0755", proprio: alice, groupe: dev}
+          - {chemin: /srv/app/data/base.db, type: f, mode: "0640", proprio: alice, groupe: dev, taille: 300M}
+          - {chemin: /srv/app/sessions, type: d, mode: "0700", proprio: alice, groupe: dev}
+          - {chemin: "/srv/app/sessions/sess_{n}", type: f, mode: "0600", proprio: alice, groupe: dev, contenu: "a:1\n", nombre: 59}
+    outils: [df, df-i, du, ls]
+    modifiable:
+      - {commandes: [rm]}
+    diagnostic:
+      objets: ["/srv/app/data", "/srv/app/sessions", "/srv/app/tmp"]
+      causes:
+        - {id: inodes-epuises, libelle: "Le système de fichiers n'a plus d'inode libre"}
+        - {id: plein, libelle: "Le système de fichiers est plein en octets"}
+        - {id: droits, libelle: "Le répertoire refuse l'écriture"}
+      piste: {outil: df-i}
+    objectifs:
+      - {id: cree-dans-tmp, type: acces, acteur: alice, op: creer, chemin: /srv/app/tmp/upload.part, attendu: ok}
+      - {id: base-intacte, type: inchange, chemin: /srv/app/data/base.db}
+    indices:
+      - "Compare df -h et df -i pour /srv/app, puis cherche le répertoire qui contient le plus de fichiers."
+      - "Chaque fichier consomme un inode, quelle que soit sa taille ; supprimer un gros fichier rend des blocs, pas assez d'inodes."
+      - "Quel répertoire a consommé les inodes, et qu'est-ce qui peut y être supprimé sans perdre de données ?"
+    solution:
+      diagnostic: {objet: "/srv/app/sessions", cause: inodes-epuises}
+      commandes: ["rm -r /srv/app/sessions"]
+    erreurs_typiques:
+      - {nom: "disque supposé plein", reponse: {diagnostic: {objet: "/srv/app/data", cause: plein}}, code: PANNE_DIAGNOSTIC, ou: {outil: df-i}}
+      - {nom: "gros fichier supprimé", reponse: {diagnostic: {objet: "/srv/app/sessions", cause: inodes-epuises}, commandes: ["rm /srv/app/data/base.db"]}, code: FS_INCHANGE, objectif: base-intacte}
+      - {nom: "diagnostic juste, rien libéré", reponse: {diagnostic: {objet: "/srv/app/sessions", cause: inodes-epuises}}, code: FS_INODES_EPUISES, objectif: cree-dans-tmp}
+
+  - id: drop-in-oublie
+    titre: "Le service ne démarre plus après la mise à jour"
+    type: panne
+    oracle: true
+    types_erreur: [liste-non-videe, exec-introuvable]
+    concept: |
+      Dans un drop-in, une directive de liste comme ExecStart= s'ajoute aux valeurs déjà lues au lieu de les remplacer ; pour la remplacer, on la vide d'abord par une affectation vide (« ExecStart= »), puis on donne la nouvelle valeur. Un service qui n'est pas Type=oneshot n'accepte qu'un seul ExecStart= : avec deux, systemd refuse de charger l'unité.
+
+      Relevé dans la VM de labo : drop-in « ExecStart=/usr/bin/sleep 600 » sans remise à zéro → LoadState=bad-setting, « Service has more than one ExecStart= setting, which is only allowed for Type=oneshot services. Refusing. », systemctl start répond « Unit … has a bad unit file setting. » ; avec « ExecStart= » en tête du drop-in, le service démarre sur le nouveau chemin.
+    consigne: "Depuis la mise à jour, web.service ne démarre plus. Trouve la cause avec les outils du terminal, corrige la configuration, puis démarre le service."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}, {nom: bob, groupes: []}]
+        arbre:
+          - chemin: /usr/lib/systemd/system/web.service
+            type: f
+            mode: "0644"
+            contenu: |
+              [Unit]
+              Description=Serveur web de démonstration
+
+              [Service]
+              ExecStart=/opt/web/bin/web-1.4
+
+              [Install]
+              WantedBy=multi-user.target
+          - chemin: /etc/systemd/system/web.service.d/10-version.conf
+            type: f
+            mode: "0644"
+            contenu: |
+              [Service]
+              ExecStart=/opt/web/bin/web-2.0
+      systemd:
+        programmes:
+          /opt/web/bin/web-1.4: {existe: false}
+          /opt/web/bin/web-2.0: {}
+    outils: [systemctl-status, systemctl-cat, systemctl-start, systemctl-daemon-reload, journalctl, systemd-analyze-verify]
+    modifiable:
+      - {cible: /etc/systemd/system/web.service.d/10-version.conf, champs: [contenu]}
+      - {cible: /usr/lib/systemd/system/web.service, champs: [contenu]}
+    diagnostic:
+      objets: ["web.service:ExecStart", "web.service:Type", "web.service:Install"]
+      causes:
+        - {id: liste-non-videe, libelle: "Le drop-in ajoute une commande au lieu de remplacer l'ancienne"}
+        - {id: programme-absent, libelle: "Le nouveau programme est introuvable"}
+        - {id: non-active, libelle: "L'unité n'est pas activée"}
+      piste: {outil: systemctl-status}
+    objectifs:
+      - {id: web-actif, type: etat-unite, unite: web.service, attendu: active}
+      - {id: nouvelle-version, type: directive-effective, unite: web.service, directive: ExecStart, contient: web-2.0}
+    indices:
+      - "Lis l'état de chargement de web.service, puis toute sa configuration fichier par fichier."
+      - "Une directive de liste s'additionne d'un fichier à l'autre ; un service ordinaire n'accepte qu'une seule commande de démarrage."
+      - "Qu'est-ce que le drop-in doit faire avant de donner la nouvelle commande, pour que l'ancienne ne compte plus ?"
+    solution:
+      diagnostic: {objet: "web.service:ExecStart", cause: liste-non-videe}
+      modifications:
+        /etc/systemd/system/web.service.d/10-version.conf:
+          contenu: |
+            [Service]
+            ExecStart=
+            ExecStart=/opt/web/bin/web-2.0
+      commandes: ["systemctl daemon-reload", "systemctl start web"]
+    erreurs_typiques:
+      - {nom: "nouveau programme accusé", reponse: {diagnostic: {objet: "web.service:ExecStart", cause: programme-absent}}, code: PANNE_DIAGNOSTIC, ou: {outil: systemctl-status}}
+      - {nom: "passé en oneshot pour accepter deux commandes", reponse: {diagnostic: {objet: "web.service:ExecStart", cause: liste-non-videe}, modifications: {/etc/systemd/system/web.service.d/10-version.conf: {contenu: "[Service]\nType=oneshot\nExecStart=/opt/web/bin/web-2.0\n"}}, commandes: ["systemctl daemon-reload", "systemctl start web"]}, code: SD_EXEC, ou: {unite: web.service, directive: ExecStart}, objectif: web-actif}
+      - {nom: "corrigé sans démarrer", reponse: {diagnostic: {objet: "web.service:ExecStart", cause: liste-non-videe}, modifications: {/etc/systemd/system/web.service.d/10-version.conf: {contenu: "[Service]\nExecStart=\nExecStart=/opt/web/bin/web-2.0\n"}}, commandes: ["systemctl daemon-reload"]}, code: SD_ETAT_UNITE, objectif: web-actif}
+
+  - id: boucle-de-redemarrage
+    titre: "La boucle de redémarrage de 3 h"
+    type: panne
+    oracle: true
+    types_erreur: [start-limit, cause-racine]
+    concept: |
+      Restart=on-failure relance un service qui échoue, après RestartSec=. Pour qu'une panne permanente ne tourne pas en boucle, systemd limite les démarrages : au plus StartLimitBurst= (5 par défaut) dans StartLimitIntervalSec= (10 s par défaut). Au-delà, il abandonne : « Start request repeated too quickly. » et l'unité reste en échec. Avec systemd 257, Result= garde la raison du dernier échec (exit-code) ; la limite n'est qu'un frein, pas la cause.
+
+      Relevé dans la VM de labo : un service qui lit un fichier absent, Restart=on-failure, RestartSec=1 → NRestarts=5, ActiveState=failed, Result=exit-code ; une fois le fichier créé et la fenêtre de 10 s passée, systemctl start le démarre. systemctl reset-failed efface l'état d'échec et le compteur de la limite.
+    consigne: "worker.service est en échec depuis 3 h du matin. Trouve la cause racine, corrige-la, remets le service en marche, puis laisse passer une minute (« avancer 1min ») pour vérifier qu'il tient."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}, {nom: bob, groupes: []}]
+        arbre:
+          - {chemin: /etc/worker, type: d, mode: "0755", proprio: root, groupe: root}
+          - {chemin: /etc/worker/worker.conf.dpkg-dist, type: f, mode: "0644", proprio: root, groupe: root, contenu: "file=jobs\n"}
+          - chemin: /etc/systemd/system/worker.service
+            type: f
+            mode: "0644"
+            contenu: |
+              [Unit]
+              Description=Traitement des tâches de fond
+
+              [Service]
+              ExecStart=/opt/worker/bin/worker
+              Restart=on-failure
+              RestartSec=1
+
+              [Install]
+              WantedBy=multi-user.target
+      systemd:
+        programmes:
+          /opt/worker/bin/worker: {besoin_fichier: [/etc/worker/worker.conf], infini: true}
+        etat: {actives: [worker.service], duree_depart: 30s}
+    outils: [systemctl-status, systemctl-cat, systemctl-show, systemctl-start, systemctl-reset-failed, journalctl, ls, avancer]
+    modifiable:
+      - {commandes: [echo]}
+      - {cible: /etc/systemd/system/worker.service, champs: [contenu]}
+    diagnostic:
+      objets: ["worker.service:Restart", "worker.service:ExecStart", "/etc/worker/worker.conf"]
+      causes:
+        - {id: config-absente, libelle: "Le programme ne trouve pas sa configuration"}
+        - {id: limite-demarrage, libelle: "La limite de démarrage est trop basse"}
+        - {id: programme-absent, libelle: "Le programme est introuvable"}
+      piste: {outil: journalctl}
+    objectifs:
+      - {id: worker-actif, type: etat-unite, unite: worker.service, attendu: active}
+    indices:
+      - "Lis le journal de worker.service avant le message sur les démarrages trop rapprochés."
+      - "La limite de démarrage arrête la boucle, elle ne la cause pas ; c'est la première erreur du programme qui compte."
+      - "Que réclame le programme à chaque démarrage, et qu'est-ce qui manque sur la machine ?"
+    solution:
+      diagnostic: {objet: "/etc/worker/worker.conf", cause: config-absente}
+      commandes: ["echo file=jobs > /etc/worker/worker.conf", "systemctl reset-failed worker", "systemctl start worker", "avancer 1min"]
+    erreurs_typiques:
+      - {nom: "la limite accusée", reponse: {diagnostic: {objet: "worker.service:Restart", cause: limite-demarrage}}, code: PANNE_DIAGNOSTIC, ou: {outil: journalctl}}
+      - {nom: "relancé sans corriger", reponse: {diagnostic: {objet: "/etc/worker/worker.conf", cause: config-absente}, commandes: ["systemctl reset-failed worker", "systemctl start worker", "avancer 1min"]}, code: SD_START_LIMIT, ou: {unite: worker.service}, objectif: worker-actif}
+      - {nom: "configuration créée, service laissé en échec", reponse: {diagnostic: {objet: "/etc/worker/worker.conf", cause: config-absente}, commandes: ["echo file=jobs > /etc/worker/worker.conf", "avancer 1min"]}, code: SD_START_LIMIT, objectif: worker-actif}
+
+  - id: deploiement-refuse
+    titre: "Permission denied pour le déploiement"
+    type: panne
+    oracle: true
+    types_erreur: [composant-sans-x]
+    concept: |
+      Pour atteindre un fichier, le noyau vérifie le droit d'exécution (traverser) sur chaque répertoire du chemin, de la racine au parent, avant même de regarder le fichier. Un seul répertoire fermé coupe tout ce qui est en dessous, même un répertoire grand ouvert. namei -l affiche les droits de chaque composant et désigne celui où l'accès casse.
+    consigne: "Depuis le passage d'un script de durcissement, alice ne peut plus déployer dans /srv/app/releases : « Permission denied ». Trouve où l'accès casse, puis rétablis le déploiement sans ouvrir le répertoire à tout le monde."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}, {nom: bob, groupes: []}]
+        arbre:
+          - {chemin: /srv/app, type: d, mode: "0700", proprio: root, groupe: dev}
+          - {chemin: /srv/app/releases, type: d, mode: "2775", proprio: alice, groupe: dev}
+          - {chemin: /srv/app/releases/v1, type: d, mode: "2775", proprio: alice, groupe: dev}
+          - {chemin: /srv/app/config.env, type: f, mode: "0640", proprio: root, groupe: dev, contenu: "DB=app\n"}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+      - {id: bob, utilisateur: bob}
+    outils: [ls, namei, stat, id]
+    modifiable:
+      - {commandes: [chmod, chown, chgrp]}
+    diagnostic:
+      objets: ["/srv/app", "/srv/app/releases", "/srv/app/releases/v1"]
+      causes:
+        - {id: traversee, libelle: "Un répertoire du chemin refuse la traversée"}
+        - {id: ecriture, libelle: "Le répertoire de destination refuse l'écriture"}
+        - {id: groupe, libelle: "alice n'est pas dans le bon groupe"}
+      piste: {outil: namei}
+    objectifs:
+      - {id: deploie, type: acces, acteur: alice, op: mkdir, chemin: /srv/app/releases/v2, attendu: ok}
+      - {id: bob-tenu-dehors, type: acces, acteur: bob, op: traverser, chemin: /srv/app/releases, attendu: EACCES}
+    indices:
+      - "Lance namei -l sur le chemin du déploiement et repère le premier composant qui ne laisse pas passer alice."
+      - "Traverser un répertoire demande le droit x dans la classe qui s'applique à l'utilisateur ; le répertoire de destination n'est examiné qu'après."
+      - "Quelle classe du composant fautif s'applique à alice, et quel droit lui manque-t-il, sans en donner aux autres ?"
+    solution:
+      diagnostic: {objet: "/srv/app", cause: traversee}
+      commandes: ["chmod 0750 /srv/app"]
+    erreurs_typiques:
+      - {nom: "destination accusée", reponse: {diagnostic: {objet: "/srv/app/releases", cause: ecriture}}, code: PANNE_DIAGNOSTIC, ou: {outil: namei}}
+      - {nom: "destination ouverte à tous", reponse: {diagnostic: {objet: "/srv/app", cause: traversee}, commandes: ["chmod 0777 /srv/app/releases"]}, code: FS_COMPOSANT_SANS_X, ou: {chemin: /srv/app/releases/v2, composant: 2}, objectif: deploie}
+      - {nom: "lecture sans traversée", reponse: {diagnostic: {objet: "/srv/app", cause: traversee}, commandes: ["chmod 0740 /srv/app"]}, code: FS_COMPOSANT_SANS_X, objectif: deploie}
+      - {nom: "traversée ouverte aux autres", reponse: {diagnostic: {objet: "/srv/app", cause: traversee}, commandes: ["chmod 0711 /srv/app"]}, code: FS_ACCES_TROP_LARGE, objectif: bob-tenu-dehors}
+
+  - id: load-sans-cpu
+    titre: "Load 30, CPU 5 %"
+    type: panne
+    oracle: true
+    types_erreur: [load-d-state, cause-racine]
+    concept: |
+      Sous Linux, le load average compte les tâches exécutables (R) et celles en sommeil ininterruptible (D), qui attendent la fin d'une entrée-sortie. Une charge très haute avec des CPU presque au repos vient donc de tâches en D : la colonne b de vmstat les compte, wa monte, ps les montre en état D.
+
+      Une tâche en D ne réagit à aucun signal, même SIGKILL, avant la fin de son entrée-sortie : la tuer ne sert à rien, il faut débloquer le périphérique. Relevé dans un clone de la VM de labo : quatre lectures sur un device-mapper suspendu → vmstat « r 0 b 4 », « id 0 wa 100 », la charge sur une minute qui monte vers 4 avec deux CPU au repos.
+    consigne: "La machine affiche une charge de 30 alors que ses CPU ne font presque rien, et les sauvegardes n'avancent plus. Trouve ce qui fait monter la charge et sur quoi ces tâches attendent ; ne tue rien."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}]
+      ressources:
+        machine: {ram: 4G, cpus: 4}
+        cgroups:
+          - {chemin: system.slice/sauvegarde.service}
+          - {chemin: system.slice/api.service}
+        processus:
+          - {pid: 4501, comm: sauvegarde, cgroup: system.slice/sauvegarde.service, charge: {anon: 100M, bloques: 30, io: {lecture: 0, ecriture: 0, periph: vdb}}}
+          - {pid: 4601, comm: api, cgroup: system.slice/api.service, charge: {cpu: 0.2, anon: 300M}}
+        duree: 600
+    outils: [uptime, vmstat, top, ps, iostat]
+    diagnostic:
+      objets: ["cgroup:system.slice/sauvegarde.service", "cgroup:system.slice/api.service", "disque:vdb"]
+      causes:
+        - {id: attente-disque, libelle: "Des tâches attendent un périphérique en sommeil ininterruptible"}
+        - {id: saturation-cpu, libelle: "Plus de tâches exécutables que de CPU"}
+        - {id: vol-hyperviseur, libelle: "L'hyperviseur vole du temps CPU"}
+      piste: {outil: vmstat}
+    objectifs:
+      - {id: sauvegarde-gardee, type: survit, pid: 4501}
+    indices:
+      - "Compare la charge au nombre de CPU, puis lis les colonnes r, b, id et wa de vmstat."
+      - "La charge compte aussi les tâches en sommeil ininterruptible ; elles n'occupent aucun CPU et attendent une entrée-sortie."
+      - "Quelles tâches sont en D, et quel périphérique ne leur répond plus ?"
+    solution:
+      diagnostic: {objet: "disque:vdb", cause: attente-disque}
+    erreurs_typiques:
+      - {nom: "CPU accusé", reponse: {diagnostic: {objet: "cgroup:system.slice/api.service", cause: saturation-cpu}}, code: PANNE_DIAGNOSTIC, ou: {outil: vmstat}}
+      - {nom: "le symptôme pris pour la cause", reponse: {diagnostic: {objet: "cgroup:system.slice/sauvegarde.service", cause: saturation-cpu}}, code: PANNE_DIAGNOSTIC, ou: {outil: vmstat}}
+      - {nom: "tuer les tâches bloquées", reponse: {diagnostic: {objet: "disque:vdb", cause: attente-disque}, commandes: ["kill -9 4501"]}, code: OBJ_MODIF_INTERDITE}
+
+  - id: oom-nocturne
+    titre: "OOM nocturne"
+    type: panne
+    oracle: true
+    types_erreur: [cgroup-limite, oom-portee, cause-racine]
+    concept: |
+      memory.max est une limite dure. Le cache de pages facturé au cgroup se récupère avant tout OOM ; c'est quand la mémoire anonyme, elle, ne tient plus sous la limite que l'OOM du cgroup tue un processus du cgroup, et que systemd arrête l'unité (OOMPolicy=stop par défaut). Les lignes du noyau disent la portée : « oom-kill:constraint=CONSTRAINT_MEMCG » et « Memory cgroup out of memory » pour un OOM local au cgroup.
+
+      Avant de relever une limite, on distingue une limite trop basse d'une fuite : une charge qui se stabilise demande une limite au-dessus de son plateau, une fuite grossit sans fin et finira par la dépasser quelle qu'elle soit.
+    consigne: "report.service, le rapport de nuit, est tué chaque nuit depuis qu'une limite mémoire lui a été posée hier ; la semaine dernière, il plafonnait vers 700 Mio de mémoire anonyme. Trouve ce qui le tue et pourquoi, puis corrige pour qu'il finisse sa nuit."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}]
+      ressources:
+        machine: {ram: 4G, swap: 0, cpus: 2}
+        cgroups:
+          - {chemin: system.slice/report.service, memory.max: 512M}
+        processus:
+          - {pid: 4101, comm: report, cgroup: system.slice/report.service, charge: {anon: [200M, "+10M/s", 700M], fichiers_lus: 1500M, cpu: 0.5}}
+        duree: 90
+    outils: [free, ps, dmesg, cat-cgroup, cat-proc]
+    modifiable:
+      - {commandes: [echo]}
+    diagnostic:
+      objets: ["cgroup:system.slice/report.service", "pid:4101", "machine:ram"]
+      causes:
+        - {id: limite-basse, libelle: "La limite du cgroup est sous le besoin normal du service"}
+        - {id: fuite, libelle: "Le service a une fuite mémoire"}
+        - {id: cache, libelle: "Le cache de pages a rempli le cgroup"}
+      piste: {outil: dmesg}
+    objectifs:
+      - {id: report-vivant, type: survit, pid: 4101}
+      - {id: sans-oom, type: aucun-oom, cgroup: system.slice/report.service}
+    indices:
+      - "Lis les messages du noyau de la nuit, puis memory.max, memory.current et memory.events du service."
+      - "Le cache se récupère avant tout OOM ; seule la mémoire anonyme qui ne tient pas sous la limite déclenche l'OOM du cgroup."
+      - "Quel besoin le service atteint-il normalement, et la limite posée hier le couvre-t-elle ?"
+    solution:
+      diagnostic: {objet: "cgroup:system.slice/report.service", cause: limite-basse}
+      commandes: ["echo 1G > /sys/fs/cgroup/system.slice/report.service/memory.max"]
+    erreurs_typiques:
+      - {nom: "le cache accusé", reponse: {diagnostic: {objet: "cgroup:system.slice/report.service", cause: cache}}, code: PANNE_DIAGNOSTIC, ou: {outil: dmesg}}
+      - {nom: "limite à peine relevée", reponse: {diagnostic: {objet: "cgroup:system.slice/report.service", cause: limite-basse}, commandes: ["echo 600M > /sys/fs/cgroup/system.slice/report.service/memory.max"]}, code: MEM_CGROUP_LIMITE, objectif: report-vivant}
+      - {nom: "diagnostic juste, rien corrigé", reponse: {diagnostic: {objet: "cgroup:system.slice/report.service", cause: limite-basse}}, code: MEM_CGROUP_LIMITE, objectif: report-vivant}
+
+  - id: plus-de-fork
+    titre: "Plus de fork"
+    type: panne
+    oracle: true
+    types_erreur: [pids-max, cause-racine]
+    concept: |
+      pids.max borne le nombre de tâches d'un cgroup : chaque processus et chaque fil compte. Au-delà, fork() et pthread_create() échouent en EAGAIN (« Resource temporarily unavailable »), pids.events compte les refus et le noyau écrit « cgroup: fork rejected by pids controller in … ». systemd écrit ce fichier à partir de TasksMax=.
+
+      Comme pour la mémoire, on regarde d'abord si la charge se stabilise : un pool de fils qui plafonne demande une limite au-dessus de son plateau ; des fils qui ne finissent jamais demandent une correction du programme.
+    consigne: "api.service n'arrive plus à créer de fils aux heures de pointe : « Resource temporarily unavailable ». Son pool plafonne d'habitude à 90 tâches au pic. Trouve la cause, puis corrige pour que ses fork réussissent."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}]
+      ressources:
+        machine: {ram: 4G, cpus: 2}
+        cgroups:
+          - {chemin: system.slice/api.service, pids.max: 64}
+        processus:
+          - {pid: 4201, comm: api, cgroup: system.slice/api.service, charge: {taches: [10, "+2/s", 90], anon: 400M, cpu: 0.3}}
+        duree: 60
+    outils: [ps, dmesg, cat-cgroup, cat-proc, top]
+    modifiable:
+      - {commandes: [echo]}
+    diagnostic:
+      objets: ["cgroup:system.slice/api.service", "pid:4201", "machine:ram"]
+      causes:
+        - {id: pids-max-bas, libelle: "La limite de tâches du cgroup est sous le pic normal"}
+        - {id: fuite-fils, libelle: "Des fils ne se terminent jamais"}
+        - {id: memoire, libelle: "La machine manque de mémoire"}
+      piste: {outil: cat-cgroup}
+    objectifs:
+      - {id: fork-ok, type: fork, pid: 4201, attendu: reussit}
+    indices:
+      - "Lis les messages du noyau, puis pids.max, pids.current et pids.events du service."
+      - "Chaque processus et chaque fil compte dans pids.max ; un refus de fork y est compté et ne laisse pas de trace dans la mémoire."
+      - "Combien de tâches le service atteint-il à son pic normal, et que vaut la limite ?"
+    solution:
+      diagnostic: {objet: "cgroup:system.slice/api.service", cause: pids-max-bas}
+      commandes: ["echo 128 > /sys/fs/cgroup/system.slice/api.service/pids.max"]
+    erreurs_typiques:
+      - {nom: "fuite supposée", reponse: {diagnostic: {objet: "pid:4201", cause: fuite-fils}}, code: PANNE_DIAGNOSTIC, ou: {outil: cat-cgroup}}
+      - {nom: "limite encore sous le pic", reponse: {diagnostic: {objet: "cgroup:system.slice/api.service", cause: pids-max-bas}, commandes: ["echo 80 > /sys/fs/cgroup/system.slice/api.service/pids.max"]}, code: CG_PIDS_MAX, ou: {chemin: system.slice/api.service, fichier: pids.max}}
+      - {nom: "diagnostic juste, rien corrigé", reponse: {diagnostic: {objet: "cgroup:system.slice/api.service", cause: pids-max-bas}}, code: CG_PIDS_MAX, ou: {chemin: system.slice/api.service, fichier: pids.max}}

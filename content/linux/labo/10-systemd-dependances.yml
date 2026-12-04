@@ -1,0 +1,512 @@
+id: systemd-dependances
+numero: 10
+titre: "systemd : dépendances et ordre"
+resume: "Distinguer ce qui tire une unité (Wants=, Requires=, BindsTo=) de ce qui la fait attendre (After=, Before=), prévoir une transaction et activer une unité au démarrage."
+exercices:
+  - id: wants-ou-requires
+    titre: "La migration a échoué, le site a démarré quand même"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [requires-vs-wants]
+    concept: |
+      Une dépendance dit à systemd quelles unités démarrer ensemble ; sa force dit ce qui arrive si l'une échoue. Une dépendance faible tire l'autre unité mais ignore son échec. Une dépendance forte fait échouer le job de l'unité qui en dépend quand l'autre échoue : le job se termine en « dependency » et l'unité ne démarre pas.
+
+      L'ordre est une autre affaire : il dit seulement qui attend qui, et c'est lui qui laisse à systemd le temps de constater l'échec avant de lancer l'unité dépendante.
+    consigne: "web.service ne doit jamais démarrer si la migration du schéma (migrate.service) échoue. Corrige web.service."
+    fichiers:
+      /etc/systemd/system/web.service: |
+        [Unit]
+        Description=Site web
+        Wants=migrate.service
+        After=migrate.service
+
+        [Service]
+        ExecStart=/srv/m10/web
+      /etc/systemd/system/migrate.service: |
+        [Unit]
+        Description=Migration du schéma
+
+        [Service]
+        Type=oneshot
+        ExecStart=/srv/m10/migrate
+    programmes:
+      /srv/m10/web: {}
+      /srv/m10/migrate: {sort: {apres: "0", code: 1}}
+    daemon_reload: auto
+    scenario: ["systemctl start web"]
+    duree: 5s
+    modifiable:
+      - {cible: /etc/systemd/system/web.service, champs: [contenu]}
+    objectifs:
+      - {id: lu, type: lint, unite: web.service, libelle: "web.service se charge sans avertissement"}
+      - {id: migration-tentee, type: job, unite: migrate.service, attendu: failed, libelle: "la migration est lancée (et échoue)"}
+      - {id: web-refuse, type: job, unite: web.service, attendu: dependency, libelle: "le job de web.service échoue à cause de la migration"}
+      - {id: web-arrete, type: etat-unite, unite: web.service, attendu: inactive}
+    indices:
+      - "Regarde la ligne de web.service qui tire migrate.service."
+      - "Toutes les dépendances tirent l'autre unité, mais elles ne réagissent pas toutes de la même façon à son échec."
+      - "Quelle dépendance fait échouer le job de web.service quand le job de migrate.service échoue, tout en tirant encore la migration ?"
+    solution:
+      modifications:
+        /etc/systemd/system/web.service:
+          contenu: |
+            [Unit]
+            Description=Site web
+            Requires=migrate.service
+            After=migrate.service
+
+            [Service]
+            ExecStart=/srv/m10/web
+    erreurs_typiques:
+      - nom: "dépendance forte sans ordre"
+        reponse:
+          modifications:
+            /etc/systemd/system/web.service: {contenu: "[Unit]\nDescription=Site web\nRequires=migrate.service\n\n[Service]\nExecStart=/srv/m10/web\n"}
+        code: SD_DEPENDANCE_SANS_ORDRE
+        ou: {unite: web.service, directive: Requires}
+        objectif: web-refuse
+      - nom: "dépendance retirée, ordre gardé"
+        reponse:
+          modifications:
+            /etc/systemd/system/web.service: {contenu: "[Unit]\nDescription=Site web\nAfter=migrate.service\n\n[Service]\nExecStart=/srv/m10/web\n"}
+        code: SD_ETAT_UNITE
+        ou: {unite: migrate.service}
+        objectif: migration-tentee
+      - nom: "Requisite= : la migration n'est plus lancée"
+        reponse:
+          modifications:
+            /etc/systemd/system/web.service: {contenu: "[Unit]\nDescription=Site web\nRequisite=migrate.service\nAfter=migrate.service\n\n[Service]\nExecStart=/srv/m10/web\n"}
+        code: SD_ETAT_UNITE
+        ou: {unite: migrate.service}
+        objectif: migration-tentee
+      - nom: "dépendance écrite dans la section [Service]"
+        reponse:
+          modifications:
+            /etc/systemd/system/web.service: {contenu: "[Unit]\nDescription=Site web\nAfter=migrate.service\n\n[Service]\nRequires=migrate.service\nExecStart=/srv/m10/web\n"}
+        code: SD_LINT
+        ou: {unite: web.service}
+        objectif: lu
+
+  - id: requires-sans-after
+    titre: "L'API démarre avant son cache"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [dependance-vs-ordre]
+    concept: |
+      Une dépendance et un ordre sont deux réglages indépendants. La dépendance fait entrer l'autre unité dans la même transaction ; l'ordre dit à systemd d'attendre qu'elle soit prête avant de lancer celle-ci. Sans ordre, systemd lance les deux en même temps, même si l'une ne peut pas vivre sans l'autre.
+
+      Pour un service Type=notify, « prêt » veut dire : le programme a envoyé READY=1.
+    consigne: "api.service plante au démarrage : il interroge cache.service, qui met cinq secondes à être prêt. Corrige api.service pour qu'il ne lance son programme qu'une fois le cache prêt."
+    fichiers:
+      /etc/systemd/system/api.service: |
+        [Unit]
+        Description=API
+        Requires=cache.service
+
+        [Service]
+        ExecStart=/srv/m10/api
+      /etc/systemd/system/cache.service: |
+        [Unit]
+        Description=Cache
+
+        [Service]
+        Type=notify
+        ExecStart=/srv/m10/cache
+    programmes:
+      /srv/m10/api: {exige_pret: [cache.service]}
+      /srv/m10/cache: {notify: true, pret_apres: 5s}
+    daemon_reload: auto
+    scenario: ["systemctl start api"]
+    duree: 10s
+    modifiable:
+      - {cible: /etc/systemd/system/api.service, champs: [contenu]}
+    objectifs:
+      - {id: lu, type: lint, unite: api.service, libelle: "api.service se charge sans avertissement"}
+      - {id: ordre, type: avant, a: cache.service, b: api.service}
+      - {id: api-actif, type: etat-unite, unite: api.service, attendu: active}
+    indices:
+      - "Regarde, sur le chronogramme, à quel moment api.service est lancé par rapport à cache.service."
+      - "La dépendance fait démarrer le cache, mais rien ne dit à systemd de l'attendre."
+      - "Quelle directive de la section [Unit] fait attendre api.service jusqu'à ce que le cache soit prêt ?"
+    solution:
+      modifications:
+        /etc/systemd/system/api.service:
+          contenu: |
+            [Unit]
+            Description=API
+            Requires=cache.service
+            After=cache.service
+
+            [Service]
+            ExecStart=/srv/m10/api
+    erreurs_typiques:
+      - nom: "ordre à la place de la dépendance"
+        reponse:
+          modifications:
+            /etc/systemd/system/api.service: {contenu: "[Unit]\nDescription=API\nAfter=cache.service\n\n[Service]\nExecStart=/srv/m10/api\n"}
+        code: SD_ORDRE_SANS_DEPENDANCE
+        ou: {unite: api.service, directive: After}
+        objectif: ordre
+      - nom: "dépendance faible, toujours sans ordre"
+        reponse:
+          modifications:
+            /etc/systemd/system/api.service: {contenu: "[Unit]\nDescription=API\nWants=cache.service\n\n[Service]\nExecStart=/srv/m10/api\n"}
+        code: SD_DEPENDANCE_SANS_ORDRE
+        ou: {unite: api.service, directive: Wants}
+        objectif: ordre
+      - nom: "ordre écrit dans la section [Service]"
+        reponse:
+          modifications:
+            /etc/systemd/system/api.service: {contenu: "[Unit]\nDescription=API\nRequires=cache.service\n\n[Service]\nAfter=cache.service\nExecStart=/srv/m10/api\n"}
+        code: SD_LINT
+        ou: {unite: api.service, directive: After}
+        objectif: lu
+
+  - id: after-sans-dependance
+    titre: "L'ordre ne démarre rien"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [dependance-vs-ordre]
+    concept: |
+      Une directive d'ordre ne joue qu'entre des unités qui ont chacune un job en attente. Si l'autre unité est arrêtée et que rien ne la tire, elle n'a pas de job : systemd n'a personne à attendre et lance l'unité demandée tout de suite, seule.
+    consigne: "On tape systemctl start web alors que db.service est arrêtée. Prédis l'état de db.service juste après, puis corrige web.service pour que la base soit démarrée et prête avant le site."
+    fichiers:
+      /etc/systemd/system/web.service: |
+        [Unit]
+        Description=Site web
+        After=db.service
+
+        [Service]
+        ExecStart=/srv/m10/web
+      /etc/systemd/system/db.service: |
+        [Unit]
+        Description=Base de données
+
+        [Service]
+        Type=notify
+        ExecStart=/srv/m10/db
+    programmes:
+      /srv/m10/web: {exige_pret: [db.service]}
+      /srv/m10/db: {notify: true, pret_apres: 3s}
+    daemon_reload: auto
+    scenario: ["systemctl start web"]
+    duree: 10s
+    modifiable:
+      - {cible: /etc/systemd/system/web.service, champs: [contenu]}
+    champs:
+      - id: etat-db
+        libelle: "État de db.service (ActiveState) après systemctl start web, avec les fichiers de départ"
+        question: unite-etat
+        entree: {unite: db.service, commandes: ["systemctl start web"]}
+        saisie: choix
+        choix:
+          - {valeur: active, libelle: active}
+          - {valeur: activating, libelle: activating}
+          - {valeur: inactive, libelle: inactive}
+          - {valeur: failed, libelle: failed}
+        code_erreur: SD_ORDRE_SANS_DEPENDANCE
+        indices:
+          - "Regarde quelles unités entrent dans la transaction de systemctl start web."
+          - "Une directive d'ordre fait attendre une unité déjà dans la transaction ; elle n'en ajoute aucune."
+          - "Qu'est-ce qui, dans web.service, ferait démarrer db.service ?"
+    objectifs:
+      - {id: db-active, type: etat-unite, unite: db.service, attendu: active}
+      - {id: ordre, type: avant, a: db.service, b: web.service}
+      - {id: web-actif, type: etat-unite, unite: web.service, attendu: active}
+    indices:
+      - "Regarde quelles unités systemctl start web a démarrées."
+      - "web.service dit qui attendre, mais ne demande à personne de démarrer."
+      - "Quelle directive ajouter pour que db.service entre dans la transaction de web.service, et que garder pour qu'il soit attendu ?"
+    solution:
+      etat-db: inactive
+      modifications:
+        /etc/systemd/system/web.service:
+          contenu: |
+            [Unit]
+            Description=Site web
+            Requires=db.service
+            After=db.service
+
+            [Service]
+            ExecStart=/srv/m10/web
+    erreurs_typiques:
+      - nom: "croire que l'ordre démarre la base"
+        reponse:
+          etat-db: active
+          modifications:
+            /etc/systemd/system/web.service: {contenu: "[Unit]\nDescription=Site web\nRequires=db.service\nAfter=db.service\n\n[Service]\nExecStart=/srv/m10/web\n"}
+        code: SD_ORDRE_SANS_DEPENDANCE
+        ou: {id: etat-db}
+      - nom: "dépendance ajoutée, ordre retiré"
+        reponse:
+          etat-db: inactive
+          modifications:
+            /etc/systemd/system/web.service: {contenu: "[Unit]\nDescription=Site web\nWants=db.service\n\n[Service]\nExecStart=/srv/m10/web\n"}
+        code: SD_DEPENDANCE_SANS_ORDRE
+        ou: {unite: web.service, directive: Wants}
+        objectif: ordre
+      - nom: "rien changé dans le fichier"
+        reponse:
+          etat-db: inactive
+        code: SD_ORDRE_SANS_DEPENDANCE
+        ou: {unite: web.service}
+        objectif: db-active
+
+  - id: predire-transaction
+    titre: "Prédire une transaction"
+    type: ordre
+    oracle: true
+    types_erreur: [position]
+    concept: |
+      systemctl start construit une transaction : l'unité demandée, plus tout ce que ses dépendances tirent, de proche en proche. Puis systemd lance en parallèle tous les jobs qui n'attendent personne. Une unité ordonnée après une autre attend que celle-ci soit active : pour un oneshot, que son programme ait fini ; pour un notify, qu'il ait envoyé READY=1 ; pour un simple, qu'il ait été lancé.
+
+      Deux unités sans ordre entre elles peuvent devenir actives dans n'importe quel ordre.
+    consigne: "On tape systemctl start app. Range les cinq unités dans l'ordre où elles deviennent actives (deux unités sans ordre entre elles peuvent être échangées)."
+    elements:
+      - {id: app, libelle: "app.service", detail: "Requires=db.service, After=db.service, Wants=cache.service metrics.service, After=cache.service ; Type=notify"}
+      - {id: metrics, libelle: "metrics.service", detail: "After=app.service ; Type=simple"}
+      - {id: db, libelle: "db.service", detail: "Requires=prep.service, After=prep.service ; Type=notify, prêt en 3 s"}
+      - {id: cache, libelle: "cache.service", detail: "After=prep.service ; Type=simple"}
+      - {id: prep, libelle: "prep.service", detail: "Type=oneshot, RemainAfterExit=yes, dure 1 s"}
+    rendu: liste
+    groupes_libres: [[cache, db]]
+    indices:
+      - "Commence par chercher l'unité qui n'est ordonnée après aucune autre."
+      - "Une dépendance fait entrer une unité dans la transaction ; seule une directive d'ordre la fait attendre, et elle se lit des deux côtés."
+      - "Pour chaque unité, après quelles unités est-elle ordonnée, et lesquelles ne sont ordonnées l'une par rapport à l'autre d'aucune façon ?"
+    solution: [prep, cache, db, app, metrics]
+    preuve_moteur:
+      unites:
+        fichiers:
+          /etc/systemd/system/app.service: "[Unit]\nRequires=db.service\nAfter=db.service\nWants=cache.service metrics.service\nAfter=cache.service\n\n[Service]\nType=notify\nExecStart=/srv/m10/app\n"
+          /etc/systemd/system/metrics.service: "[Unit]\nAfter=app.service\n\n[Service]\nExecStart=/srv/m10/metrics\n"
+          /etc/systemd/system/db.service: "[Unit]\nRequires=prep.service\nAfter=prep.service\n\n[Service]\nType=notify\nExecStart=/srv/m10/db\n"
+          /etc/systemd/system/cache.service: "[Unit]\nAfter=prep.service\n\n[Service]\nExecStart=/srv/m10/cache\n"
+          /etc/systemd/system/prep.service: "[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/srv/m10/prep\n"
+        programmes:
+          /srv/m10/app: {notify: true, pret_apres: 1s}
+          /srv/m10/metrics: {}
+          /srv/m10/db: {notify: true, pret_apres: 3s}
+          /srv/m10/cache: {}
+          /srv/m10/prep: {duree: 1s}
+        commande: "systemctl start app"
+        elements: {app: app.service, metrics: metrics.service, db: db.service, cache: cache.service, prep: prep.service}
+    erreurs_typiques:
+      - nom: "l'unité demandée en premier"
+        reponse: [app, prep, cache, db, metrics]
+        code: ORDRE_FAUX
+      - nom: "ce que tire Wants= passe avant"
+        reponse: [prep, cache, db, metrics, app]
+        code: ORDRE_FAUX
+      - nom: "un simple démarre tout de suite, sans attendre"
+        reponse: [cache, prep, db, app, metrics]
+        code: ORDRE_FAUX
+      - nom: "les dépendances dans l'ordre où le fichier les cite"
+        reponse: [db, cache, metrics, prep, app]
+        code: ORDRE_FAUX
+
+  - id: enable-sans-install
+    titre: "enable répond, mais rien ne démarre au boot"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [install-absent]
+    concept: |
+      Démarrer une unité à la main ne la fait pas démarrer au boot. systemctl enable lit la section [Install] du fichier et crée les liens qu'elle décrit, dans le répertoire .wants (ou .requires) d'une cible du démarrage ; c'est ce lien qui tire l'unité au boot. Sans section [Install], enable ne crée rien et l'explique dans un long avertissement, avec un code de retour 0.
+
+      enable relit lui-même le fichier sur le disque et recharge systemd : il n'a pas besoin d'un daemon-reload avant.
+    consigne: "collecteur.service doit démarrer à chaque démarrage de la machine, avec les services multi-utilisateurs. Un collègue a tapé systemctl enable collecteur, sans effet : corrige ce qu'il faut."
+    fichiers:
+      /etc/systemd/system/collecteur.service: |
+        [Unit]
+        Description=Collecteur de métriques
+
+        [Service]
+        ExecStart=/srv/m10/collecteur
+    programmes:
+      /srv/m10/collecteur: {}
+    etat: {commandes: ["systemctl enable collecteur"]}
+    modifiable:
+      - {cible: /etc/systemd/system/collecteur.service, champs: [contenu]}
+      - {commandes: ["systemctl enable", "systemctl start", "systemctl daemon-reload", "systemctl is-enabled", "systemctl status", "systemctl cat"]}
+    objectifs:
+      - {id: au-boot, type: active-au-demarrage, unite: collecteur.service}
+    indices:
+      - "Regarde la réponse de la commande d'activation déjà tapée, et ce qu'affiche systemctl is-enabled pour collecteur.service."
+      - "enable ne crée de lien que si le fichier lui dit quelle cible doit tirer l'unité, dans une section précise."
+      - "Quelle section manque à collecteur.service, quelle directive y nomme la cible des services multi-utilisateurs, et quelle commande crée ensuite le lien ?"
+    solution:
+      modifications:
+        /etc/systemd/system/collecteur.service:
+          contenu: |
+            [Unit]
+            Description=Collecteur de métriques
+
+            [Service]
+            ExecStart=/srv/m10/collecteur
+
+            [Install]
+            WantedBy=multi-user.target
+      commandes: ["systemctl enable collecteur"]
+    erreurs_typiques:
+      - nom: "enable relancé sans section [Install]"
+        reponse: {commandes: ["systemctl enable collecteur"]}
+        code: SD_INSTALL_ABSENT
+        ou: {unite: collecteur.service}
+      - nom: "section écrite, unité démarrée mais pas activée"
+        reponse:
+          modifications:
+            /etc/systemd/system/collecteur.service: {contenu: "[Unit]\nDescription=Collecteur de métriques\n\n[Service]\nExecStart=/srv/m10/collecteur\n\n[Install]\nWantedBy=multi-user.target\n"}
+          commandes: ["systemctl daemon-reload", "systemctl start collecteur"]
+        code: SD_NON_ACTIVEE
+        ou: {unite: collecteur.service}
+      - nom: "WantedBy= écrit dans la section [Unit]"
+        reponse:
+          modifications:
+            /etc/systemd/system/collecteur.service: {contenu: "[Unit]\nDescription=Collecteur de métriques\nWantedBy=multi-user.target\n\n[Service]\nExecStart=/srv/m10/collecteur\n"}
+          commandes: ["systemctl enable collecteur"]
+        code: SD_INSTALL_ABSENT
+        ou: {unite: collecteur.service}
+
+  - id: arret-lie
+    titre: "Le tunnel tombe, l'agent continue"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [bindsto-partof]
+    concept: |
+      Quand une unité s'arrête parce qu'on le demande (systemctl stop ou restart), systemd propage cet arrêt aux unités qui en dépendent fortement ou qui s'en déclarent une partie. Quand elle tombe toute seule (plantage, kill), il n'y a pas de job d'arrêt à propager : seule la dépendance la plus forte, celle qui lie l'unité à l'état de l'autre, arrête aussi le dépendant.
+    consigne: "agent.service n'a de sens que tant que tunnel.service tourne : si le tunnel plante, l'agent doit s'arrêter avec lui. Corrige agent.service."
+    fichiers:
+      /etc/systemd/system/agent.service: |
+        [Unit]
+        Description=Agent de supervision
+        Wants=tunnel.service
+        After=tunnel.service
+
+        [Service]
+        ExecStart=/srv/m10/agent
+      /etc/systemd/system/tunnel.service: |
+        [Unit]
+        Description=Tunnel vers le site central
+
+        [Service]
+        ExecStart=/srv/m10/tunnel
+    programmes:
+      /srv/m10/agent: {}
+      /srv/m10/tunnel: {}
+    daemon_reload: auto
+    scenario: ["systemctl start agent", "systemctl kill -s KILL tunnel", "avancer 2s"]
+    modifiable:
+      - {cible: /etc/systemd/system/agent.service, champs: [contenu]}
+    objectifs:
+      - {id: lu, type: lint, unite: agent.service, libelle: "agent.service se charge sans avertissement"}
+      - {id: tunnel-tombe, type: etat-unite, unite: tunnel.service, attendu: failed}
+      - {id: agent-arrete, type: etat-unite, unite: agent.service, attendu: inactive}
+    indices:
+      - "Regarde l'état de agent.service juste après la chute de tunnel.service, et la ligne qui relie les deux unités."
+      - "Un plantage n'est pas un arrêt demandé : aucun job d'arrêt ne part vers les unités qui dépendent du tunnel."
+      - "Quelle dépendance lie l'état de l'agent à celui du tunnel, au point de l'arrêter quand le tunnel disparaît pour une raison quelconque ?"
+    solution:
+      modifications:
+        /etc/systemd/system/agent.service:
+          contenu: |
+            [Unit]
+            Description=Agent de supervision
+            BindsTo=tunnel.service
+            After=tunnel.service
+
+            [Service]
+            ExecStart=/srv/m10/agent
+    erreurs_typiques:
+      - nom: "dépendance forte classique"
+        reponse:
+          modifications:
+            /etc/systemd/system/agent.service: {contenu: "[Unit]\nDescription=Agent de supervision\nRequires=tunnel.service\nAfter=tunnel.service\n\n[Service]\nExecStart=/srv/m10/agent\n"}
+        code: SD_ARRET_NON_LIE
+        ou: {unite: agent.service}
+        objectif: agent-arrete
+      - nom: "PartOf= : ne suit que les arrêts demandés"
+        reponse:
+          modifications:
+            /etc/systemd/system/agent.service: {contenu: "[Unit]\nDescription=Agent de supervision\nWants=tunnel.service\nPartOf=tunnel.service\nAfter=tunnel.service\n\n[Service]\nExecStart=/srv/m10/agent\n"}
+        code: SD_ARRET_NON_LIE
+        ou: {unite: agent.service}
+        objectif: agent-arrete
+      - nom: "la bonne directive, dans la section [Service]"
+        reponse:
+          modifications:
+            /etc/systemd/system/agent.service: {contenu: "[Unit]\nDescription=Agent de supervision\nWants=tunnel.service\nAfter=tunnel.service\n\n[Service]\nBindsTo=tunnel.service\nExecStart=/srv/m10/agent\n"}
+        code: SD_LINT
+        ou: {unite: agent.service}
+        objectif: lu
+
+  - id: cycle-ordre
+    titre: "Deux unités qui s'attendent l'une l'autre"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [dependance-vs-ordre]
+    concept: |
+      Les directives d'ordre forment un graphe qui doit rester sans cycle. Si A attend B et B attend A, systemd ne peut satisfaire aucun des deux : il le signale dans le journal (« Found ordering cycle ») et casse le cycle en supprimant un job qui n'était pas demandé directement. L'unité concernée ne démarre pas, sans être en échec.
+    consigne: "app.service a besoin que base.service soit prête avant lui ; base.service n'a besoin de rien. Après une copie maladroite, systemctl start app ne démarre plus que app. Corrige base.service pour que les deux démarrent, la base d'abord."
+    fichiers:
+      /etc/systemd/system/app.service: |
+        [Unit]
+        Description=Application
+        Wants=base.service
+        After=base.service
+
+        [Service]
+        ExecStart=/srv/m10/app
+      /etc/systemd/system/base.service: |
+        [Unit]
+        Description=Base
+        Wants=app.service
+        After=app.service
+
+        [Service]
+        Type=notify
+        ExecStart=/srv/m10/base
+    programmes:
+      /srv/m10/app: {}
+      /srv/m10/base: {notify: true, pret_apres: 2s}
+    daemon_reload: auto
+    scenario: ["systemctl start app"]
+    duree: 10s
+    modifiable:
+      - {cible: /etc/systemd/system/base.service, champs: [contenu]}
+    objectifs:
+      - {id: base-active, type: etat-unite, unite: base.service, attendu: active}
+      - {id: ordre, type: avant, a: base.service, b: app.service}
+      - {id: app-actif, type: etat-unite, unite: app.service, attendu: active}
+    indices:
+      - "Regarde le journal de systemctl start app, et les lignes d'ordre des deux fichiers."
+      - "Chaque unité attend l'autre : systemd retire un job pour casser la boucle, et ce n'est pas celui que tu as demandé."
+      - "Dans base.service, quelles lignes décrivent un besoin que la base n'a pas ?"
+    solution:
+      modifications:
+        /etc/systemd/system/base.service:
+          contenu: |
+            [Unit]
+            Description=Base
+
+            [Service]
+            Type=notify
+            ExecStart=/srv/m10/base
+    erreurs_typiques:
+      - nom: "dépendance retirée, ordre croisé gardé"
+        reponse:
+          modifications:
+            /etc/systemd/system/base.service: {contenu: "[Unit]\nDescription=Base\nAfter=app.service\n\n[Service]\nType=notify\nExecStart=/srv/m10/base\n"}
+        code: SD_CYCLE_ORDRE
+        ou: {unite: base.service}
+      - nom: "Before= ajouté sans retirer l'ancien ordre"
+        reponse:
+          modifications:
+            /etc/systemd/system/base.service: {contenu: "[Unit]\nDescription=Base\nWants=app.service\nBefore=app.service\nAfter=app.service\n\n[Service]\nType=notify\nExecStart=/srv/m10/base\n"}
+        code: SD_CYCLE_ORDRE
+        ou: {unite: base.service}
+      - nom: "dépendance renforcée, ordre croisé gardé"
+        reponse:
+          modifications:
+            /etc/systemd/system/base.service: {contenu: "[Unit]\nDescription=Base\nRequires=app.service\nAfter=app.service\n\n[Service]\nType=notify\nExecStart=/srv/m10/base\n"}
+        code: SD_CYCLE_ORDRE
+        ou: {unite: base.service}

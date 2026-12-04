@@ -1,0 +1,147 @@
+id: identites-sudo-capabilities
+numero: 4
+titre: "Identités, sudo et capabilities"
+resume: "Lire les trois UID d'un processus, savoir ce que sudo élève et ce qu'il n'élève pas, prévoir l'effet des capabilities et de no_new_privs à l'execve."
+exercices:
+  - id: trois-uid
+    titre: "Trois UID"
+    type: calcul
+    oracle: true
+    types_erreur: [setuid-binaire, setuid-script]
+    concept: |
+      Un processus porte trois UID (credentials(7)) : le **réel** (qui l'a lancé), l'**effectif** (celui que le noyau regarde pour les droits) et le **sauvegardé** (une réserve, qui permet de revenir à l'identité privilégiée après l'avoir quittée). La ligne `Uid:` de `/proc/PID/status` les donne dans cet ordre, suivis de l'UID du système de fichiers.
+
+      À l'`execve` d'un binaire setuid, l'effectif devient le propriétaire du fichier et le sauvegardé copie le nouvel effectif ; le réel ne change pas. C'est ainsi que `passwd`, lancé par alice, peut écrire dans `/etc/shadow` tout en sachant qui l'a appelé. Sur un **script**, le bit setuid est ignoré : le noyau exécute l'interpréteur, avec l'identité de l'appelant (execve(2)).
+    consigne: "alice (UID 1001) lance `/usr/bin/passwd` (setuid, propriétaire root), puis le script `/srv/m04/rotation.sh` (setuid, propriétaire root). Donne les UID demandés pendant l'exécution."
+    systeme:
+      arbre:
+        - {chemin: /usr/bin/passwd, type: f, mode: "4755", proprio: root, groupe: root}
+        - {chemin: /srv/m04, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m04/rotation.sh, type: f, mode: "4755", proprio: root, groupe: root, interpreteur: /bin/sh}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+    champs:
+      - {id: reel, libelle: "passwd : UID réel", question: uid-exec, entree: {acteur: alice, chemin: /usr/bin/passwd, quoi: reel}, saisie: nombre}
+      - {id: effectif, libelle: "passwd : UID effectif", question: uid-exec, entree: {acteur: alice, chemin: /usr/bin/passwd, quoi: effectif}, saisie: nombre}
+      - {id: sauvegarde, libelle: "passwd : UID sauvegardé", question: uid-exec, entree: {acteur: alice, chemin: /usr/bin/passwd, quoi: sauvegarde}, saisie: nombre}
+      - {id: script, libelle: "rotation.sh : UID effectif", question: uid-exec, entree: {acteur: alice, chemin: /srv/m04/rotation.sh, quoi: effectif}, saisie: nombre}
+    indices:
+      - "Pour chaque fichier, regarde son propriétaire, son bit setuid, et si c'est un binaire ou un script."
+      - "Le bit setuid change l'UID effectif et le sauvegardé, jamais le réel ; le noyau ne l'applique qu'à un binaire qu'il exécute lui-même."
+      - "Qui a lancé chaque programme, à qui appartient le fichier, et le noyau exécute-t-il ce fichier ou son interpréteur ?"
+    solution: {reel: "1001", effectif: "0", sauvegarde: "0", script: "1001"}
+    erreurs_typiques:
+      - {nom: "le bit setuid change aussi l'UID réel", reponse: {reel: "0", effectif: "0", sauvegarde: "0", script: "1001"}, code: FS_SETUID_BINAIRE, ou: {id: reel}}
+      - {nom: "le sauvegardé garde l'ancien effectif", reponse: {reel: "1001", effectif: "0", sauvegarde: "1001", script: "1001"}, code: FS_SETUID_BINAIRE, ou: {id: sauvegarde}}
+      - {nom: "setuid appliqué à un script", reponse: {reel: "1001", effectif: "0", sauvegarde: "0", script: "0"}, code: FS_SETUID_SCRIPT, ou: {id: script}}
+
+  - id: sudo-redirection
+    titre: "sudo et la redirection"
+    type: redirections
+    oracle: true
+    types_erreur: [redirection-par-shell]
+    concept: |
+      Dans `sudo echo 1 > f`, c'est le shell de l'utilisateur qui lit la ligne. Il ouvre `f` pour la redirection **avant** de lancer la commande, avec ses propres droits ; `sudo` ne reçoit que `echo 1` et n'élève que cette commande (sudo(8)). Si `f` n'est inscriptible que par root, l'ouverture échoue et `echo` n'est jamais lancé.
+
+      Pour que l'ouverture se fasse avec les droits de root, il faut que ce soit un programme lancé par `sudo` qui ouvre le fichier : `tee` (qui écrit dans le fichier ce qu'il lit), ou un shell lancé par `sudo` qui fait lui-même la redirection.
+    consigne: "admin veut écrire `1` à la place du contenu de `/srv/m04/root-seul` (0644, root). Sa ligne échoue avec « Permission denied ». Corrige-la, en gardant sudo."
+    systeme:
+      arbre:
+        - {chemin: /srv/m04, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m04/root-seul, type: f, mode: "0644", proprio: root, groupe: root, contenu: "0\n"}
+    acteur: {id: admin, utilisateur: admin, cwd: /srv/m04}
+    ligne_depart: "sudo echo 1 > /srv/m04/root-seul"
+    objectifs:
+      - {id: ecrit, libelle: "/srv/m04/root-seul contient seulement 1", type: fichier-contient, chemin: /srv/m04/root-seul, lignes: ["1"]}
+    indices:
+      - "Regarde quel programme ouvre /srv/m04/root-seul, et avec quels droits."
+      - "La redirection est faite par ton shell, avec tes droits, avant de lancer la commande ; sudo n'élève que la commande qu'on lui donne."
+      - "Quel programme, lancé par sudo, peut ouvrir ce fichier lui-même et y écrire ce qu'il reçoit ?"
+    solution: {ligne: "echo 1 | sudo tee /srv/m04/root-seul"}
+    erreurs_typiques:
+      - {nom: "ligne de départ", reponse: {ligne: "sudo echo 1 > /srv/m04/root-seul"}, code: REDIR_PAR_SHELL, ou: {etage: 1, rang: 1}}
+      - {nom: "sudo placé sur le mauvais étage", reponse: {ligne: "sudo echo 1 | tee /srv/m04/root-seul"}, code: SHELL_CONTENU, ou: {etage: 2}}
+      - {nom: "ajout au lieu de remplacement", reponse: {ligne: "echo 1 | sudo tee -a /srv/m04/root-seul"}, code: SHELL_CONTENU}
+      - {nom: "sudo sur un shell, mais redirection restée dehors", reponse: {ligne: "sudo bash -c 'echo 1' > /srv/m04/root-seul"}, code: REDIR_PAR_SHELL, ou: {etage: 1, rang: 1}}
+
+  - id: port-privilegie
+    titre: "Port 80 sans root"
+    type: processus
+    oracle: true
+    types_erreur: [capability-manquante, capability-exec-perdue, no-new-privs]
+    concept: |
+      Sous Linux, ouvrir un port inférieur à `net.ipv4.ip_unprivileged_port_start` (1024 dans la VM) demande la capability `CAP_NET_BIND_SERVICE`, une petite part des pouvoirs de root (capabilities(7)). Un service peut l'obtenir sans tourner en root.
+
+      Le moyen le plus courant est une **capability de fichier** : `setcap cap_net_bind_service=ep /usr/local/bin/web`. À l'`execve` de ce fichier, la capability entre dans l'ensemble permis (`p`) et, grâce au drapeau `e`, dans l'ensemble effectif. À l'inverse, un processus non root qui possède une capability la perd quand il exécute un autre programme sans capability de fichier (sauf ensemble ambiant). Enfin, sous `no_new_privs`, une capability de fichier ne donne rien de plus que ce que le processus avait déjà.
+    consigne: "Quatre processus d'alice exécutent le serveur `web` puis ouvrent un port à t = 3. Pour chacun, prédis si son descripteur 3 est une socket sur ce port (bind réussi) ou s'il est fermé (bind refusé)."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: bash, utilisateur: alice}
+        - {pid: 910, ppid: 1, comm: lanceur, utilisateur: alice, capabilities: [CAP_NET_BIND_SERVICE]}
+        - {pid: 920, ppid: 1, comm: bash, utilisateur: alice}
+        - {pid: 930, ppid: 1, comm: bash, utilisateur: alice}
+    programme:
+      - {t: 1, pid: 900, action: exec, comm: web, fichier: {mode: "0755", proprio: root, capabilities: "cap_net_bind_service=ep"}}
+      - {t: 1, pid: 910, action: exec, comm: web, fichier: {mode: "0755", proprio: root}}
+      - {t: 1, pid: 920, action: nnp}
+      - {t: 2, pid: 920, action: exec, comm: web, fichier: {mode: "0755", proprio: root, capabilities: "cap_net_bind_service=ep"}}
+      - {t: 1, pid: 930, action: exec, comm: web, fichier: {mode: "0755", proprio: root}}
+      - {t: 3, pid: 900, action: bind, port: 80}
+      - {t: 3, pid: 910, action: bind, port: 443}
+      - {t: 3, pid: 920, action: bind, port: 25}
+      - {t: 3, pid: 930, action: bind, port: 8080}
+    champs:
+      - {id: fd-900, libelle: "900 (web porte la capability de fichier) : descripteur 3 à t = 4", question: proc-fd, entree: {pid: 900, fd: 3, t: 4}, saisie: choix, choix: ["socket:port 80", "fermé"], code_erreur: CAP_MANQUANTE}
+      - {id: fd-910, libelle: "910 (le lanceur a la capability, web n'en porte pas) : descripteur 3 à t = 4", question: proc-fd, entree: {pid: 910, fd: 3, t: 4}, saisie: choix, choix: ["socket:port 443", "fermé"], code_erreur: CAP_EXEC_PERDUE}
+      - {id: fd-920, libelle: "920 (no_new_privs, puis web avec capability de fichier) : descripteur 3 à t = 4", question: proc-fd, entree: {pid: 920, fd: 3, t: 4}, saisie: choix, choix: ["socket:port 25", "fermé"], code_erreur: CAP_NO_NEW_PRIVS}
+      - {id: fd-930, libelle: "930 (aucune capability) : descripteur 3 à t = 4", question: proc-fd, entree: {pid: 930, fd: 3, t: 4}, saisie: choix, choix: ["socket:port 8080", "fermé"], code_erreur: CAP_MANQUANTE}
+    indices:
+      - "Pour chaque processus, regarde d'où viendrait la capability au moment du bind : du fichier exécuté, ou du processus qui l'a exécuté ; et le numéro du port demandé."
+      - "À l'execve, un processus non root ne garde que ce que le fichier exécuté lui donne (ou son ensemble ambiant) ; no_new_privs empêche un fichier d'ajouter des privilèges ; au-dessus du seuil des ports privilégiés, aucune capability n'est demandée."
+      - "Après son execve, chacun de ces processus a-t-il encore la capability dans son ensemble effectif, et en a-t-il besoin pour son port ?"
+    solution:
+      fd-900: "socket:port 80"
+      fd-910: fermé
+      fd-920: fermé
+      fd-930: "socket:port 8080"
+    erreurs_typiques:
+      - {nom: "la capability du lanceur passe à l'execve", reponse: {fd-900: "socket:port 80", fd-910: "socket:port 443", fd-920: fermé, fd-930: "socket:port 8080"}, code: CAP_EXEC_PERDUE, ou: {id: fd-910}}
+      - {nom: "no_new_privs n'empêche pas la capability de fichier", reponse: {fd-900: "socket:port 80", fd-910: fermé, fd-920: "socket:port 25", fd-930: "socket:port 8080"}, code: CAP_NO_NEW_PRIVS, ou: {id: fd-920}}
+      - {nom: "tout port demande un privilège", reponse: {fd-900: "socket:port 80", fd-910: fermé, fd-920: fermé, fd-930: fermé}, code: CAP_MANQUANTE, ou: {id: fd-930}}
+      - {nom: "une capability de fichier ne suffit pas sans root", reponse: {fd-900: fermé, fd-910: fermé, fd-920: fermé, fd-930: "socket:port 8080"}, code: CAP_MANQUANTE, ou: {id: fd-900}}
+
+  - id: no-new-privs
+    titre: "no_new_privs et nosuid"
+    type: calcul
+    oracle: true
+    types_erreur: [no-new-privs, montage-nosuid, setuid-binaire]
+    concept: |
+      L'attribut `no_new_privs` d'un processus (posé par `prctl(PR_SET_NO_NEW_PRIVS)`, par `setpriv --no-new-privs` ou par `NoNewPrivileges=yes` dans une unité systemd) garantit que l'`execve` ne donne plus jamais de privilège : bits setuid et setgid, capabilities de fichier sont ignorés. Il est hérité par les enfants et ne se retire pas (prctl(2)).
+
+      L'option de montage `nosuid` produit le même effet pour tous les fichiers d'un système de fichiers : on la met sur une clé USB ou un `/tmp` pour qu'un binaire setuid déposé là ne serve à rien (mount(8)).
+    consigne: "alice exécute un binaire setuid root dans trois situations : normalement, depuis un service qui a `NoNewPrivileges=yes`, et depuis une clé montée en nosuid. Donne l'UID effectif obtenu à chaque fois."
+    systeme:
+      montages:
+        - {point: /, fs: ext4, options: [rw]}
+        - {point: /media/cle, fs: vfat, options: [rw, nosuid, nodev]}
+      arbre:
+        - {chemin: /usr/bin/passwd, type: f, mode: "4755", proprio: root, groupe: root}
+        - {chemin: /media/cle/outil, type: f, mode: "4755", proprio: root, groupe: root}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+      - {id: alice-service, utilisateur: alice, nnp: true}
+    champs:
+      - {id: normal, libelle: "alice lance /usr/bin/passwd depuis son shell", question: uid-exec, entree: {acteur: alice, chemin: /usr/bin/passwd, quoi: effectif}, saisie: nombre}
+      - {id: service, libelle: "le service d'alice (NoNewPrivileges=yes) lance /usr/bin/passwd", question: uid-exec, entree: {acteur: alice-service, chemin: /usr/bin/passwd, quoi: effectif}, saisie: nombre}
+      - {id: cle, libelle: "alice lance /media/cle/outil depuis son shell", question: uid-exec, entree: {acteur: alice, chemin: /media/cle/outil, quoi: effectif}, saisie: nombre}
+    indices:
+      - "Pour chaque exécution, regarde trois choses : le bit setuid du fichier, l'attribut du processus qui l'exécute, et les options du montage qui porte le fichier."
+      - "Le bit setuid ne joue que si ni le processus ni le montage ne l'interdisent ; l'un est un attribut hérité du processus, l'autre une option du système de fichiers."
+      - "Dans chaque situation, qu'est-ce qui pourrait empêcher le noyau d'appliquer le bit setuid ?"
+    solution: {normal: "0", service: "1001", cle: "1001"}
+    erreurs_typiques:
+      - {nom: "NoNewPrivileges oublié", reponse: {normal: "0", service: "0", cle: "1001"}, code: CAP_NO_NEW_PRIVS, ou: {id: service}}
+      - {nom: "nosuid oublié", reponse: {normal: "0", service: "1001", cle: "0"}, code: FS_MONTAGE_NOSUID, ou: {id: cle}}
+      - {nom: "le bit setuid ne change rien sans sudo", reponse: {normal: "1001", service: "1001", cle: "1001"}, code: FS_SETUID_BINAIRE, ou: {id: normal}}

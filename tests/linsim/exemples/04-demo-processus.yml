@@ -1,0 +1,41 @@
+# Module d'exemple du moteur Linux (tests/linsim) : un exercice « processus ». Pas un contenu publié.
+id: demo-processus
+numero: 4
+titre: "Exemple : ne pas laisser de zombie"
+resume: "Exemple de référence du type processus pour le moteur Linux."
+exercices:
+  - id: recolter-enfant
+    titre: "Récolter son enfant"
+    type: processus
+    types_erreur: [zombie-non-recolte]
+    concept: |
+      Un enfant terminé reste zombie tant que son parent n'a pas récupéré son statut.
+    consigne: "Ajoute au programme du parent ce qu'il faut pour qu'il ne reste aucun zombie, puis donne le statut de l'enfant."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: serveur}
+    programme:
+      - {t: 1, pid: 900, action: fork}
+      - {t: 2, pid: 1000, action: exec, comm: tache}
+      - {t: 3, pid: 1000, action: exit, code: 3}
+      - {t: 5, pid: 900, action: sommeil}
+    modifiable: {actions: [wait], ajouts: true}
+    champs:
+      - {id: statut, libelle: "Statut de l'enfant vu par le parent", question: proc-statut, entree: {pid: 1000}, saisie: nombre}
+    objectifs:
+      - {id: pas-de-zombie, type: aucun-zombie}
+    indices:
+      - "Regarde l'état de l'enfant après sa fin."
+      - "Un enfant terminé reste dans la table des processus jusqu'à ce que son parent récupère son statut."
+      - "Quelle action du parent récupère ce statut ?"
+    solution:
+      statut: "3"
+      modifications:
+        ajouts:
+          "900": [{t: 4, action: wait}]
+    erreurs_typiques:
+      - {nom: "l'enfant attend au lieu du parent", reponse: {statut: "3", modifications: {ajouts: {"1000": [{t: 2, action: wait}]}}}, code: PROC_ZOMBIE, objectif: pas-de-zombie}
+      - {nom: "tuer au lieu d'attendre", reponse: {statut: "3", modifications: {ajouts: {"900": [{t: 4, action: kill, cible: 1000, signal: KILL}]}}}, code: OBJ_MODIF_INTERDITE}
+      - {nom: "statut d'un processus tué", reponse: {statut: "131", modifications: {ajouts: {"900": [{t: 4, action: wait}]}}}, code: CALC_STATUT, ou: {id: statut}}

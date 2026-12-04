@@ -1,0 +1,262 @@
+# Module du simulateur Linux : cgroups v2 et namespaces (programme M13). Rédigé le 2026-12-04 (lmod5).
+# Comportements rejoués dans la VM de labo (Debian 13, noyau 6.12.118, systemd 257) sous le préfixe lmod5.
+id: cgroups-namespaces
+numero: 13
+titre: "cgroups v2 et namespaces : construire un conteneur"
+resume: "Limiter un groupe de processus avec les cgroups v2, l'isoler avec les namespaces, et assembler les deux comme le fait runc."
+exercices:
+  - id: demi-cpu
+    titre: "0,5 CPU"
+    type: calcul
+    oracle: true
+    types_erreur: [unite-mesure]
+    concept: |
+      Dans un cgroup v2, cpu.max contient deux nombres en microsecondes : le quota, puis la période. Le cgroup peut consommer au plus « quota » de temps CPU par « période », tous CPU confondus ; le rapport quota / période est donc un nombre de CPU.
+
+      systemd écrit ce fichier à partir de CPUQuota= : le pourcentage est rapporté à un CPU, sur une période de 100 ms. Dans la VM de labo, CPUQuota=25% donne « 25000 100000 ».
+    consigne: "Écris ce que systemd met dans cpu.max pour deux réglages, puis lis le nombre de CPU accordé par deux fichiers cpu.max."
+    champs:
+      - {id: a, libelle: "a) CPUQuota=50% : contenu de cpu.max", question: cpu-quota, entree: {pourcentage: 50}, saisie: texte}
+      - {id: b, libelle: "b) CPUQuota=150% : contenu de cpu.max", question: cpu-quota, entree: {pourcentage: 150}, saisie: texte}
+      - {id: c, libelle: "c) cpu.max vaut « 40000 100000 » : nombre de CPU", question: cpu-max, entree: {ligne: "40000 100000"}, saisie: nombre}
+      - {id: d, libelle: "d) cpu.max vaut « 200000 50000 » : nombre de CPU", question: cpu-max, entree: {ligne: "200000 50000"}, saisie: nombre}
+    indices:
+      - "Dans cpu.max, le premier nombre est le quota, le second la période, tous deux en microsecondes."
+      - "Un pourcentage de CPUQuota= se rapporte à un seul CPU et à une période de 100 ms ; un rapport quota / période supérieur à 1 veut dire plusieurs CPU."
+      - "Pour chaque ligne, combien de microsecondes de CPU le cgroup reçoit-il par période, et combien de périodes entières de CPU cela représente-t-il ?"
+    solution: {a: "50000 100000", b: "150000 100000", c: "0.4", d: "4"}
+    erreurs_typiques:
+      - {nom: "pourcentage recopié", reponse: {a: "50 100", b: "150000 100000", c: "0.4", d: "4"}, code: CG_CPU_CALCUL, ou: {id: a}}
+      - {nom: "plafonné à un CPU", reponse: {a: "50000 100000", b: "100000 100000", c: "0.4", d: "4"}, code: CG_CPU_CALCUL, ou: {id: b}}
+      - {nom: "quota lu comme des CPU", reponse: {a: "50000 100000", b: "150000 100000", c: "40000", d: "4"}, code: CG_CPU_CALCUL, ou: {id: c}}
+      - {nom: "période supposée de 100 ms", reponse: {a: "50000 100000", b: "150000 100000", c: "0.4", d: "2"}, code: CG_CPU_CALCUL, ou: {id: d}}
+
+  - id: bridage
+    titre: "Le bridage"
+    type: ressources
+    oracle: true
+    types_erreur: [cpu-bridage, cpu-weight-vs-max]
+    concept: |
+      Le quota de cpu.max se recharge à chaque période. Quand un cgroup l'a épuisé, ses tâches attendent la période suivante : c'est le bridage, compté dans cpu.stat (nr_throttled, throttled_usec). Une rafale de calcul répartie sur plusieurs fils consomme le quota en quelques millisecondes, même si la moyenne sur une seconde reste basse.
+
+      cpu.weight ne plafonne rien : il répartit le CPU entre cgroups seulement quand ils se le disputent. Dans la VM de labo, quatre processus qui brûlent chacun 30 ms toutes les 500 ms sont bridés sous CPUQuota=50 %, et ne le sont plus à 100 %.
+    consigne: "api.service répond par à-coups alors qu'il consomme moins d'un quart de CPU en moyenne. Supprime le bridage sous cette charge, en gardant un plafond qui protège la machine d'un emballement."
+    machine: {ram: 2G, cpus: 2}
+    cgroups:
+      - {chemin: system.slice/api.service, cpu.max: "50000 100000"}
+    processus:
+      - {pid: 1501, comm: api, cgroup: system.slice/api.service, charge: {threads: 4, rafales: {cpu_ms: 120, toutes_les: 500ms}, anon: 80M}}
+    duree: 30
+    modifiable:
+      - {cible: "cgroup:system.slice/api.service", champs: [cpu.max, cpu.weight]}
+    champs:
+      - {id: bride-au-depart, libelle: "Au départ, nr_throttled de api.service dépasse-t-il 0 ?", question: res-bridage, entree: {cgroup: system.slice/api.service}, saisie: ouinon}
+    objectifs:
+      - {id: sans-bridage, type: bridage, cgroup: system.slice/api.service, max: 0, plafond: true}
+    indices:
+      - "Lis cpu.stat de api.service : combien de périodes ont été bridées ?"
+      - "Le quota s'épuise pendant une rafale, pas en moyenne ; une part relative ne change rien au quota d'une période."
+      - "Combien de temps CPU une rafale demande-t-elle en tout, et quel quota par période la laisse passer sans attendre ?"
+    solution:
+      bride-au-depart: oui
+      modifications:
+        "cgroup:system.slice/api.service": {cpu.max: "100000 100000"}
+    erreurs_typiques:
+      - {nom: "poids au lieu du plafond", reponse: {bride-au-depart: oui, modifications: {"cgroup:system.slice/api.service": {cpu.weight: 400}}}, code: CG_CPU_WEIGHT_VS_MAX, ou: {chemin: system.slice/api.service, fichier: cpu.max}}
+      - {nom: "plafond retiré", reponse: {bride-au-depart: oui, modifications: {"cgroup:system.slice/api.service": {cpu.max: "max 100000"}}}, code: CG_CPU_WEIGHT_VS_MAX, objectif: sans-bridage}
+      - {nom: "période allongée au lieu du quota", reponse: {bride-au-depart: oui, modifications: {"cgroup:system.slice/api.service": {cpu.max: "50000 200000"}}}, code: CG_CPU_BRIDAGE, ou: {chemin: system.slice/api.service, fichier: cpu.max}}
+      - {nom: "moyenne prise pour la demande", reponse: {bride-au-depart: non, modifications: {"cgroup:system.slice/api.service": {cpu.max: "100000 100000"}}}, code: CG_CPU_BRIDAGE, ou: {id: bride-au-depart}}
+
+  - id: controleur-absent
+    titre: "Contrôleur absent"
+    type: ressources
+    oracle: true
+    types_erreur: [controleur-non-active, processus-interne]
+    concept: |
+      Un fichier de limite (memory.max, cpu.max, pids.max) n'existe dans un cgroup que si son parent a activé le contrôleur correspondant dans cgroup.subtree_control.
+
+      Règle « pas de processus internes » : un cgroup qui distribue des contrôleurs à ses enfants ne peut pas contenir lui-même de processus. Dans la VM de labo, écrire « +memory » dans le subtree_control d'un service délégué qui contient encore son processus échoue avec « Device or resource busy » ; après avoir déplacé le processus dans un enfant, l'écriture passe et memory.max apparaît chez l'enfant.
+    consigne: "Le service délégué lab.service a créé à la main un enfant job pour y borner la mémoire de son travail, mais memory.max n'existe pas dans job. Fais en sorte que la limite de job existe et s'applique au travail."
+    machine: {ram: 2G, cpus: 2}
+    cgroups:
+      - {chemin: system.slice/lab.service, subtree_control: []}
+      - {chemin: system.slice/lab.service/job, memory.max: 200M}
+    processus:
+      - {pid: 2401, comm: job, cgroup: system.slice/lab.service, charge: {anon: 50M}}
+    duree: 5
+    modifiable:
+      - {cible: "cgroup:system.slice/lab.service", champs: [subtree_control]}
+      - {cible: "processus:2401", champs: [cgroup]}
+    objectifs:
+      - {id: limite-posee, type: valeur, cgroup: system.slice/lab.service/job, fichier: memory.max, valeur: 200M}
+    indices:
+      - "Liste les fichiers de system.slice/lab.service/job, puis lis cgroup.subtree_control et cgroup.procs de son parent."
+      - "Un parent doit activer un contrôleur pour que ses fichiers existent chez l'enfant, et un nœud qui distribue des contrôleurs ne garde aucun processus."
+      - "Quel contrôleur lab.service doit-il distribuer, et où doit vivre le processus du travail pour que ce soit permis ?"
+    solution:
+      modifications:
+        "cgroup:system.slice/lab.service": {subtree_control: [memory]}
+        "processus:2401": {cgroup: system.slice/lab.service/job}
+    erreurs_typiques:
+      - {nom: "contrôleur activé, processus resté dans le parent", reponse: {modifications: {"cgroup:system.slice/lab.service": {subtree_control: [memory]}}}, code: CG_PROCESSUS_INTERNE, ou: {chemin: system.slice/lab.service, fichier: cgroup.procs}}
+      - {nom: "processus déplacé, contrôleur oublié", reponse: {modifications: {"processus:2401": {cgroup: system.slice/lab.service/job}}}, code: CG_CONTROLEUR_NON_ACTIVE, ou: {chemin: system.slice/lab.service/job, fichier: memory.max}}
+      - {nom: "mauvais contrôleur", reponse: {modifications: {"cgroup:system.slice/lab.service": {subtree_control: [cpu, pids]}, "processus:2401": {cgroup: system.slice/lab.service/job}}}, code: CG_CONTROLEUR_NON_ACTIVE, ou: {chemin: system.slice/lab.service/job, fichier: memory.max}}
+
+  - id: mon-pid-1
+    titre: "Mon propre PID 1"
+    type: processus
+    oracle: true
+    types_erreur: [namespace-pid, orphelin]
+    concept: |
+      unshare --pid --fork crée un namespace PID : le premier processus créé dedans y porte le numéro 1, et garde un autre numéro vu de l'hôte. Les processus suivants reçoivent 2, 3… dans le namespace.
+
+      Le PID 1 d'un namespace en est l'init : un orphelin du namespace lui est confié, pas au systemd de l'hôte. Dans la VM de labo, sous « unshare -fp --mount-proc sh », un sleep lancé en arrière-plan par un sh qui se termine est vu avec PPID 1 dans le namespace, et ce PID 1 est le sh lancé par unshare.
+    consigne: "bash (PID 900) crée un namespace PID, y lance sh, qui lance un serveur ; le serveur lance un worker puis se termine. Prédis les PID vus du namespace et le parent du worker devenu orphelin."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: bash, pgid: 900, sid: 900, tty: pts/0}
+    programme:
+      - {t: 1, pid: 900, action: unshare-pid}
+      - {t: 2, pid: 900, action: fork}
+      - {t: 3, pid: 1000, action: exec, comm: sh}
+      - {t: 4, pid: 1000, action: fork}
+      - {t: 5, pid: 1001, action: exec, comm: serveur}
+      - {t: 6, pid: 1001, action: fork}
+      - {t: 7, pid: 1002, action: exec, comm: worker}
+      - {t: 8, pid: 1001, action: exit, code: 0}
+      - {t: 9, pid: 1000, action: sommeil, jusqua: 20}
+    champs:
+      - {id: serveur-dedans, libelle: "PID du serveur (1001 sur l'hôte), vu dans le namespace, à t = 6", question: proc-pid-ns, entree: {pid: 1001, t: 6, vu: dedans}, saisie: nombre, code_erreur: NS_PID}
+      - {id: worker-dedans, libelle: "PID du worker, vu dans le namespace, à t = 8", question: proc-pid-ns, entree: {pid: 1002, t: 8, vu: dedans}, saisie: nombre, code_erreur: NS_PID}
+      - {id: worker-parent, libelle: "PPID du worker vu de l'hôte, à t = 10, après la fin du serveur", question: proc-parent, entree: {pid: 1002, t: 10}, saisie: nombre}
+    indices:
+      - "Suis la frise depuis la ligne où bash crée le namespace : qui est le premier processus créé dedans ?"
+      - "Chaque processus d'un namespace PID a un numéro dans ce namespace et un autre dans chaque namespace ancêtre ; un orphelin est confié à l'init de son propre namespace."
+      - "Dans quel ordre les processus du namespace ont-ils été créés, et qui en est l'init quand le serveur disparaît ?"
+    solution: {serveur-dedans: "2", worker-dedans: "3", worker-parent: "1000"}
+    erreurs_typiques:
+      - {nom: "PID de l'hôte gardé dedans", reponse: {serveur-dedans: "1001", worker-dedans: "3", worker-parent: "1000"}, code: NS_PID, ou: {id: serveur-dedans}}
+      - {nom: "worker numéroté comme sur l'hôte", reponse: {serveur-dedans: "2", worker-dedans: "1002", worker-parent: "1000"}, code: NS_PID, ou: {id: worker-dedans}}
+      - {nom: "orphelin confié au systemd de l'hôte", reponse: {serveur-dedans: "2", worker-dedans: "3", worker-parent: "1"}, code: PROC_ORPHELIN, ou: {id: worker-parent}}
+
+  - id: root-sans-etre-root
+    titre: "Root sans être root"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [user-namespace]
+    concept: |
+      Dans un user namespace, un processus d'alice peut avoir toutes les capabilities, mais elles ne valent que sur les fichiers dont le propriétaire et le groupe sont projetés par uid_map et gid_map. Sans correspondance, alice apparaît comme nobody (65534) et ses fichiers aussi. Un processus sans privilège ne peut projeter que son propre UID et son propre GID.
+
+      Dans la VM de labo, alice lance « unshare -U » : son fichier en mode 0000 reste illisible. Avec « unshare -Ur » (correspondances écrites), elle le lit en root du namespace, mais /etc/shadow reste illisible. Avec seulement l'UID projeté, le fichier reste illisible.
+    consigne: "Un fichier d'alice a perdu tous ses droits. Dans son conteneur sans privilège, écris la correspondance d'UID et de GID qui permet au root du conteneur de le lire, sans rien gagner sur les fichiers système."
+    systeme:
+      utilisateurs: [{nom: alice, groupes: []}, {nom: bob, groupes: []}]
+      groupes: [{nom: shadow}]
+      arbre:
+        - {chemin: /srv/m13, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m13/u, type: d, mode: "0700", proprio: alice, groupe: alice}
+        - {chemin: /srv/m13/u/sauvegarde.tar, type: f, mode: "0000", proprio: alice, groupe: alice, contenu: "secret\n"}
+        - {chemin: /etc/shadow, type: f, mode: "0640", proprio: root, groupe: shadow, contenu: "root:*:\n"}
+    acteurs:
+      - {id: conteneur, utilisateur: alice, capabilities: all, userns: {uid_map: [], gid_map: []}}
+    modifiable:
+      - {cible: "acteur:conteneur", champs: [userns]}
+    objectifs:
+      - {id: proprietaire-vu, type: userns-vu, acteur: conteneur, chemin: /srv/m13/u/sauvegarde.tar, attendu: root}
+      - {id: lit-la-sauvegarde, type: acces, acteur: conteneur, op: lire, chemin: /srv/m13/u/sauvegarde.tar, attendu: ok}
+      - {id: shadow-protege, type: acces, acteur: conteneur, op: lire, chemin: /etc/shadow, attendu: EACCES}
+    indices:
+      - "Regarde sous quel UID et quel GID la sauvegarde apparaît dans le conteneur."
+      - "Les capabilities du root d'un namespace ne valent que sur un fichier dont le propriétaire et le groupe sont tous deux projetés ; une ligne se lit « ID dedans, ID sur l'hôte, nombre »."
+      - "Quels identifiants de l'hôte alice a-t-elle le droit de projeter, et sous quel identifiant doivent-ils apparaître ?"
+    solution:
+      modifications:
+        "acteur:conteneur": {userns: {uid_map: ["0 1001 1"], gid_map: ["0 1002 1"]}}
+    erreurs_typiques:
+      - {nom: "UID projeté, GID oublié", reponse: {modifications: {"acteur:conteneur": {userns: {uid_map: ["0 1001 1"], gid_map: []}}}}, code: FS_BIT_MODE, ou: {chemin: /srv/m13/u/sauvegarde.tar, classe: proprietaire}, objectif: lit-la-sauvegarde}
+      - {nom: "projeter root de l'hôte", reponse: {modifications: {"acteur:conteneur": {userns: {uid_map: ["0 0 1"], gid_map: ["0 0 1"]}}}}, code: NS_USER_MAPPAGE, objectif: proprietaire-vu}
+      - {nom: "GID projeté sur l'UID d'alice", reponse: {modifications: {"acteur:conteneur": {userns: {uid_map: ["0 1001 1"], gid_map: ["0 1001 1"]}}}}, code: FS_BIT_MODE, ou: {chemin: /srv/m13/u/sauvegarde.tar, classe: proprietaire}, objectif: lit-la-sauvegarde}
+
+  - id: ce-que-voit-le-conteneur
+    titre: "Ce que voit le conteneur"
+    type: calcul
+    oracle: true
+    types_erreur: [namespace-manquant]
+    concept: |
+      Chaque processus a un lien par type de namespace dans /proc/PID/ns ; deux processus partagent un namespace quand le numéro d'inode du lien est le même. unshare ne crée que les namespaces demandés, plus ceux qu'une option implique : --mount-proc implique un namespace de montage, -r un user namespace.
+
+      Relevé dans la VM de labo pour « unshare --uts --pid --fork --mount-proc sleep 5 », comparé à PID 1 : uts 4026532465 contre 4026531838 ; pid 4026532466 contre 4026531836 ; mnt 4026532464 contre 4026531841 ; net 4026531840 des deux côtés ; user 4026531837 des deux côtés.
+    consigne: "D'après la commande et le relevé de /proc/PID/ns, dis pour chaque type de namespace si le processus est isolé de l'hôte ou partage le sien."
+    champs:
+      - {id: nom-hote, libelle: "Nom d'hôte (uts)", question: ns-isole, entree: {ns: uts, lsns: {processus: {uts: 4026532465}, hote: {uts: 4026531838}}}, saisie: choix}
+      - {id: pids, libelle: "Numéros de processus (pid)", question: ns-isole, entree: {ns: pid, lsns: {processus: {pid: 4026532466}, hote: {pid: 4026531836}}}, saisie: choix}
+      - {id: reseau, libelle: "Réseau (net)", question: ns-isole, entree: {ns: net, lsns: {processus: {net: 4026531840}, hote: {net: 4026531840}}}, saisie: choix}
+      - {id: montages, libelle: "Montages (mnt)", question: ns-isole, entree: {ns: mnt, lsns: {processus: {mnt: 4026532464}, hote: {mnt: 4026531841}}}, saisie: choix}
+      - {id: utilisateurs, libelle: "Utilisateurs (user)", question: ns-isole, entree: {ns: user, lsns: {processus: {user: 4026531837}, hote: {user: 4026531837}}}, saisie: choix}
+    indices:
+      - "Compare, type par type, le numéro d'inode du processus à celui de PID 1."
+      - "Un namespace que la commande ne demande pas reste celui du parent ; une option peut en impliquer une autre."
+      - "Quelles options de la commande créent un namespace, et lequel l'option qui remonte /proc exige-t-elle ?"
+    solution: {nom-hote: isole, pids: isole, reseau: partage, montages: isole, utilisateurs: partage}
+    erreurs_typiques:
+      - {nom: "tout est isolé dans un conteneur", reponse: {nom-hote: isole, pids: isole, reseau: isole, montages: isole, utilisateurs: partage}, code: NS_MANQUANT, ou: {id: reseau}}
+      - {nom: "mount-proc oublié", reponse: {nom-hote: isole, pids: isole, reseau: partage, montages: partage, utilisateurs: partage}, code: NS_MANQUANT, ou: {id: montages}}
+      - {nom: "root du conteneur pris pour un user namespace", reponse: {nom-hote: isole, pids: isole, reseau: partage, montages: isole, utilisateurs: isole}, code: NS_MANQUANT, ou: {id: utilisateurs}}
+
+  - id: propagation
+    titre: "Propagation"
+    type: calcul
+    oracle: true
+    types_erreur: [mount-propagation]
+    concept: |
+      Un namespace de montage commence par une copie des montages du parent. Ensuite, la propagation décide de ce qui voyage : private ne transmet rien, slave reçoit les montages de l'hôte sans lui renvoyer les siens, shared transmet dans les deux sens. Sur la VM, / est shared ; unshare -m rend tout private par défaut (--propagation private), et --propagation unchanged garde la propagation de l'hôte.
+
+      Relevé dans la VM de labo : avec un tmpfs monté par l'hôte après la création du namespace, puis un tmpfs monté dans le namespace, défaut et private ne voient rien passer ; slave voit le montage de l'hôte et garde le sien ; shared et unchanged voient les deux.
+    consigne: "Pour chaque façon de créer le namespace de montage, dis si le montage fait d'un côté apparaît de l'autre."
+    champs:
+      - {id: defaut-hote, libelle: "unshare -m (sans option) : un montage fait ensuite sur l'hôte apparaît-il dans le namespace ?", question: propagation, entree: {hote: shared, sens: hote-vers-ns}, saisie: choix}
+      - {id: slave-hote, libelle: "unshare -m --propagation slave : un montage fait ensuite sur l'hôte apparaît-il dans le namespace ?", question: propagation, entree: {hote: shared, unshare: slave, sens: hote-vers-ns}, saisie: choix}
+      - {id: slave-ns, libelle: "unshare -m --propagation slave : un montage fait dans le namespace apparaît-il sur l'hôte ?", question: propagation, entree: {hote: shared, unshare: slave, sens: ns-vers-hote}, saisie: choix}
+      - {id: unchanged-ns, libelle: "unshare -m --propagation unchanged : un montage fait dans le namespace apparaît-il sur l'hôte ?", question: propagation, entree: {hote: shared, unshare: unchanged, sens: ns-vers-hote}, saisie: choix}
+    indices:
+      - "Pour chaque ligne, repère la propagation qu'a le namespace après sa création, puis le sens du voyage."
+      - "private ne transmet rien, slave reçoit sans renvoyer, shared transmet dans les deux sens ; unshare choisit private quand on ne précise rien."
+      - "Quelle propagation le namespace a-t-il dans ce cas, et laisse-t-elle passer un montage dans ce sens-là ?"
+    solution: {defaut-hote: invisible, slave-hote: visible, slave-ns: invisible, unchanged-ns: visible}
+    erreurs_typiques:
+      - {nom: "propagation de l'hôte supposée par défaut", reponse: {defaut-hote: visible, slave-hote: visible, slave-ns: invisible, unchanged-ns: visible}, code: NS_PROPAGATION, ou: {id: defaut-hote}}
+      - {nom: "slave pris pour shared", reponse: {defaut-hote: invisible, slave-hote: visible, slave-ns: visible, unchanged-ns: visible}, code: NS_PROPAGATION, ou: {id: slave-ns}}
+      - {nom: "slave pris pour isolé", reponse: {defaut-hote: invisible, slave-hote: invisible, slave-ns: invisible, unchanged-ns: visible}, code: NS_PROPAGATION, ou: {id: slave-hote}}
+      - {nom: "unchanged pris pour private", reponse: {defaut-hote: invisible, slave-hote: visible, slave-ns: invisible, unchanged-ns: invisible}, code: NS_PROPAGATION, ou: {id: unchanged-ns}}
+
+  - id: assembler-un-conteneur
+    titre: "Assembler un conteneur"
+    type: ordre
+    types_erreur: [position]
+    concept: |
+      runc, le runtime de bas niveau de containerd et de Docker, crée un conteneur en plusieurs temps : son processus « runc init » rejoint d'abord le cgroup du conteneur, pour qu'aucun descendant ne s'en échappe ; le code C de nsexec crée ensuite le user namespace, attend que le parent écrive les correspondances d'UID et de GID, puis crée les autres namespaces ; enfin le code Go prépare la racine, réduit les droits et lance le programme.
+
+      Ordre relevé dans le code de runc v1.2.4 (github.com/opencontainers/runc) : libcontainer/process_linux.go (initProcess.start), libcontainer/nsenter/nsexec.c, libcontainer/standard_init_linux.go (Init), libcontainer/rootfs_linux.go (prepareRootfs).
+    consigne: "Range les étapes de la création d'un conteneur par runc, avec noNewPrivileges (la valeur de « runc spec »), de la première à la dernière."
+    elements:
+      - {id: execve, libelle: "execve du programme du conteneur", detail: "standard_init_linux.go, fin de Init"}
+      - {id: montages, libelle: "Montages dans la future racine (/proc, /dev, volumes)", detail: "prepareRootfs, mountToRootfs"}
+      - {id: userns, libelle: "Création du user namespace", detail: "nsexec.c, unshare(CLONE_NEWUSER)"}
+      - {id: seccomp, libelle: "Chargement du filtre seccomp", detail: "seccomp.InitSeccomp"}
+      - {id: cgroup, libelle: "runc init placé dans le cgroup du conteneur", detail: "manager.Apply(pid)"}
+      - {id: pivot, libelle: "Bascule de la racine", detail: "pivot_root"}
+      - {id: autres-ns, libelle: "Création des autres namespaces (mnt, pid, net, uts, ipc)", detail: "nsexec.c, unshare des drapeaux restants"}
+      - {id: capabilities, libelle: "Réduction des capabilities et changement d'utilisateur", detail: "finalizeNamespace"}
+      - {id: uidmap, libelle: "Écriture de uid_map et gid_map par le parent", detail: "SYNC_USERMAP_PLS"}
+    indices:
+      - "Repère d'abord ce qui doit précéder toute création de processus enfant, puis ce que le code C fait avant de rendre la main au code Go."
+      - "Un user namespace sans correspondance donne nobody ; on ne change de racine qu'une fois /proc et /dev prêts dedans ; les droits se réduisent avant de lancer le programme, et un filtre d'appels système posé avec noNewPrivileges peut l'être au tout dernier moment."
+      - "Quelle étape a besoin que la précédente soit faite : peut-on écrire une correspondance avant que le namespace existe, ou basculer la racine avant d'y avoir monté /proc ?"
+    solution: [cgroup, userns, uidmap, autres-ns, montages, pivot, capabilities, seccomp, execve]
+    erreurs_typiques:
+      - {nom: "cgroup à la fin, avec les limites", reponse: [userns, uidmap, autres-ns, montages, pivot, cgroup, capabilities, seccomp, execve], code: ORDRE_FAUX}
+      - {nom: "seccomp avant la réduction des droits", reponse: [cgroup, userns, uidmap, autres-ns, montages, pivot, seccomp, capabilities, execve], code: ORDRE_FAUX}
+      - {nom: "racine basculée avant les montages", reponse: [cgroup, userns, uidmap, autres-ns, pivot, montages, capabilities, seccomp, execve], code: ORDRE_FAUX}
+      - {nom: "tous les namespaces d'un coup avant la correspondance", reponse: [cgroup, userns, autres-ns, uidmap, montages, pivot, capabilities, seccomp, execve], code: ORDRE_FAUX}

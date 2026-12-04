@@ -1,0 +1,180 @@
+id: journal-ecriture
+titre: "Une ligne de log, du programme à journalctl"
+resume: "Un service écrit sur sa sortie standard ou appelle syslog() : la ligne part par une socket vers systemd-journald, qui lit aussi le journal du noyau. journald y ajoute des champs de confiance (PID, unité, cgroup) que le programme ne peut pas falsifier, applique une limite de débit par service, écrit dans /var/log/journal ou en mémoire dans /run/log/journal, et transmet éventuellement à un démon syslog. journalctl relit ces fichiers et filtre sur les champs."
+verifie: "2026-12-04 dans la VM de labo (Debian 13, systemd 257, journal persistant) : services transitoires lch2-* qui écrivent sur stdout avec et sans tampon, appel syslog() et logger, rafale de 1000 lignes sous LogRateLimitBurst=50 ; descripteurs, sockets (ss -x), champs (-o verbose) et messages de journald recopiés ; journal volatile rejoué dans un clone jetable redémarré ; man journald.conf (Storage=, RateLimitIntervalSec=, ForwardToSyslog=), systemd-journald.service(8), systemd.exec (LogRateLimitIntervalSec=), systemd.journal-fields(7), documentation Python (-u, mise en tampon de sys.stdout)."
+colonnes:
+  - {id: programme, titre: "Programme", sous_titre: "ce qui écrit"}
+  - {id: canal, titre: "Canal", sous_titre: "par où passe la ligne"}
+  - {id: journald, titre: "journald", sous_titre: "reçoit, enrichit, filtre"}
+  - {id: stockage, titre: "Destinations", sous_titre: "disque, mémoire, relais"}
+  - {id: lecture, titre: "Lecture", sous_titre: "journalctl"}
+noeuds:
+  - id: programme
+    col: programme
+    type: acteur
+    titre: "python3 log.py"
+    sous: "service lch2-direct : print() puis syslog()"
+    lignes:
+      - {k: "print()", v: "écrit sur le descripteur 1, la sortie standard"}
+      - {k: "syslog()", v: "envoie un datagramme à /dev/log, niveau LOG_WARNING"}
+      - {k: "tampon", v: "hors terminal, Python garde la sortie en tampon ; -u le désactive"}
+    voir: "sudo systemd-run --unit lch2-direct python3 -u /srv/lch2/log.py"
+    voir_options:
+      - {o: "systemd-run --unit lch2-direct", d: "lance le programme comme service transitoire : sa sortie va au journal"}
+      - {o: "python3 -u", d: "sortie sans tampon : chaque print() part aussitôt"}
+  - id: flux
+    col: canal
+    type: objet
+    titre: "Sortie standard reliée au journal"
+    sous: "une socket vers /run/systemd/journal/stdout"
+    lignes:
+      - {k: "fd 1 et 2", v: "socket:[213506], la même pour les deux"}
+      - {k: "en face", v: "/run/systemd/journal/stdout, tenue par systemd-journal (PID 325)"}
+      - {k: "_TRANSPORT", v: "stdout"}
+    voir: "sudo ls -l /proc/PID/fd/1 /proc/PID/fd/2\nsudo ss -xp | grep -w 213506"
+    voir_options:
+      - {o: "/proc/PID/fd/1", d: "« socket:[213506] » : la sortie standard n'est ni un terminal ni un fichier"}
+      - {o: "ss -xp", d: "sockets Unix avec leurs processus : l'autre bout de 213506 est /run/systemd/journal/stdout, chez systemd-journal"}
+  - id: devlog
+    col: canal
+    type: objet
+    titre: "/dev/log"
+    sous: "lien vers /run/systemd/journal/dev-log"
+    lignes:
+      - {k: "qui", v: "syslog(), logger, tout programme de style syslog"}
+      - {k: "_TRANSPORT", v: "syslog"}
+    voir: "ls -l /dev/log\nlogger -t lch2 'bonjour via /dev/log'"
+    voir_options:
+      - {o: "ls -l /dev/log", d: "« /dev/log -> /run/systemd/journal/dev-log » : c'est journald qui écoute à la place de l'ancien démon syslog"}
+      - {o: "logger -t lch2", d: "envoie une ligne par /dev/log avec l'identifiant lch2 ; journalctl -t lch2 la retrouve"}
+  - id: kmsg
+    col: canal
+    type: source
+    titre: "Journal du noyau /dev/kmsg"
+    sous: "messages du noyau, lus par journald"
+    lignes:
+      - {k: "exemple", v: "python3[33064]: segfault at 0 ip … error 4 in libc.so.6"}
+      - {k: "_TRANSPORT", v: "kernel"}
+    voir: "journalctl -k -n 3"
+    voir_options:
+      - {o: "-k", d: "seulement les messages du noyau (_TRANSPORT=kernel), pour le démarrage courant"}
+      - {o: "-n 3", d: "les trois derniers"}
+  - id: journald
+    col: journald
+    type: acteur
+    titre: "systemd-journald"
+    sous: "PID 325, activé par ses sockets"
+    lignes:
+      - {k: "sockets", v: "systemd-journald.socket (stdout, socket natif), systemd-journald-dev-log.socket"}
+      - {k: "un seul", v: "démon pour stdout, syslog, API native et noyau"}
+    voir: "systemctl status systemd-journald"
+    voir_options:
+      - {o: "status", d: "« TriggeredBy: ● systemd-journald.socket … ● systemd-journald-dev-log.socket » : les sockets par lesquelles arrivent les lignes"}
+  - id: champs
+    col: journald
+    type: objet
+    titre: "Champs de confiance"
+    sous: "ajoutés par journald, préfixés par _"
+    lignes:
+      - {k: "_PID, _UID, _COMM", v: "32475, 0, python3"}
+      - {k: "_SYSTEMD_UNIT", v: "lch2-direct.service, déduit du cgroup"}
+      - {k: "_SYSTEMD_CGROUP", v: "/system.slice/lch2-direct.service"}
+      - {k: "du programme", v: "MESSAGE=ligne 5, PRIORITY=6 (info), SYSLOG_IDENTIFIER=python3"}
+    voir: "journalctl -u lch2-direct _TRANSPORT=stdout -o verbose -n 1"
+    voir_options:
+      - {o: "_TRANSPORT=stdout", d: "filtre sur un champ : seulement les lignes arrivées par la sortie standard"}
+      - {o: "-o verbose", d: "affiche tous les champs de l'entrée ; ceux qui commencent par _ viennent de journald, pas du programme"}
+  - id: limitation
+    col: journald
+    type: config
+    titre: "Limite de débit par service"
+    sous: "RateLimitIntervalSec= et RateLimitBurst="
+    lignes:
+      - {k: "défaut", v: "10000 messages en 30 s, multipliés selon l'espace disque libre"}
+      - {k: "par unité", v: "LogRateLimitIntervalSec=, LogRateLimitBurst= (systemd.exec)"}
+      - {k: "au-delà", v: "messages jetés jusqu'à la fin de la fenêtre, puis « Suppressed N messages »"}
+    voir: "systemd-analyze cat-config systemd/journald.conf | grep RateLimit"
+    voir_options:
+      - {o: "cat-config", d: "la configuration effective : fichier principal puis fichiers .d, dans l'ordre où ils s'appliquent"}
+      - {o: "grep RateLimit", d: "« #RateLimitIntervalSec=30s », « #RateLimitBurst=10000 » : en commentaire, donc valeurs par défaut"}
+  - id: stockage
+    col: stockage
+    type: objet
+    titre: "/var/log/journal"
+    sous: "Storage=persistent (labo) ; auto par défaut"
+    lignes:
+      - {k: "persistent", v: "/var/log/journal/<machine-id>/system.journal, user-1000.journal"}
+      - {k: "volatile", v: "/run/log/journal, en mémoire : perdu au redémarrage"}
+      - {k: "plafond", v: "SystemMaxUse=200M dans le labo"}
+    voir: "journalctl --disk-usage\nls -ld /var/log/journal /run/log/journal"
+    voir_options:
+      - {o: "--disk-usage", d: "« Archived and active journals take up 80.3M in the file system. »"}
+      - {o: "ls -ld", d: "avec Storage=auto (défaut), c'est l'existence de /var/log/journal qui décide si le journal est persistant"}
+  - id: journalctl
+    col: lecture
+    type: acteur
+    titre: "journalctl"
+    sous: "relit les fichiers, filtre sur les champs"
+    lignes:
+      - {k: "-u", v: "filtre sur _SYSTEMD_UNIT (et les messages de systemd sur l'unité)"}
+      - {k: "-b -1", v: "démarrage précédent, si le journal est persistant"}
+      - {k: "droits", v: "groupes adm ou systemd-journal pour tout lire"}
+    voir: "journalctl -u lch2-direct -o short-precise"
+    voir_options:
+      - {o: "-u lch2-direct", d: "les lignes du service, avec son démarrage et son arrêt"}
+      - {o: "-o short-precise", d: "horodatage à la microseconde : montre l'instant où chaque ligne est arrivée"}
+  - id: relais
+    col: stockage
+    type: externe
+    titre: "Démon syslog (rsyslog…)"
+    sous: "absent du labo"
+    lignes:
+      - {k: "ForwardToSyslog", v: "yes, posé par Debian (/usr/lib/systemd/journald.conf.d/syslog.conf)"}
+      - {k: "sans démon", v: "personne ne lit /run/systemd/journal/syslog : sans effet"}
+    voir: "systemd-analyze cat-config systemd/journald.conf | grep -E '^# /|^ForwardToSyslog'\nls -l /run/systemd/journal/syslog"
+    voir_options:
+      - {o: "grep -E '^# /|^ForwardToSyslog'", d: "le nom de chaque fichier lu et la ligne ForwardToSyslog=yes qui en vient"}
+      - {o: "ls -l …/syslog", d: "« No such file or directory » : aucun démon syslog n'a ouvert la socket de relais"}
+liens:
+  - {de: programme, a: flux, type: envoie, etape: 1, label: "print() → write(1)", recit: "Le programme écrit « ligne 1 » sur sa sortie standard. Sous systemd, le descripteur 1 n'est pas un terminal : c'est une socket ouverte vers journald au lancement du service."}
+  - {de: programme, a: devlog, type: envoie, etape: 1, label: "syslog() → /dev/log", recit: "Un appel syslog() prend un autre chemin : un datagramme vers /dev/log, qui est en fait une socket de journald."}
+  - {de: flux, a: journald, type: envoie, etape: 2, label: "une entrée par ligne", recit: "journald découpe le flux en lignes ; chaque ligne devient une entrée, avec la priorité par défaut du service (info)."}
+  - {de: devlog, a: journald, type: envoie, etape: 2, label: "message syslog", recit: "Le message syslog arrive avec sa priorité (ici warning, 4) et son identifiant."}
+  - {de: kmsg, a: journald, type: lit, etape: 2, label: "messages du noyau", recit: "journald lit aussi les messages du noyau dans /dev/kmsg : un segfault ou un OOM se retrouvent dans le même journal."}
+  - {de: journald, a: champs, type: cree, etape: 3, label: "_PID, _UID, _SYSTEMD_UNIT…", recit: "Pour chaque entrée, journald ajoute des champs qu'il tire du noyau et non du message : PID, UID, commande, cgroup et unité systemd. Un programme ne peut pas se faire passer pour une autre unité."}
+  - {de: journald, a: limitation, type: lit, etape: 4, label: "combien de messages de cette unité ?", recit: "journald compte les messages de chaque service dans la fenêtre de temps ; au-delà de la limite, il jette les suivants jusqu'à la fin de la fenêtre."}
+  - {de: limitation, a: stockage, type: envoie, etape: 5, label: "écrit system.journal", recit: "Les entrées retenues sont écrites dans le fichier du journal : /var/log/journal quand il est persistant, /run/log/journal (en mémoire) sinon."}
+  - {de: journalctl, a: stockage, type: lit, etape: 6, label: "lit et filtre sur les champs", recit: "journalctl ouvre directement les fichiers du journal, sans passer par journald, et filtre sur les champs : -u pour l'unité, -k pour le noyau, -b pour un démarrage."}
+  - {de: journald, a: relais, type: envoie, etape: 7, label: "ForwardToSyslog=yes", recit: "Si un démon syslog écoute, journald lui transmet aussi chaque message. Dans le labo, aucun n'est installé : le relais, activé par Debian, n'a aucun effet."}
+pannes:
+  - id: tampon-stdio
+    titre: "Les lignes arrivent toutes ensemble, à l'arrêt du programme"
+    casse: ["lien:programme>flux"]
+    aval: []
+    symptome: "Le service lch2-tampon écrit une ligne par seconde pendant 5 s, mais journalctl ne montre rien pendant ce temps ; les cinq lignes apparaissent à la fin avec le même horodatage, « 09:31:20.140433 … ligne 1 » à « ligne 5 », après la ligne syslog() écrite plus tard."
+    diagnostic: "journalctl -u lch2-tampon -u lch2-direct -o short-precise\nsudo systemd-run --unit lch2-direct python3 -u /srv/lch2/log.py"
+    diagnostic_options:
+      - {o: "-o short-precise", d: "horodatage à la microseconde : lch2-direct a une ligne par seconde, lch2-tampon cinq lignes au même instant"}
+      - {o: "python3 -u", d: "même programme sans tampon : les lignes arrivent au fil de l'eau"}
+    explication: "Quand la sortie standard n'est pas un terminal, Python (comme la bibliothèque C) la garde en tampon par blocs : rien ne part avant que le tampon soit plein ou que le programme se termine. journald horodate à la réception, d'où l'horodatage commun et l'ordre trompeur. syslog() n'a pas de tampon, donc sa ligne passe avant. On lance python3 -u (ou PYTHONUNBUFFERED=1), on vide le tampon après chaque ligne (flush=True), ou stdbuf -oL pour un programme C."
+  - id: debit-limite
+    titre: "Une rafale de logs est en partie jetée"
+    casse: ["noeud:limitation"]
+    aval: ["lien:limitation>stockage"]
+    symptome: "Sur 1000 lignes écrites d'un coup par lch2-flot2, journalctl n'en montre que 125 (« message 0 » à « message 124 ») ; à la ligne suivante, hors de la fenêtre : « systemd-journald[325]: Suppressed 875 messages from lch2-flot2.service »."
+    diagnostic: "journalctl -u lch2-flot2 -g Suppressed\njournalctl -u lch2-flot2 -o cat | grep -c '^message'"
+    diagnostic_options:
+      - {o: "-g Suppressed", d: "filtre par motif ; le message de journald est rattaché à l'unité concernée, d'où -u"}
+      - {o: "grep -c '^message'", d: "compte les lignes réellement conservées : 125, soit la limite de 50 multipliée selon l'espace disque libre"}
+    explication: "journald limite le débit par service : au-delà de RateLimitBurst messages dans RateLimitIntervalSec, il jette le reste jusqu'à la fin de la fenêtre, et ne compte les messages perdus qu'à l'arrivée du message suivant. La limite effective est multipliée par un facteur tiré de l'espace disque libre (man journald.conf). Un service bavard relève sa propre limite (LogRateLimitBurst= dans son unité) ; mieux, il réduit son volume."
+  - id: journal-volatile
+    titre: "Les journaux du démarrage précédent ont disparu"
+    casse: ["noeud:stockage"]
+    aval: ["lien:journalctl>stockage"]
+    symptome: "Après un redémarrage, journalctl --list-boots ne liste que le démarrage courant (IDX 0) et journalctl -b -1 n'affiche que « Specifying boot ID or boot offset has no effect, no persistent journal was found. »"
+    diagnostic: "journalctl --list-boots\nls -ld /var/log/journal /run/log/journal\nsystemd-analyze cat-config systemd/journald.conf | grep -E '^# /|^Storage'"
+    diagnostic_options:
+      - {o: "--list-boots", d: "un seul démarrage connu : rien n'a survécu au redémarrage"}
+      - {o: "ls -ld", d: "« cannot access '/var/log/journal' » : seul /run/log/journal, en mémoire, existe"}
+      - {o: "grep -E '^# /|^Storage'", d: "le dernier fichier lu l'emporte : ici un Storage=volatile posé après le Storage=persistent du labo"}
+    explication: "Avec Storage=volatile, ou Storage=auto (le défaut) sans répertoire /var/log/journal, le journal ne vit qu'en mémoire et disparaît à chaque redémarrage : impossible d'analyser une panne de démarrage. Rejoué dans un clone jetable. On met Storage=persistent dans un fichier de journald.conf.d (ou on crée /var/log/journal), puis systemctl restart systemd-journald ; l'historique ne commence qu'à partir de là."

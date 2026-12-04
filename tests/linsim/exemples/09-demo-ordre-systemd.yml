@@ -1,0 +1,60 @@
+# Module d'exemple du moteur Linux (tests/linsim) : exercices « ordre » prouvés par le sous-système systemd. Pas un contenu publié.
+id: demo-ordre-systemd
+numero: 9
+titre: "Exemple : l'ordre d'une transaction et d'un démarrage"
+resume: "Exemples de référence des preuves moteur « unites » et « demarrage »."
+exercices:
+  - id: ordre-transaction
+    titre: "Qui devient actif en premier ?"
+    type: ordre
+    types_erreur: [position]
+    concept: |
+      Dans une transaction, systemd démarre en parallèle tout ce qui n'est pas ordonné ; une unité ordonnée après une autre attend que celle-ci soit active.
+    consigne: "On lance systemctl start web. Range les unités dans l'ordre où elles deviennent actives."
+    elements:
+      - {id: web, libelle: "web.service (Requires=db.service, After=db.service)"}
+      - {id: db, libelle: "db.service (Wants=prep.service, After=prep.service)"}
+      - {id: prep, libelle: "prep.service (Type=oneshot, RemainAfterExit=yes)"}
+    rendu: liste
+    indices:
+      - "Une unité ne démarre qu'une fois active chacune de celles après lesquelles elle est ordonnée."
+      - "Requires= et Wants= tirent les unités dans la transaction ; After= fixe l'attente."
+      - "Laquelle n'attend personne ?"
+    solution: [prep, db, web]
+    preuve_moteur:
+      unites:
+        fichiers:
+          /etc/systemd/system/web.service: "[Unit]\nRequires=db.service\nAfter=db.service\n\n[Service]\nExecStart=/srv/demo/web\n"
+          /etc/systemd/system/db.service: "[Unit]\nWants=prep.service\nAfter=prep.service\n\n[Service]\nType=notify\nExecStart=/srv/demo/db\n"
+          /etc/systemd/system/prep.service: "[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/srv/demo/prep\n"
+        programmes:
+          /srv/demo/web: {}
+          /srv/demo/db: {notify: true, pret_apres: 2s}
+          /srv/demo/prep: {duree: 1s}
+        commande: "systemctl start web"
+        elements: {web: web.service, db: db.service, prep: prep.service}
+
+  - id: ordre-demarrage
+    titre: "Du firmware à la cible"
+    type: ordre
+    types_erreur: [etape-demarrage]
+    concept: |
+      Chaque étape du démarrage suppose la précédente : le firmware lance le chargeur, qui charge le noyau et l'initramfs ; l'initramfs trouve la racine et passe la main à systemd, qui atteint ses cibles.
+    consigne: "Range les étapes du démarrage dans l'ordre où elles se terminent."
+    elements:
+      - {id: basic, libelle: "basic.target atteinte"}
+      - {id: chargeur, libelle: "Le chargeur (GRUB) a lu sa configuration"}
+      - {id: initramfs, libelle: "L'initramfs a trouvé la racine"}
+      - {id: firmware, libelle: "Le firmware a fini ses tests"}
+      - {id: sysinit, libelle: "sysinit.target atteinte"}
+      - {id: multi, libelle: "multi-user.target atteinte"}
+    rendu: liste
+    indices:
+      - "Chaque étape a besoin de la précédente pour exister."
+      - "systemd ne démarre qu'une fois la racine montée ; ses cibles se suivent de la plus basse à la plus haute."
+      - "Laquelle des cibles de systemd est atteinte la première ?"
+    solution: [firmware, chargeur, initramfs, sysinit, basic, multi]
+    preuve_moteur:
+      demarrage:
+        noyau: {}
+        elements: {firmware: firmware, chargeur: chargeur, initramfs: initramfs, sysinit: sysinit.target, basic: basic.target, multi: multi-user.target}

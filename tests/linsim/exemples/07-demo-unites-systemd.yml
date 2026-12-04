@@ -1,0 +1,332 @@
+# Module d'exemple du moteur Linux (tests/linsim) : exercices « unites-systemd ». Pas un contenu publié.
+id: demo-unites-systemd
+numero: 7
+titre: "Exemple : unités, dépendances et services"
+resume: "Exemples de référence du type unites-systemd pour le moteur Linux (familles M10 et M11)."
+exercices:
+  - id: requires-sans-after
+    titre: "La base n'est pas prête"
+    type: unites-systemd
+    types_erreur: [dependance-vs-ordre]
+    concept: |
+      Une dépendance dit quelles unités démarrer ensemble ; une directive d'ordre dit laquelle attendre. Sans ordre, systemd lance les deux en même temps.
+    consigne: "web.service échoue une fois sur deux au démarrage : il interroge la base avant qu'elle soit prête. Corrige web.service pour qu'il ne lance son programme qu'une fois la base démarrée."
+    fichiers:
+      /etc/systemd/system/web.service: |
+        [Unit]
+        Description=Service web
+        Requires=db.service
+
+        [Service]
+        ExecStart=/srv/demo/web
+      /etc/systemd/system/db.service: |
+        [Unit]
+        Description=Base de données
+
+        [Service]
+        Type=notify
+        ExecStart=/srv/demo/db
+    programmes:
+      /srv/demo/web: {exige_pret: [db.service]}
+      /srv/demo/db: {notify: true, pret_apres: 3s}
+    daemon_reload: auto
+    scenario: ["systemctl start web"]
+    duree: 10s
+    modifiable:
+      - {cible: /etc/systemd/system/web.service, champs: [contenu]}
+    objectifs:
+      - {id: ordre, type: avant, a: db.service, b: web.service}
+      - {id: web-actif, type: etat-unite, unite: web.service, attendu: active}
+    indices:
+      - "Regarde la section [Unit] de web.service."
+      - "Requires= tire la base, mais ne dit pas à systemd de l'attendre."
+      - "Quelle directive fait attendre à web.service que la base soit démarrée ?"
+    solution:
+      modifications:
+        /etc/systemd/system/web.service:
+          contenu: |
+            [Unit]
+            Description=Service web
+            Requires=db.service
+            After=db.service
+
+            [Service]
+            ExecStart=/srv/demo/web
+    erreurs_typiques:
+      - nom: "After= à la place de Requires="
+        reponse:
+          modifications:
+            /etc/systemd/system/web.service:
+              contenu: "[Unit]\nDescription=Service web\nAfter=db.service\n\n[Service]\nExecStart=/srv/demo/web\n"
+        code: SD_ORDRE_SANS_DEPENDANCE
+        ou: {unite: web.service, directive: After}
+        objectif: ordre
+      - nom: "Wants= sans ordre"
+        reponse:
+          modifications:
+            /etc/systemd/system/web.service:
+              contenu: "[Unit]\nDescription=Service web\nWants=db.service\n\n[Service]\nExecStart=/srv/demo/web\n"
+        code: SD_DEPENDANCE_SANS_ORDRE
+        ou: {unite: web.service, directive: Wants}
+        objectif: ordre
+
+  - id: dropin-execstart
+    titre: "Ajouter une option au programme"
+    type: unites-systemd
+    types_erreur: [liste-non-videe, daemon-reload-oublie]
+    concept: |
+      ExecStart= est une liste : un drop-in qui l'affecte encore l'allonge au lieu de la remplacer. Une affectation vide la remet à zéro. Et systemd ne relit les fichiers qu'au daemon-reload.
+    consigne: "Le service app.service est livré dans /usr/lib. Sans toucher au fichier livré, fais-le tourner avec l'option --verbose, puis redémarre-le."
+    fichiers:
+      /usr/lib/systemd/system/app.service: |
+        [Unit]
+        Description=Application
+
+        [Service]
+        ExecStart=/srv/demo/app
+
+        [Install]
+        WantedBy=multi-user.target
+    programmes:
+      /srv/demo/app: {}
+    etat: {actives: [app.service]}
+    modifiable:
+      - {cible: /etc/systemd/system/app.service.d/, champs: [contenu]}
+      - {commandes: ["systemctl daemon-reload", "systemctl restart", "systemctl status", "systemctl cat"]}
+    objectifs:
+      - {id: option, type: directive-effective, unite: app.service, directive: ExecStart, nombre: 1, contient: "--verbose"}
+      - {id: app-actif, type: etat-unite, unite: app.service, attendu: active}
+    indices:
+      - "Regarde la valeur de ExecStart= que systemd utilise pour app.service."
+      - "Un drop-in dans /etc/systemd/system/app.service.d/ s'applique après le fichier livré ; pour une liste, il ajoute une valeur au lieu de remplacer."
+      - "Combien de commandes ExecStart= le service a-t-il une fois ton drop-in lu, et qu'est-ce que systemd doit faire pour le lire ?"
+    solution:
+      modifications:
+        /etc/systemd/system/app.service.d/verbose.conf:
+          contenu: |
+            [Service]
+            ExecStart=
+            ExecStart=/srv/demo/app --verbose
+      commandes: ["systemctl daemon-reload", "systemctl restart app"]
+    erreurs_typiques:
+      - nom: "liste non vidée"
+        reponse:
+          modifications:
+            /etc/systemd/system/app.service.d/verbose.conf: {contenu: "[Service]\nExecStart=/srv/demo/app --verbose\n"}
+          commandes: ["systemctl daemon-reload", "systemctl restart app"]
+        code: SD_LISTE_NON_VIDEE
+        ou: {unite: app.service, directive: ExecStart, fichier: /etc/systemd/system/app.service.d/verbose.conf}
+      - nom: "daemon-reload oublié"
+        reponse:
+          modifications:
+            /etc/systemd/system/app.service.d/verbose.conf: {contenu: "[Service]\nExecStart=\nExecStart=/srv/demo/app --verbose\n"}
+          commandes: ["systemctl restart app"]
+        code: SD_DAEMON_RELOAD
+        ou: {unite: app.service}
+
+  - id: boucle-redemarrage
+    titre: "Le service qui abandonne"
+    type: unites-systemd
+    types_erreur: [start-limit, restart-boucle]
+    concept: |
+      Restart= relance un programme qui sort ; chaque relance compte dans la limite de démarrage (StartLimitBurst= démarrages en StartLimitIntervalSec=). Une relance trop rapide épuise la limite et systemd abandonne.
+    consigne: "worker.service plante une seconde après chaque démarrage tant que son serveur distant est absent. Il doit continuer à retenter pendant cinq minutes sans jamais être abandonné par systemd. Ne change que le délai entre deux tentatives."
+    fichiers:
+      /etc/systemd/system/worker.service: |
+        [Unit]
+        Description=Travailleur
+
+        [Service]
+        ExecStart=/srv/demo/worker
+        Restart=always
+    programmes:
+      /srv/demo/worker: {sort: {apres: 1s, code: 1}}
+    daemon_reload: auto
+    scenario: ["systemctl start worker"]
+    duree: 5min
+    modifiable:
+      - {cible: /etc/systemd/system/worker.service, champs: [contenu]}
+    objectifs:
+      - {id: retente, type: etat-unite, unite: worker.service, attendu: activating}
+      - {id: plusieurs, type: redemarrages, unite: worker.service, min: 3}
+    indices:
+      - "Regarde combien de fois worker.service démarre dans les premières secondes."
+      - "systemd refuse un démarrage de plus quand il y en a eu trop dans une fenêtre de temps ; les relances automatiques comptent."
+      - "Avec quel délai entre deux tentatives la fenêtre ne contient-elle jamais assez de démarrages pour atteindre la limite ?"
+    solution:
+      modifications:
+        /etc/systemd/system/worker.service:
+          contenu: |
+            [Unit]
+            Description=Travailleur
+
+            [Service]
+            ExecStart=/srv/demo/worker
+            Restart=always
+            RestartSec=30s
+    erreurs_typiques:
+      - nom: "délai encore trop court"
+        reponse:
+          modifications:
+            /etc/systemd/system/worker.service: {contenu: "[Unit]\nDescription=Travailleur\n\n[Service]\nExecStart=/srv/demo/worker\nRestart=always\nRestartSec=500ms\n"}
+        code: SD_START_LIMIT
+        ou: {unite: worker.service, directive: RestartSec}
+
+  - id: enable-sans-install
+    titre: "Démarrer au boot"
+    type: unites-systemd
+    types_erreur: [install-absent]
+    concept: |
+      systemctl enable crée les liens que décrit la section [Install] ; sans elle, rien ne tire l'unité au démarrage.
+    consigne: "sonde.service doit être démarrée à chaque démarrage de la machine, avec les services multi-utilisateurs."
+    fichiers:
+      /etc/systemd/system/sonde.service: |
+        [Unit]
+        Description=Sonde
+
+        [Service]
+        ExecStart=/srv/demo/sonde
+    programmes:
+      /srv/demo/sonde: {}
+    daemon_reload: auto
+    modifiable:
+      - {cible: /etc/systemd/system/sonde.service, champs: [contenu]}
+      - {commandes: ["systemctl enable", "systemctl start", "systemctl daemon-reload"]}
+    objectifs:
+      - {id: au-boot, type: active-au-demarrage, unite: sonde.service}
+    indices:
+      - "Regarde ce qui tire sonde.service au démarrage."
+      - "Démarrer une unité à la main ne la fait pas démarrer au boot ; enable crée des liens à partir d'une section du fichier."
+      - "Quelle section dit à enable quelle cible du démarrage doit tirer sonde.service ?"
+    solution:
+      modifications:
+        /etc/systemd/system/sonde.service:
+          contenu: |
+            [Unit]
+            Description=Sonde
+
+            [Service]
+            ExecStart=/srv/demo/sonde
+
+            [Install]
+            WantedBy=multi-user.target
+      commandes: ["systemctl enable sonde"]
+    erreurs_typiques:
+      - nom: "enable sans section [Install]"
+        reponse: {commandes: ["systemctl enable sonde"]}
+        code: SD_INSTALL_ABSENT
+        ou: {unite: sonde.service}
+      - nom: "[Install] écrite mais rien activé"
+        reponse:
+          modifications:
+            /etc/systemd/system/sonde.service: {contenu: "[Unit]\nDescription=Sonde\n\n[Service]\nExecStart=/srv/demo/sonde\n\n[Install]\nWantedBy=multi-user.target\n"}
+          commandes: ["systemctl start sonde"]
+        code: SD_NON_ACTIVEE
+        ou: {unite: sonde.service}
+
+  - id: socket-activation
+    titre: "La socket qui ne réveille personne"
+    type: unites-systemd
+    types_erreur: [socket-activation]
+    concept: |
+      Avec l'activation par socket, systemd écoute le port et démarre le service à la première connexion. Par défaut, la socket truc.socket démarre truc.service.
+    consigne: "echo.socket écoute le port 7777 mais la première connexion n'est jamais servie. Corrige echo.socket sans renommer le service."
+    fichiers:
+      /etc/systemd/system/echo.socket: |
+        [Unit]
+        Description=Socket echo
+
+        [Socket]
+        ListenStream=7777
+
+        [Install]
+        WantedBy=sockets.target
+      /etc/systemd/system/echo-srv.service: |
+        [Unit]
+        Description=Serveur echo
+
+        [Service]
+        ExecStart=/srv/demo/echo
+    programmes:
+      /srv/demo/echo: {socket: true}
+    daemon_reload: auto
+    scenario: ["systemctl start echo.socket", "connexion 7777"]
+    modifiable:
+      - {cible: /etc/systemd/system/echo.socket, champs: [contenu]}
+    objectifs:
+      - {id: servie, type: connexion, port: 7777, attendu: servie}
+    indices:
+      - "Regarde quel service echo.socket démarre à la première connexion."
+      - "Sans indication, une socket active le service qui porte le même nom qu'elle."
+      - "Quelle directive de la section [Socket] désigne un autre service ?"
+    solution:
+      modifications:
+        /etc/systemd/system/echo.socket:
+          contenu: |
+            [Unit]
+            Description=Socket echo
+
+            [Socket]
+            ListenStream=7777
+            Service=echo-srv.service
+
+            [Install]
+            WantedBy=sockets.target
+
+  - id: timer-rattrapage
+    titre: "La sauvegarde manquée"
+    type: unites-systemd
+    types_erreur: [timer-calendrier]
+    concept: |
+      Un timer ne rattrape pas un déclenchement manqué machine éteinte, sauf s'il garde la trace du dernier (Persistent=).
+    consigne: "La sauvegarde de 3 h n'a pas eu lieu : la machine était éteinte de 2 h à 5 h. Fais en sorte que, dans ce cas, la sauvegarde parte au redémarrage."
+    fichiers:
+      /etc/systemd/system/sauve.timer: |
+        [Unit]
+        Description=Sauvegarde nocturne
+
+        [Timer]
+        OnCalendar=*-*-* 03:00:00
+
+        [Install]
+        WantedBy=timers.target
+      /etc/systemd/system/sauve.service: |
+        [Unit]
+        Description=Sauvegarde
+
+        [Service]
+        Type=oneshot
+        ExecStart=/srv/demo/sauve
+    programmes:
+      /srv/demo/sauve: {duree: 2s}
+    horloge: "2026-12-04 02:00"
+    etat: {activees: [sauve.timer], actives: [sauve.timer], stamps: {sauve.timer: "2026-12-03 03:00"}}
+    scenario: ["eteindre 3h"]
+    modifiable:
+      - {cible: /etc/systemd/system/sauve.timer, champs: [contenu]}
+    objectifs:
+      - {id: rattrapee, type: declenche, unite: sauve.service, apres: reboot}
+    indices:
+      - "Regarde la section [Timer] de sauve.timer."
+      - "Au démarrage, un timer calcule son prochain déclenchement à partir de maintenant, sauf s'il se souvient du dernier."
+      - "Quelle directive fait rattraper au démarrage un déclenchement manqué ?"
+    solution:
+      modifications:
+        /etc/systemd/system/sauve.timer:
+          contenu: |
+            [Unit]
+            Description=Sauvegarde nocturne
+
+            [Timer]
+            OnCalendar=*-*-* 03:00:00
+            Persistent=true
+
+            [Install]
+            WantedBy=timers.target
+    erreurs_typiques:
+      - nom: "Persistent= dans la mauvaise section"
+        reponse:
+          modifications:
+            /etc/systemd/system/sauve.timer: {contenu: "[Unit]\nDescription=Sauvegarde nocturne\nPersistent=true\n\n[Timer]\nOnCalendar=*-*-* 03:00:00\n\n[Install]\nWantedBy=timers.target\n"}
+        code: SD_TIMER
+        ou: {unite: sauve.timer}

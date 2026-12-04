@@ -1,0 +1,184 @@
+# Module d'exemple du moteur Linux (tests/linsim) : exercices « ressources » (mémoire, OOM, cgroups). Pas un contenu publié.
+id: demo-ressources
+numero: 11
+titre: "Exemple : mémoire, OOM et cgroups"
+resume: "Exemples de référence du type ressources pour le moteur Linux (sous-système ressources)."
+exercices:
+  - id: oom-du-cgroup
+    titre: "Le service tué par sa propre limite"
+    type: ressources
+    types_erreur: [cgroup-limite, oom-portee, oom-cible]
+    concept: |
+      memory.max est une limite dure : quand l'anonyme du cgroup l'atteint sans cache à récupérer, l'OOM du cgroup tue le processus du cgroup qui a le plus fort score, puis systemd arrête l'unité.
+    consigne: "api.service est tué au bout de quelques secondes. Prédis la portée de l'OOM, puis règle sa limite pour qu'il tienne la minute."
+    machine: {ram: 2G, swap: 0, cpus: 2}
+    cgroups:
+      - {chemin: system.slice/api.service, memory.max: 100M}
+    processus:
+      - {pid: 1201, comm: api, cgroup: system.slice/api.service, charge: {anon: [40M, "+2M/s", 160M]}}
+      - {pid: 1202, comm: api-worker, cgroup: system.slice/api.service, charge: {anon: 30M}}
+    duree: 60
+    modifiable:
+      - {cible: "cgroup:system.slice/api.service", champs: [memory.max, memory.high]}
+    champs:
+      - {id: portee, libelle: "Portée de l'OOM au départ", question: res-portee, entree: {}, saisie: choix}
+    objectifs:
+      - {id: api-vivant, type: survit, pid: 1201}
+      - {id: pas-oom, type: aucun-oom, cgroup: system.slice/api.service}
+    indices:
+      - "Regarde ce que le cgroup de l'API occupe à la fin de la minute."
+      - "Une limite dure tue quand rien n'est récupérable : il faut laisser la place à toute la charge réelle."
+      - "Combien d'anonyme l'API et son worker réunis demandent-ils au plus, et la limite le couvre-t-elle ?"
+    solution:
+      portee: locale
+      modifications:
+        "cgroup:system.slice/api.service": {memory.max: 256M}
+    erreurs_typiques:
+      - {nom: "limite à peine relevée", reponse: {portee: locale, modifications: {"cgroup:system.slice/api.service": {memory.max: 150M}}}, code: MEM_CGROUP_LIMITE, ou: {chemin: system.slice/api.service, fichier: memory.max}}
+      - {nom: "portée système", reponse: {portee: globale, modifications: {"cgroup:system.slice/api.service": {memory.max: 256M}}}, code: MEM_OOM_PORTEE}
+      - {nom: "worker oublié", reponse: {portee: locale, modifications: {"cgroup:system.slice/api.service": {memory.max: 170M}}}, code: MEM_CGROUP_LIMITE}
+
+  - id: freiner-sans-tuer
+    titre: "Le batch qui déborde"
+    type: ressources
+    types_erreur: [memory-high-vs-max]
+    concept: |
+      memory.high freine un cgroup qui dépasse son seuil sans jamais le tuer ; memory.max le tue. Pour contenir un batch sans le perdre, on freine.
+    consigne: "Le batch grossit sans fin et finit par faire tuer l'API par l'OOM du système. Contiens-le sans qu'aucun processus ne meure."
+    machine: {ram: 1G, swap: 0, cpus: 2, noyau: 128M}
+    cgroups:
+      - {chemin: system.slice/batch.service}
+      - {chemin: system.slice/api.service}
+    processus:
+      - {pid: 1301, comm: batch, cgroup: system.slice/batch.service, charge: {anon: [100M, "+20M/s"]}}
+      - {pid: 1401, comm: api, cgroup: system.slice/api.service, charge: {anon: 500M}}
+    duree: 60
+    modifiable:
+      - {cible: "cgroup:system.slice/batch.service", champs: [memory.max, memory.high]}
+    objectifs:
+      - {id: batch-vivant, type: survit, pid: 1301}
+      - {id: api-vivante, type: survit, pid: 1401}
+      - {id: aucun-oom, type: aucun-oom, code_erreur: MEM_HIGH_VS_MAX}
+    indices:
+      - "Regarde ce qui arrive au batch et à l'API quand la RAM est pleine."
+      - "Un seuil de freinage ralentit le batch sans le tuer ; une limite dure le tue."
+      - "Lequel des deux seuils du batch contient le débordement sans perte ?"
+    solution:
+      modifications:
+        "cgroup:system.slice/batch.service": {memory.high: 200M}
+    erreurs_typiques:
+      - {nom: "limite dure", reponse: {modifications: {"cgroup:system.slice/batch.service": {memory.max: 200M}}}, code: MEM_CGROUP_LIMITE, objectif: batch-vivant}
+
+  - id: bridage-en-rafales
+    titre: "L'API bridée en rafales"
+    type: ressources
+    types_erreur: [cpu-bridage, cpu-weight-vs-max]
+    concept: |
+      cpu.max donne un quota par période de 100 ms ; une rafale de calcul sur plusieurs fils l'épuise en quelques millisecondes, même quand la moyenne reste basse.
+    consigne: "L'API a des pics de latence alors qu'elle consomme moins d'un demi-CPU en moyenne. Supprime le bridage sans retirer tout plafond."
+    machine: {ram: 2G, cpus: 2}
+    cgroups:
+      - {chemin: system.slice/api.service, cpu.max: "50000 100000"}
+    processus:
+      - {pid: 1501, comm: api, cgroup: system.slice/api.service, charge: {threads: 4, rafales: {cpu_ms: 240, toutes_les: 500ms}}}
+    duree: 30
+    modifiable:
+      - {cible: "cgroup:system.slice/api.service", champs: [cpu.max, cpu.weight]}
+    objectifs:
+      - {id: sans-bridage, type: bridage, cgroup: system.slice/api.service, max: 0, plafond: true}
+    indices:
+      - "Lis cpu.stat de l'API : combien de périodes ont été bridées ?"
+      - "Le quota s'épuise pendant une rafale, pas en moyenne ; une part relative ne change rien au quota."
+      - "Combien de temps CPU une rafale demande-t-elle, sur combien de périodes, et quel plafond la laisse passer ?"
+    solution:
+      modifications:
+        "cgroup:system.slice/api.service": {cpu.max: "200000 100000"}
+    erreurs_typiques:
+      - {nom: "poids au lieu du plafond", reponse: {modifications: {"cgroup:system.slice/api.service": {cpu.weight: 1000}}}, code: CG_CPU_WEIGHT_VS_MAX, ou: {chemin: system.slice/api.service, fichier: cpu.max}}
+      - {nom: "plafond encore trop court", reponse: {modifications: {"cgroup:system.slice/api.service": {cpu.max: "60000 100000"}}}, code: CG_CPU_BRIDAGE, ou: {chemin: system.slice/api.service, fichier: cpu.max}}
+      - {nom: "plafond retiré", reponse: {modifications: {"cgroup:system.slice/api.service": {cpu.max: "max 100000"}}}, code: CG_CPU_WEIGHT_VS_MAX}
+
+  - id: proteger-la-base
+    titre: "Protéger la base de l'OOM du système"
+    type: ressources
+    types_erreur: [oom-score-adj, oom-cible]
+    concept: |
+      Sans limite de cgroup, l'OOM du système tue le plus fort score de badness de la machine, ici la base. oom_score_adj déplace ce choix.
+    consigne: "Au pic de la nuit, l'OOM du système tue la base. Sans toucher aux limites, fais en sorte qu'elle survive."
+    machine: {ram: 2G, swap: 0, cpus: 2, noyau: 128M}
+    processus:
+      - {pid: 2101, comm: postgres, cgroup: system.slice/postgresql.service, charge: {anon: 1G}}
+      - {pid: 2201, comm: batch, cgroup: system.slice/batch.service, charge: {anon: [200M, "+30M/s"]}}
+    duree: 60
+    modifiable:
+      - {cible: "processus:2101", champs: [oom_score_adj]}
+      - {cible: "processus:2201", champs: [oom_score_adj]}
+    objectifs:
+      - {id: base-vivante, type: survit, pid: 2101, code_erreur: MEM_OOM_SCORE_ADJ}
+    indices:
+      - "Regarde quel processus l'OOM du système choisit, et son score."
+      - "oom_score_adj ajoute ou retire une part de la mémoire totale au score de badness."
+      - "Quel ajustement rendrait la base moins attirante que le batch qui grossit ?"
+    solution:
+      modifications:
+        "processus:2101": {oom_score_adj: -800}
+    erreurs_typiques:
+      - {nom: "base à peine protégée", reponse: {modifications: {"processus:2101": {oom_score_adj: -50}}}, code: MEM_OOM_SCORE_ADJ, ou: {pid: 2101}}
+
+  - id: surengagement-strict
+    titre: "La réservation refusée"
+    type: ressources
+    types_erreur: [overcommit, unite-mesure]
+    concept: |
+      En mode strict (vm.overcommit_memory = 2), une réservation échoue dès que la mémoire engagée dépasserait CommitLimit = swap + RAM × overcommit_ratio / 100.
+    consigne: "La base réserve 1,5 Gio au démarrage et échoue. Calcule CommitLimit, puis règle le ratio pour que la réservation passe, sans quitter le mode strict."
+    machine: {ram: 2G, swap: 0, cpus: 2}
+    sysctl: {vm.overcommit_memory: 2, vm.overcommit_ratio: 50}
+    processus:
+      - {pid: 2301, comm: base, charge: {reserve: 1536M, anon: 200M}}
+    duree: 5
+    modifiable:
+      - {cible: sysctl, champs: [vm.overcommit_ratio]}
+    champs:
+      - {id: commit-limit, libelle: "CommitLimit au départ, en kB", question: commit-limit, entree: {ram: 2G, swap: 0, ratio: 50}, saisie: nombre}
+    objectifs:
+      - {id: reservation, type: allocation, pid: 2301, attendu: reussit}
+    indices:
+      - "Lis la réservation de la base et la limite d'engagement."
+      - "En mode strict, la limite vaut le swap plus la part de la RAM donnée par le ratio."
+      - "Quelle part de la RAM faut-il autoriser pour que la réservation, plus ce qui est déjà engagé, tienne dessous ?"
+    solution:
+      commit-limit: "1048576"
+      modifications:
+        sysctl: {vm.overcommit_ratio: 90}
+    erreurs_typiques:
+      - {nom: "limite en Mio", reponse: {commit-limit: "1024", modifications: {sysctl: {vm.overcommit_ratio: 90}}}, code: PERF_UNITE, ou: {id: commit-limit}}
+      - {nom: "ratio trop court", reponse: {commit-limit: "1048576", modifications: {sysctl: {vm.overcommit_ratio: 70}}}, code: MEM_OVERCOMMIT, ou: {cle: vm.overcommit_memory}}
+
+  - id: controleur-absent
+    titre: "memory.max n'existe pas"
+    type: ressources
+    types_erreur: [controleur-non-active]
+    concept: |
+      Le fichier d'une limite n'apparaît dans un cgroup que si son parent a activé le contrôleur dans cgroup.subtree_control.
+    consigne: "Le cgroup lab.slice/job.scope a été créé à la main ; la limite mémoire écrite pour lui n'existe pas. Active ce qu'il faut pour qu'elle prenne effet."
+    machine: {ram: 2G, cpus: 2}
+    cgroups:
+      - {chemin: lab.slice, subtree_control: [cpu, pids]}
+      - {chemin: lab.slice/job.scope, memory.max: 200M}
+    processus:
+      - {pid: 2401, comm: job, cgroup: lab.slice/job.scope, charge: {anon: 50M}}
+    duree: 5
+    modifiable:
+      - {cible: "cgroup:lab.slice", champs: [subtree_control]}
+    objectifs:
+      - {id: limite-posee, type: valeur, cgroup: lab.slice/job.scope, fichier: memory.max, valeur: 200M}
+    indices:
+      - "Liste les fichiers de lab.slice/job.scope, puis lis cgroup.subtree_control de son parent."
+      - "Un contrôleur doit être activé par le parent pour que ses fichiers existent chez l'enfant."
+      - "Quel contrôleur manque dans le subtree_control de lab.slice ?"
+    solution:
+      modifications:
+        "cgroup:lab.slice": {subtree_control: [cpu, pids, memory]}
+    erreurs_typiques:
+      - {nom: "mauvais contrôleur", reponse: {modifications: {"cgroup:lab.slice": {subtree_control: [cpu, pids, io]}}}, code: CG_CONTROLEUR_NON_ACTIVE, ou: {chemin: lab.slice/job.scope, fichier: memory.max}}

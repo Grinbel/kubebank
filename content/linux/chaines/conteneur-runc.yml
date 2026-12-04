@@ -1,0 +1,189 @@
+id: conteneur-runc
+titre: "Un conteneur créé par runc : cgroup, namespaces, racine, droits, exec"
+resume: "Un conteneur n'est qu'un processus ordinaire que runc enferme pas à pas, dans l'ordre de son code : cgroup d'abord, pour qu'aucun enfant n'y échappe, puis namespace utilisateur et correspondance d'UID, autres namespaces, montages dont /proc, pivot_root vers la racine du bundle, no_new_privs, capabilities réduites et seccomp, enfin execve du point d'entrée, qui devient le PID 1 du conteneur. En production, containerd prépare le bundle et appelle runc ; ici runc est lancé à la main sur un bundle minimal."
+verifie: "2026-12-04 dans la VM de labo (Debian 13, noyau 6.12) : runc 1.1.15 (binaire extrait du paquet Debian dans /srv/lch2, sans installation), bundle fait par runc spec, racine busybox, namespace utilisateur 0 → 200000, cgroup géré par systemd (lch2-ctr.scope), limites pids 20 et mémoire 64 Mio, seccomp minimal ; lsns, findmnt -N, /proc/PID/status, uid_map, pids.events recopiés, pannes provoquées dans le conteneur ; ordre des étapes lu dans le code de runc v1.1.15 (process_linux.go initProcess.start, rootfs_linux.go prepareRootfs, standard_init_linux.go Init, nsenter/nsexec.c pour unshare et uid_map, init_linux.go finalizeNamespace pour les capabilities) ; man 7 namespaces, user_namespaces, capabilities, man 5 proc_pid_status (Seccomp, NoNewPrivs), docs.kernel.org admin-guide/cgroup-v2 (pids)."
+colonnes:
+  - {id: demande, titre: "Demande", sous_titre: "qui lance quoi"}
+  - {id: cgroup, titre: "cgroup", sous_titre: "posé avant tout le reste"}
+  - {id: ns, titre: "Namespaces et identités", sous_titre: "ce que le processus voit"}
+  - {id: fs, titre: "Système de fichiers", sous_titre: "montages et nouvelle racine"}
+  - {id: securite, titre: "Sécurité", sous_titre: "ce qu'il a le droit de faire"}
+  - {id: exec, titre: "Exécution", sous_titre: "le point d'entrée"}
+noeuds:
+  - id: demandeur
+    col: demande
+    type: externe
+    titre: "runc run lch2-ctr"
+    sous: "en production : kubelet → containerd → runc"
+    lignes:
+      - {k: "commande", v: "sudo runc --systemd-cgroup run -d lch2-ctr"}
+      - {k: "--systemd-cgroup", v: "le cgroup est créé par systemd, comme unité .scope"}
+      - {k: "runc init", v: "un processus enfant qui prépare le conteneur de l'intérieur"}
+    voir: "sudo runc list"
+    voir_options:
+      - {o: "list", d: "les conteneurs connus de runc : « lch2-ctr 28601 running /srv/lch2/ctr … root »"}
+  - id: bundle
+    col: demande
+    type: config
+    titre: "Bundle : config.json et rootfs/"
+    sous: "/srv/lch2/ctr, généré par runc spec puis ajusté"
+    lignes:
+      - {k: "namespaces", v: "pid, network, ipc, uts, mount, cgroup, user"}
+      - {k: "uidMappings", v: "0 dans le conteneur = 200000 sur l'hôte, 65536 identités"}
+      - {k: "resources", v: "pids.limit 20, memory.limit 64 Mio"}
+      - {k: "rootfs", v: "une racine busybox ; containerd y monte d'habitude l'image en overlay"}
+    voir: "sed -n '/\"namespaces\"/,/]/p' /srv/lch2/ctr/config.json"
+    voir_options:
+      - {o: "sed -n '/A/,/B/p'", d: "affiche le bloc de config.json qui va de « namespaces » au crochet fermant : la liste des namespaces demandés"}
+  - id: cgroup
+    col: cgroup
+    type: objet
+    titre: "cgroup du conteneur"
+    sous: "/system.slice/lch2-ctr.scope"
+    lignes:
+      - {k: "posé", v: "sur runc init avant qu'il crée ses namespaces : aucun enfant n'y échappe"}
+      - {k: "pids.max", v: "20 (TasksMax=20 côté systemd)"}
+      - {k: "memory.max", v: "67108864 (MemoryMax=64M)"}
+    voir: "cat /proc/PID/cgroup\nsystemctl show -p TasksMax,MemoryMax lch2-ctr.scope"
+    voir_options:
+      - {o: "/proc/PID/cgroup", d: "« 0::/system.slice/lch2-ctr.scope » : le cgroup v2 du processus du conteneur"}
+      - {o: "show -p TasksMax,MemoryMax", d: "les limites traduites par systemd : TasksMax=20, MemoryMax=67108864"}
+  - id: clone
+    col: ns
+    type: geste
+    titre: "Création des namespaces"
+    sous: "unshare(CLONE_NEW*) dans runc init, puis un clone() pour entrer dans le namespace pid"
+    lignes:
+      - {k: "nouveaux", v: "user, mnt, uts, ipc, pid, net, cgroup"}
+      - {k: "partagé", v: "time : celui de l'hôte (non demandé)"}
+      - {k: "uts", v: "nom d'hôte « ctr » dans le conteneur"}
+    voir: "sudo lsns -p PID"
+    voir_options:
+      - {o: "-p PID", d: "les namespaces du processus : un numéro neuf pour chacun des sept demandés, NPROCS 1 ; time reste celui de /sbin/init"}
+  - id: uidmap
+    col: ns
+    type: objet
+    titre: "Namespace utilisateur et uid_map"
+    sous: "root dedans, UID 200000 dehors"
+    lignes:
+      - {k: "uid_map", v: "0 200000 65536"}
+      - {k: "dedans", v: "id : uid=0(root)"}
+      - {k: "dehors", v: "ps : USER 200000, sans aucun droit sur l'hôte"}
+    voir: "cat /proc/PID/uid_map\nps -o pid,user,comm -p PID"
+    voir_options:
+      - {o: "uid_map", d: "trois colonnes : premier UID dans le namespace, premier UID correspondant à l'extérieur, nombre d'UID"}
+      - {o: "ps -o user", d: "vu de l'hôte, le root du conteneur est l'UID 200000"}
+  - id: montages
+    col: fs
+    type: objet
+    titre: "Montages du conteneur"
+    sous: "dans le nouveau namespace de montage"
+    lignes:
+      - {k: "liste", v: "/proc, /dev, /dev/pts, /dev/shm, /dev/mqueue, /sys, /sys/fs/cgroup"}
+      - {k: "masqués", v: "/proc/kcore, /proc/keys… recouverts par /dev/null ; /proc/sys en lecture seule"}
+    voir: "sudo findmnt -N PID"
+    voir_options:
+      - {o: "-N PID", d: "l'arbre des montages vu depuis le namespace de montage de ce processus, et non celui de l'hôte"}
+  - id: proc
+    col: fs
+    type: objet
+    titre: "/proc du nouveau namespace pid"
+    sous: "monté avec les autres, avant pivot_root"
+    lignes:
+      - {k: "dedans", v: "ps : « 1 root sleep 600 »"}
+      - {k: "dehors", v: "le même processus est le PID 28601"}
+    voir: "sudo runc exec lch2-ctr ps"
+    voir_options:
+      - {o: "exec lch2-ctr ps", d: "lance ps dans les namespaces du conteneur : il ne voit que les processus du conteneur, numérotés à partir de 1"}
+  - id: pivot
+    col: fs
+    type: geste
+    titre: "pivot_root vers rootfs/"
+    sous: "la racine du bundle devient /"
+    lignes:
+      - {k: "/", v: "/dev/vda1[/srv/lch2/ctr/rootfs]"}
+      - {k: "ancienne racine", v: "démontée : le reste de l'hôte n'est plus accessible"}
+    voir: "sudo findmnt -N PID /"
+    voir_options:
+      - {o: "-N PID /", d: "la racine vue par le conteneur : la source entre crochets est le répertoire rootfs du bundle"}
+  - id: caps
+    col: securite
+    type: config
+    titre: "Capabilities réduites"
+    sous: "trois sur une quarantaine"
+    lignes:
+      - {k: "CapEff", v: "0000000020000420"}
+      - {k: "décodé", v: "cap_kill, cap_net_bind_service, cap_audit_write"}
+      - {k: "absentes", v: "cap_chown, cap_sys_admin, cap_net_admin…"}
+    voir: "grep CapEff /proc/PID/status\n/usr/sbin/capsh --decode=0000000020000420"
+    voir_options:
+      - {o: "CapEff", d: "capabilities effectives, en masque hexadécimal"}
+      - {o: "capsh --decode", d: "traduit le masque en noms : « cap_kill,cap_net_bind_service,cap_audit_write »"}
+  - id: seccomp
+    col: securite
+    type: config
+    titre: "no_new_privs puis seccomp"
+    sous: "no_new_privs avant les capabilities, seccomp juste avant execve"
+    lignes:
+      - {k: "NoNewPrivs", v: "1 : execve ne peut plus donner de droits (setuid ignoré)"}
+      - {k: "Seccomp", v: "2 : mode filtre, 1 filtre chargé"}
+      - {k: "filtre", v: "ici unshare, setns, keyctl renvoient EPERM ; le reste est permis"}
+    voir: "grep -E 'NoNewPrivs|Seccomp' /proc/PID/status"
+    voir_options:
+      - {o: "NoNewPrivs", d: "1 si le drapeau no_new_privs est posé"}
+      - {o: "Seccomp", d: "0 : aucun, 1 : mode strict, 2 : filtre BPF ; Seccomp_filters donne le nombre de filtres"}
+  - id: exec
+    col: exec
+    type: acteur
+    titre: "execve du point d'entrée"
+    sous: "sleep 600, PID 1 du conteneur"
+    lignes:
+      - {k: "process.args", v: "[\"sleep\", \"600\"] dans config.json"}
+      - {k: "PID 1", v: "reçoit les orphelins du conteneur ; sans gestionnaire, SIGTERM ne le tue pas"}
+      - {k: "runc", v: "s'efface : il ne reste que le processus, ses namespaces et son cgroup"}
+    voir: "sudo runc exec lch2-ctr id\nsudo runc exec lch2-ctr hostname"
+    voir_options:
+      - {o: "exec … id", d: "« uid=0(root) gid=0 » : root, mais dans son namespace utilisateur"}
+      - {o: "exec … hostname", d: "« ctr » : le namespace uts a son propre nom d'hôte"}
+liens:
+  - {de: demandeur, a: bundle, type: lit, etape: 1, label: "lit config.json", recit: "runc lit config.json dans le bundle : namespaces, correspondance d'UID, montages, limites, capabilities, seccomp, et le programme à lancer."}
+  - {de: demandeur, a: cgroup, type: cree, etape: 2, label: "scope lch2-ctr, runc init dedans", recit: "runc démarre runc init et le place aussitôt dans le cgroup lch2-ctr.scope, avec ses limites, avant toute autre étape : ainsi aucun processus du futur conteneur ne peut naître hors du cgroup."}
+  - {de: cgroup, a: clone, type: declenche, etape: 3, label: "runc init : clone(CLONE_NEW*)", recit: "Déjà dans son cgroup, runc init crée d'abord le namespace utilisateur (unshare), puis, une fois la correspondance d'UID écrite, montage, uts, ipc, pid et réseau ; il se clone pour entrer vraiment dans le namespace pid (unshare ne change pas le namespace pid de l'appelant), et l'enfant crée le namespace cgroup en dernier. Ce processus ne voit plus que son monde."}
+  - {de: clone, a: uidmap, type: cree, etape: 4, label: "uid_map : 0 → 200000", recit: "Juste après la création du namespace utilisateur, avant les autres, le processus parent de runc init écrit uid_map et gid_map : root dans le conteneur correspond à l'UID 200000, sans privilège, sur l'hôte."}
+  - {de: clone, a: montages, type: cree, etape: 5, label: "montages de config.json", recit: "Dans le nouveau namespace de montage, runc monte un à un les systèmes de fichiers listés, sous rootfs/ ; il recouvrira ensuite les entrées sensibles de /proc et passera /proc/sys en lecture seule."}
+  - {de: montages, a: proc, type: cree, etape: 5, label: "proc pour le nouveau namespace pid", recit: "Le /proc monté ici appartient au nouveau namespace pid : ps n'y voit que les processus du conteneur."}
+  - {de: montages, a: pivot, type: declenche, etape: 6, label: "pivot_root(rootfs)", recit: "Une fois tout monté, pivot_root fait de rootfs/ la racine du processus et l'ancienne racine est détachée : l'arborescence de l'hôte disparaît de sa vue."}
+  - {de: pivot, a: caps, type: declenche, etape: 7, label: "abandon des capabilities", recit: "runc pose d'abord no_new_privs (prctl), puis réduit les capabilities à celles de config.json : ici kill, net_bind_service et audit_write. Root dans le conteneur ne peut plus changer un propriétaire ni monter un système de fichiers."}
+  - {de: caps, a: seccomp, type: declenche, etape: 8, label: "filtre seccomp, en dernier", recit: "no_new_privs déjà posé, runc charge le filtre seccomp en dernier, juste avant execve, pour que les appels système dont runc a encore besoin ne soient pas bloqués."}
+  - {de: seccomp, a: exec, type: declenche, etape: 9, label: "execve(\"sleep\")", recit: "runc init attend le feu vert (runc start, implicite avec runc run), puis execve remplace son code par le point d'entrée : sleep devient le PID 1 du conteneur."}
+pannes:
+  - id: uid-map-absente
+    titre: "La racine appartient à un UID hors de la correspondance"
+    casse: ["noeud:uidmap"]
+    aval: []
+    symptome: "Dans le conteneur lch2-ctr2, ls -ln / montre les répertoires à « 65534 65534 » et touch /data/f répond « touch: /data/f: Permission denied », bien que id dise uid=0(root)."
+    diagnostic: "cat /proc/PID/uid_map\nls -ln /srv/lch2/ctr2/rootfs"
+    diagnostic_options:
+      - {o: "uid_map", d: "« 0 200000 65536 » : seuls les UID 200000 à 265535 de l'hôte existent dans le conteneur"}
+      - {o: "ls -ln", d: "sur l'hôte, rootfs appartient à l'UID 1000, hors de cette plage"}
+    explication: "Un UID de l'hôte qui n'a pas de correspondance dans le namespace utilisateur apparaît comme l'UID de débordement, 65534 (nobody). Root du conteneur n'en est pas propriétaire et n'a aucune capability sur ces fichiers : écrire est refusé. On fait appartenir la racine à la plage correspondante (chown -R 200000:200000 rootfs), ou on laisse le moteur le faire (montage idmapped, option de remappage)."
+  - id: limite-pids
+    titre: "La limite de tâches du conteneur est atteinte"
+    casse: ["noeud:cgroup"]
+    aval: []
+    symptome: "Dans le conteneur, une boucle qui lance 25 sleep en arrière-plan affiche « sh: can't fork: Resource temporarily unavailable » ; bash afficherait « fork: retry: Resource temporarily unavailable »."
+    diagnostic: "cat /sys/fs/cgroup/system.slice/lch2-ctr.scope/pids.events\ncat /sys/fs/cgroup/system.slice/lch2-ctr.scope/pids.max"
+    diagnostic_options:
+      - {o: "pids.events", d: "« max 1 » : nombre de fork refusés parce que la limite était atteinte"}
+      - {o: "pids.max", d: "« 20 » : la limite de tâches (processus et threads) du cgroup"}
+    explication: "Le contrôleur pids du cgroup compte chaque processus et chaque thread du conteneur ; au-delà de pids.max, fork et clone échouent avec EAGAIN, ce que le shell affiche comme une ressource temporairement indisponible. La machine n'est pas saturée : seule la limite du conteneur l'est. On cherche ce qui crée autant de tâches avant de relever la limite (pids.limit dans config.json, ou la limite de PID du pod)."
+  - id: capability-retiree
+    titre: "Root dans le conteneur n'a pas la capability nécessaire"
+    casse: ["noeud:caps"]
+    aval: []
+    symptome: "runc exec lch2-ctr chown 1000 /data/f répond « chown: /data/f: Operation not permitted », alors que le fichier appartient à root du conteneur et que l'UID 1000 existe dans la correspondance."
+    diagnostic: "grep CapEff /proc/PID/status\n/usr/sbin/capsh --decode=0000000020000420"
+    diagnostic_options:
+      - {o: "CapEff", d: "les capabilities effectives du processus du conteneur"}
+      - {o: "capsh --decode", d: "« cap_kill,cap_net_bind_service,cap_audit_write » : pas de cap_chown"}
+    explication: "Changer le propriétaire d'un fichier demande CAP_CHOWN, même pour root (man 7 capabilities). Le bundle par défaut de runc n'en garde que trois. Le refus est EPERM (« Operation not permitted »), à distinguer d'un refus de droits sur le fichier, EACCES (« Permission denied »). On ajoute la capability précise dont le programme a besoin (capabilities dans config.json, securityContext.capabilities.add dans Kubernetes), jamais toutes."

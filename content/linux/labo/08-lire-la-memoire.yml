@@ -1,0 +1,193 @@
+# Module du simulateur Linux : lire la mémoire (programme M08). Rédigé le 2026-12-04 (lmod3).
+# Relevés et comportements rejoués dans la VM de labo (Debian 13, noyau 6.12.118, procps-ng 4.0.4) :
+# référence sous le préfixe lmod3 (ps, smaps_rollup) et clone jetable sb-linux-lmod3 (cache,
+# drop_caches, défauts de page, swap, tmpfs).
+id: lire-la-memoire
+numero: 8
+titre: "Lire la mémoire"
+resume: "Lire free, distinguer le cache récupérable de la mémoire perdue, compter RSS et PSS, classer les défauts de page, comprendre le surengagement et le tmpfs."
+exercices:
+  - id: lire-free
+    titre: "Lire free"
+    type: calcul
+    types_erreur: [cache-pas-utilise]
+    oracle: true
+    concept: |
+      `free` montre la mémoire comme la voit le noyau. **free** est la mémoire que rien n'occupe ; **buff/cache** le cache de pages des fichiers lus ou écrits (plus les tampons et une partie du slab) ; **available** l'estimation par le noyau de ce qu'une application peut encore obtenir sans swap, en reprenant la part récupérable de ce cache. Depuis procps-ng 4, **used** vaut total moins available.
+
+      Relevé dans la VM du labo (1 Gio, sans swap), juste après la lecture d'un fichier de 600 Mio, `free -m` affiche sur la ligne Mem : total **967**, used **218**, free **227**, shared **0**, buff/cache **650**, available **748** ; la ligne Swap est à zéro.
+    consigne: "Lis cette sortie de free (dans le concept) et remplis les trois champs."
+    champs:
+      - {id: disponible, libelle: "Mémoire qu'une application peut encore obtenir sans swap, en Mio (nombre seul)", question: lecture, code_erreur: MEM_CACHE_RECUPERABLE, saisie: nombre}
+      - {id: recuperable, libelle: "Part du cache que le noyau compte pouvoir rendre, en Mio (nombre seul)", question: lecture, code_erreur: MEM_CACHE_RECUPERABLE, saisie: nombre}
+      - {id: six-cents, libelle: "Un programme demande alors 600 Mio de mémoire anonyme : les obtient-il sans OOM ?", question: lecture, code_erreur: MEM_CACHE_RECUPERABLE, saisie: ouinon}
+    indices:
+      - "Ne lis pas seulement la colonne free : regarde aussi ce que contient buff/cache."
+      - "Le noyau reprend le cache des fichiers dès qu'une application a besoin de mémoire ; available est son estimation de ce qu'elle peut obtenir."
+      - "Quelle colonne compte déjà le cache récupérable, et que reste-t-il si on lui retire ce qui est vraiment libre ?"
+    solution: {disponible: "748", recuperable: "521", six-cents: "oui"}
+    erreurs_typiques:
+      - {nom: "la colonne free prise pour la mémoire disponible", reponse: {disponible: "227", recuperable: "521", six-cents: "oui"}, code: MEM_CACHE_RECUPERABLE, ou: {id: disponible}}
+      - {nom: "tout le cache compté comme récupérable", reponse: {disponible: "748", recuperable: "650", six-cents: "oui"}, code: MEM_CACHE_RECUPERABLE, ou: {id: recuperable}}
+      - {nom: "le cache pris pour de la mémoire perdue", reponse: {disponible: "748", recuperable: "521", six-cents: "non"}, code: MEM_CACHE_RECUPERABLE, ou: {id: six-cents}}
+
+  - id: cache-qui-monte
+    titre: "Le cache qui monte"
+    type: ressources
+    types_erreur: [cache-pas-utilise]
+    oracle: true
+    concept: |
+      Lire un fichier remplit le cache de pages : la colonne free baisse, buff/cache monte. Ce cache est propre (une copie du disque) : quand une application demande de la mémoire, le noyau le récupère avant toute autre chose. Une machine dont free est presque nul n'est donc pas pleine.
+
+      Dans la VM du labo (1 Gio, sans swap), après la lecture de 600 Mio puis l'allocation de 500 Mio anonymes, buff/cache est passé de 650 à 300 Mio, sans aucun OOM.
+    consigne: "Sur cette machine de 1 Gio sans swap, indexeur lit 600 Mio de fichiers, puis rapport démarre à t = 10 et alloue 500 Mio. Prédis ce qui se passe à la fin de la simulation."
+    machine: {ram: 1G, swap: 0, cpus: 2}
+    processus:
+      - {pid: 1201, comm: indexeur, cgroup: system.slice/indexeur.service, charge: {fichiers_lus: 600M}}
+      - {pid: 1301, comm: rapport, cgroup: system.slice/rapport.service, depart: 10, charge: {anon: 500M}}
+    duree: 20
+    champs:
+      - {id: rapport-vit, libelle: "rapport (PID 1301) est-il encore vivant à la fin ?", question: res-survit, entree: {pid: 1301}, saisie: ouinon}
+      - {id: portee, libelle: "Portée de l'OOM", question: res-portee, entree: {}, saisie: choix}
+      - {id: disponible, libelle: "available de free à la fin, en Mio", question: res-disponible, entree: {}, code_erreur: MEM_CACHE_RECUPERABLE, saisie: nombre}
+    objectifs:
+      - {id: pas-d-oom, type: aucun-oom}
+    indices:
+      - "Regarde ce que contient la mémoire quand rapport démarre : de la mémoire libre, et du cache de fichiers."
+      - "Le cache de pages est une copie du disque ; le noyau le reprend pour servir une allocation avant de songer à tuer qui que ce soit."
+      - "Une fois le cache en partie repris, combien la machine peut-elle encore donner, et faut-il tuer quelqu'un ?"
+    solution: {rapport-vit: oui, portee: aucune, disponible: "396"}
+    erreurs_typiques:
+      - {nom: "free pris pour une limite", reponse: {rapport-vit: non, portee: aucune, disponible: "396"}, code: MEM_CACHE_RECUPERABLE, ou: {id: rapport-vit}}
+      - {nom: "OOM du système prédit", reponse: {rapport-vit: oui, portee: globale, disponible: "396"}, code: MEM_CACHE_RECUPERABLE, ou: {id: portee}}
+      - {nom: "available relevé avant le démarrage de rapport", reponse: {rapport-vit: oui, portee: aucune, disponible: "896"}, code: MEM_CACHE_RECUPERABLE, ou: {id: disponible}}
+
+  - id: vsz-rss-pss
+    titre: "VSZ, RSS, PSS"
+    type: calcul
+    types_erreur: [unite-mesure]
+    oracle: true
+    concept: |
+      **VSZ** est la taille de l'espace d'adressage réservé, touché ou non. **RSS** compte les pages présentes en RAM, y compris celles qu'on partage avec d'autres processus (bibliothèques) : additionner les RSS compte ces pages plusieurs fois. **PSS** divise chaque page partagée entre ceux qui la partagent : la somme des PSS approche la mémoire réellement occupée. Les pages **privées** (Private_Clean + Private_Dirty, l'USS) sont celles que libère la fin du processus.
+
+      Relevé dans la VM du labo, trois python3 dont le troisième garde un tampon de 80 Mio (`ps -o pid,vsz,rss,comm`, puis `/proc/PID/smaps_rollup`, tailles en kB) :
+
+      `44616` : VSZ 14432, RSS 8424 ; Rss 8424, Pss 3557, Shared_Clean 5648, Private_Clean 0, Private_Dirty 2776.
+
+      `44617` : VSZ 14432, RSS 8432 ; Rss 8432, Pss 3566, Shared_Clean 5648, Private_Clean 0, Private_Dirty 2784.
+
+      `44618` : VSZ 96372, RSS 90592 ; Rss 90592, Pss 85537, Shared_Clean 5884, Private_Clean 0, Private_Dirty 84708.
+    consigne: "Lis ces relevés (dans le concept) et remplis les trois champs, les tailles en kB, nombre seul."
+    champs:
+      - {id: total-pss, libelle: "Mémoire réellement occupée par les trois, au sens de PSS, en kB", question: lecture, saisie: nombre}
+      - {id: libere, libelle: "Mémoire rendue si l'on tue 44616 seul, en kB", question: lecture, saisie: nombre}
+      - {id: colonne, libelle: "Colonne de ps qui compte la mémoire réservée mais jamais touchée (VSZ ou RSS)", question: lecture, saisie: choix, choix: [[vsz, VSZ], [rss, RSS]]}
+    indices:
+      - "Repère, pour chaque processus, ce qui est partagé et ce qui lui est propre."
+      - "Additionner les RSS compte plusieurs fois les pages partagées ; PSS les répartit ; la fin d'un processus ne libère que ses pages privées."
+      - "Quelle colonne s'additionne sans double compte, et quelles pages de 44616 ne servent à personne d'autre ?"
+    solution: {total-pss: "92660", libere: "2776", colonne: vsz}
+    erreurs_typiques:
+      - {nom: "somme des RSS", reponse: {total-pss: "107448", libere: "2776", colonne: vsz}, code: CALC_FAUX, ou: {id: total-pss}}
+      - {nom: "le RSS entier rendu", reponse: {total-pss: "92660", libere: "8424", colonne: vsz}, code: CALC_FAUX, ou: {id: libere}}
+      - {nom: "le PSS rendu", reponse: {total-pss: "92660", libere: "3557", colonne: vsz}, code: CALC_FAUX, ou: {id: libere}}
+      - {nom: "RSS pris pour la réservation", reponse: {total-pss: "92660", libere: "2776", colonne: rss}, code: CALC_FAUX, ou: {id: colonne}}
+
+  - id: defauts-de-page
+    titre: "Défauts de page"
+    type: calcul
+    types_erreur: [champ]
+    oracle: true
+    concept: |
+      Un défaut de page survient quand un processus touche une page de son espace d'adressage que la table des pages ne relie pas encore à la RAM. Il est **mineur** quand le noyau peut le résoudre sans lire le disque (page à zéro, page déjà dans le cache, copie sur écriture), **majeur** quand il doit attendre une lecture (fichier sorti du cache, page partie dans le swap). Une adresse qui n'appartient à aucune région ne se résout pas : le processus reçoit SIGSEGV.
+
+      Mesuré dans la VM du labo (compteurs ru_minflt et ru_majflt) pour chacun des six cas ci-dessous.
+    consigne: "Classe chaque accès : mineur, majeur ou sigsegv."
+    champs:
+      - {id: a, libelle: "a) Première écriture dans une page d'un tampon tout juste alloué par malloc", question: libre, saisie: choix, choix: [mineur, majeur, sigsegv]}
+      - {id: b, libelle: "b) Lecture d'une page d'un fichier projeté (mmap), fichier déjà dans le cache", question: libre, saisie: choix, choix: [mineur, majeur, sigsegv]}
+      - {id: c, libelle: "c) Lecture d'une page d'un fichier projeté, juste après echo 3 > /proc/sys/vm/drop_caches", question: libre, saisie: choix, choix: [mineur, majeur, sigsegv]}
+      - {id: d, libelle: "d) Relecture d'une page anonyme que le noyau a envoyée dans le swap", question: libre, saisie: choix, choix: [mineur, majeur, sigsegv]}
+      - {id: e, libelle: "e) Écriture, par l'enfant juste après fork, dans une page héritée du parent", question: libre, saisie: choix, choix: [mineur, majeur, sigsegv]}
+      - {id: f, libelle: "f) Lecture à une adresse qui n'appartient à aucune région du processus", question: libre, saisie: choix, choix: [mineur, majeur, sigsegv]}
+    indices:
+      - "Pour chaque cas, demande-toi si la donnée est déjà quelque part en RAM."
+      - "Un défaut se résout sans disque quand il suffit de donner une page à zéro, de relier une page déjà en cache ou de copier une page ; il attend le disque quand la donnée n'est plus qu'en stockage."
+      - "Dans quel cas la page n'existe-t-elle nulle part, ni en RAM, ni sur disque, parce que l'adresse ne fait partie d'aucune région ?"
+    solution: {a: mineur, b: mineur, c: majeur, d: majeur, e: mineur, f: sigsegv}
+    erreurs_typiques:
+      - {nom: "malloc pris pour une lecture disque", reponse: {a: majeur, b: mineur, c: majeur, d: majeur, e: mineur, f: sigsegv}, code: CALC_FAUX, ou: {id: a}}
+      - {nom: "projection de fichier toujours majeure", reponse: {a: mineur, b: majeur, c: majeur, d: majeur, e: mineur, f: sigsegv}, code: CALC_FAUX, ou: {id: b}}
+      - {nom: "copie sur écriture prise pour une erreur", reponse: {a: mineur, b: mineur, c: majeur, d: majeur, e: sigsegv, f: sigsegv}, code: CALC_FAUX, ou: {id: e}}
+      - {nom: "swap pris pour de la RAM", reponse: {a: mineur, b: mineur, c: majeur, d: mineur, e: mineur, f: sigsegv}, code: CALC_FAUX, ou: {id: d}}
+
+  - id: surengagement
+    titre: "Surengagement"
+    type: ressources
+    types_erreur: [overcommit, unite-mesure]
+    oracle: true
+    concept: |
+      vm.overcommit_memory règle ce que le noyau accepte de **réserver** (malloc, mmap), avant que la mémoire ne soit touchée. En mode 0 (heuristique, le défaut), une réservation plus grande que la RAM et le swap réunis est refusée, le reste est accepté. En mode 1, tout est accepté. En mode 2 (strict), une réservation échoue dès que la mémoire engagée dépasserait CommitLimit = swap + RAM × vm.overcommit_ratio / 100.
+
+      Dans la VM du labo, l'oracle a rejoué les deux modes : en mode 0, 0,9 Gio accepté et 1,5 Gio refusé sur un clone de 1 Gio ; en mode 2, la limite suit CommitLimit.
+    consigne: "Sur cette machine de 2 Gio sans swap, la base réserve 1,5 Gio au démarrage et échoue ; un programme fautif tente ensuite de réserver 3 Gio. Calcule CommitLimit, puis règle le surengagement pour que la base démarre et que la réservation du programme fautif reste refusée."
+    machine: {ram: 2G, swap: 0, cpus: 2}
+    sysctl: {vm.overcommit_memory: 2, vm.overcommit_ratio: 50}
+    processus:
+      - {pid: 2301, comm: base, charge: {reserve: 1536M, anon: 200M}}
+      - {pid: 2302, comm: fautif, depart: 2, charge: {reserve: 3G}}
+    duree: 5
+    modifiable:
+      - {cible: sysctl, champs: [vm.overcommit_memory, vm.overcommit_ratio]}
+    champs:
+      - {id: commit-limit, libelle: "CommitLimit au départ, en kB (comme dans /proc/meminfo)", question: commit-limit, entree: {ram: 2G, swap: 0, ratio: 50}, saisie: nombre}
+    objectifs:
+      - {id: base-demarre, type: allocation, pid: 2301, attendu: reussit}
+      - {id: fautif-refuse, type: allocation, pid: 2302, attendu: echoue}
+    indices:
+      - "Compare chaque réservation à ce que le mode de surengagement autorise."
+      - "En mode strict, la limite vaut le swap plus la part de la RAM donnée par le ratio ; en mode heuristique, seule une réservation plus grande que toute la mémoire est refusée ; un autre mode accepte tout."
+      - "Quel réglage accepte la réservation de la base tout en refusant une demande plus grande que la machine ?"
+    solution:
+      commit-limit: "1048576"
+      modifications:
+        sysctl: {vm.overcommit_memory: 0}
+    erreurs_typiques:
+      - {nom: "tout accepter", reponse: {commit-limit: "1048576", modifications: {sysctl: {vm.overcommit_memory: 1}}}, code: MEM_OVERCOMMIT, objectif: fautif-refuse}
+      - {nom: "ratio relevé trop peu", reponse: {commit-limit: "1048576", modifications: {sysctl: {vm.overcommit_ratio: 70}}}, code: MEM_OVERCOMMIT, objectif: base-demarre}
+      - {nom: "limite en Mio", reponse: {commit-limit: "1024", modifications: {sysctl: {vm.overcommit_memory: 0}}}, code: PERF_UNITE, ou: {id: commit-limit}}
+      - {nom: "ratio oublié", reponse: {commit-limit: "2097152", modifications: {sysctl: {vm.overcommit_memory: 0}}}, code: MEM_OVERCOMMIT, ou: {id: commit-limit}}
+
+  - id: tmpfs
+    titre: "Le tmpfs qui ne se vide pas"
+    type: ressources
+    types_erreur: [tmpfs-memoire]
+    oracle: true
+    concept: |
+      Un tmpfs garde ses fichiers en mémoire (Shmem, comptée dans buff/cache). Contrairement au cache d'un fichier sur disque, ces pages n'ont pas de copie ailleurs : sans swap, le noyau ne peut pas les reprendre, et available ne les compte pas. Seul l'effacement des fichiers rend la mémoire.
+
+      Dans la VM du labo : 300 Mio écrits dans un tmpfs font baisser MemAvailable d'autant, `drop_caches` n'y change rien, `rm` la rend ; et remonter le tmpfs avec une taille plus petite que ce qu'il contient est refusé (« Too small a size for current use »).
+    consigne: "Le tmpfs /srv/m08/cache est rempli à 900 Mio et l'application grandit. Prédis available à la fin, puis libère ce qu'il faut du tmpfs pour qu'il reste au moins 800 Mio disponibles."
+    machine: {ram: 2G, swap: 0, cpus: 2}
+    tmpfs: [{point: /srv/m08/cache, taille: 1G, utilise: 900M}]
+    processus:
+      - {pid: 1401, comm: app, cgroup: system.slice/app.service, charge: {anon: [200M, "+10M/s", 600M]}}
+    duree: 60
+    modifiable:
+      - {cible: "tmpfs:/srv/m08/cache", champs: [utilise]}
+    champs:
+      - {id: disponible, libelle: "available de free à la fin, au départ, en Mio", question: res-disponible, entree: {}, code_erreur: MEM_TMPFS, saisie: nombre}
+    objectifs:
+      - {id: marge, type: disponible-min, valeur: 800M}
+    indices:
+      - "Regarde ce qu'occupe le tmpfs dans buff/cache et ce que available en retient."
+      - "Les fichiers d'un tmpfs n'existent qu'en mémoire : sans swap, rien ne peut les reprendre tant qu'ils ne sont pas effacés."
+      - "Combien faut-il effacer du tmpfs pour que la mémoire disponible atteigne le seuil, l'application ayant fini de grandir ?"
+    solution:
+      disponible: "420"
+      modifications:
+        "tmpfs:/srv/m08/cache": {utilise: 300M}
+    erreurs_typiques:
+      - {nom: "le tmpfs compté comme cache récupérable", reponse: {disponible: "1320", modifications: {"tmpfs:/srv/m08/cache": {utilise: 300M}}}, code: MEM_TMPFS, ou: {id: disponible}}
+      - {nom: "nettoyage trop timide", reponse: {disponible: "420", modifications: {"tmpfs:/srv/m08/cache": {utilise: 700M}}}, code: MEM_TMPFS, ou: {point: /srv/m08/cache}}
+      - {nom: "réduire la taille du tmpfs au lieu de l'effacer", reponse: {disponible: "420", modifications: {"tmpfs:/srv/m08/cache": {taille: 300M}}}, code: OBJ_MODIF_INTERDITE}

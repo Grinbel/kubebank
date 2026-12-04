@@ -1,0 +1,383 @@
+id: demarrage-noyau
+numero: 12
+titre: "Démarrage et noyau"
+resume: "Suivre le démarrage du firmware jusqu'à la connexion, et rendre durables les réglages du noyau : sysctl, modules, montages, ligne de commande, initramfs, mode secours."
+exercices:
+  - id: ordre-demarrage
+    titre: "De l'allumage à la connexion"
+    type: ordre
+    types_erreur: [etape-demarrage]
+    concept: |
+      Chaque étape du démarrage suppose la précédente. Le firmware (BIOS ou UEFI) lance le chargeur ; GRUB lit sa configuration et charge en mémoire le noyau et l'initramfs, avec la ligne de commande du noyau. Le noyau s'initialise puis exécute l'initramfs, un petit système en mémoire qui charge les pilotes nécessaires pour trouver la vraie racine, la monte et bascule dessus (switch_root). systemd démarre alors comme PID 1 et atteint ses cibles, de la plus basse à la plus haute : les montages locaux, puis les services, puis la cible par défaut.
+    consigne: "Range les étapes du démarrage de la machine dans l'ordre où elles se terminent."
+    elements:
+      - {id: mu, libelle: "multi-user.target atteinte"}
+      - {id: ird, libelle: "L'initramfs a trouvé et monté la racine"}
+      - {id: sshd, libelle: "ssh.service (sshd) actif"}
+      - {id: grub, libelle: "GRUB a chargé le noyau et l'initramfs"}
+      - {id: pid1, libelle: "systemd a démarré comme PID 1"}
+      - {id: fw, libelle: "Le firmware a fini ses tests et lancé le chargeur"}
+      - {id: lfs, libelle: "local-fs.target atteinte (montages de fstab faits)"}
+      - {id: sw, libelle: "Bascule sur la vraie racine (switch_root)"}
+      - {id: kern, libelle: "Le noyau s'est initialisé"}
+    rendu: liste
+    indices:
+      - "Commence par ce qui s'exécute avant tout logiciel installé sur le disque."
+      - "Le gestionnaire de services ne peut démarrer qu'une fois le vrai système de fichiers principal monté ; ses cibles se suivent de la plus basse à la plus haute, et un service démarre après les montages locaux."
+      - "Qui charge en mémoire le petit système de démarrage, et qui l'exécute ensuite ?"
+    solution: [fw, grub, kern, ird, sw, pid1, lfs, sshd, mu]
+    preuve_moteur:
+      demarrage:
+        noyau: {}
+        fichiers:
+          /usr/lib/systemd/system/ssh.service: "[Unit]\nDescription=OpenBSD Secure Shell server\n\n[Service]\nExecStart=/srv/m12/sshd\n\n[Install]\nWantedBy=multi-user.target\n"
+        programmes:
+          /srv/m12/sshd: {}
+        etat: {activees: [ssh.service]}
+        elements: {fw: firmware, grub: chargeur, kern: noyau, ird: initramfs, sw: racine, pid1: systemd, lfs: local-fs.target, sshd: ssh.service, mu: multi-user.target}
+    erreurs_typiques:
+      - nom: "systemd avant la racine"
+        reponse: [fw, grub, kern, pid1, ird, sw, lfs, sshd, mu]
+        code: ORDRE_FAUX
+      - nom: "le noyau charge l'initramfs avant de démarrer"
+        reponse: [fw, grub, ird, kern, sw, pid1, lfs, sshd, mu]
+        code: ORDRE_FAUX
+      - nom: "sshd après la cible qui le tire"
+        reponse: [fw, grub, kern, ird, sw, pid1, lfs, mu, sshd]
+        code: ORDRE_FAUX
+      - nom: "les montages de fstab faits par l'initramfs"
+        reponse: [fw, grub, kern, ird, lfs, sw, pid1, sshd, mu]
+        code: ORDRE_FAUX
+
+  - id: sysctl-persistant
+    titre: "Le routage disparaît au redémarrage"
+    type: demarrage
+    oracle: true
+    types_erreur: [sysctl-non-persistant, sysctl-priorite]
+    concept: |
+      sysctl -w écrit dans /proc/sys : le noyau change tout de suite, jusqu'au prochain démarrage. Au démarrage, systemd-sysctl lit les fichiers *.conf de /etc/sysctl.d, /run/sysctl.d et /usr/lib/sysctl.d, tous ensemble, dans l'ordre alphabétique de leur nom (un fichier de /etc masque celui de même nom ailleurs). Quand une clé est affectée plusieurs fois, la dernière affectation lue l'emporte.
+    consigne: "Cette machine route entre deux réseaux : net.ipv4.ip_forward doit valoir 1 après chaque redémarrage. Il a été posé à chaud et un fichier 50-routeur.conf existe, mais au redémarrage la valeur retombe à 0. Ne modifie pas le fichier de durcissement de l'équipe sécurité."
+    noyau:
+      sysctl: {net.ipv4.ip_forward: "0"}
+      sysctl_courant: {net.ipv4.ip_forward: "1"}
+    fichiers:
+      /etc/sysctl.d/50-routeur.conf: |
+        # Routage entre le réseau des bureaux et celui des serveurs
+        net.ipv4.ip_forward = 1
+      /etc/sysctl.d/90-durcissement.conf: |
+        # Durcissement de l'équipe sécurité : ne pas modifier
+        net.ipv4.ip_forward = 0
+        net.ipv4.conf.all.accept_redirects = 0
+    modifiable:
+      - {cible: /etc/sysctl.d/, champs: [contenu, supprime]}
+      - {commandes: [sysctl, "systemd-analyze cat-config"]}
+    objectifs:
+      - {id: valeur, type: sysctl, cle: net.ipv4.ip_forward, valeur: "1"}
+      - {id: durcissement-intact, type: inchange, chemin: /etc/sysctl.d/90-durcissement.conf}
+    indices:
+      - "Regarde quels fichiers affectent net.ipv4.ip_forward au démarrage, et dans quel ordre systemd-sysctl les lit."
+      - "Les fichiers sont lus dans l'ordre de leur nom ; pour une même clé, le dernier lu gagne."
+      - "Comment nommer le fichier du routage pour qu'il soit lu après celui de l'équipe sécurité ?"
+    solution:
+      modifications:
+        /etc/sysctl.d/50-routeur.conf: {supprime: true}
+        /etc/sysctl.d/95-routeur.conf:
+          contenu: |
+            # Routage entre le réseau des bureaux et celui des serveurs
+            net.ipv4.ip_forward = 1
+    erreurs_typiques:
+      - nom: "reposé à chaud, encore"
+        reponse: {commandes: ["sysctl -w net.ipv4.ip_forward=1"]}
+        code: BOOT_SYSCTL_PRIORITE
+        ou: {cle: net.ipv4.ip_forward, fichier: /etc/sysctl.d/90-durcissement.conf}
+      - nom: "nouveau fichier, mais lu avant le durcissement"
+        reponse:
+          modifications:
+            /etc/sysctl.d/60-routeur.conf: {contenu: "net.ipv4.ip_forward = 1\n"}
+        code: BOOT_SYSCTL_PRIORITE
+        ou: {cle: net.ipv4.ip_forward, fichier: /etc/sysctl.d/90-durcissement.conf}
+      - nom: "fichier bien nommé, sans l'extension .conf"
+        reponse:
+          modifications:
+            /etc/sysctl.d/95-routeur: {contenu: "net.ipv4.ip_forward = 1\n"}
+        code: BOOT_SYSCTL_PRIORITE
+        ou: {cle: net.ipv4.ip_forward}
+      - nom: "durcissement modifié"
+        reponse:
+          modifications:
+            /etc/sysctl.d/90-durcissement.conf: {contenu: "net.ipv4.ip_forward = 1\nnet.ipv4.conf.all.accept_redirects = 0\n"}
+        code: FS_INCHANGE
+        objectif: durcissement-intact
+
+  - id: module-au-demarrage
+    titre: "Le module que le durcissement interdit"
+    type: demarrage
+    oracle: true
+    types_erreur: [module-absent]
+    concept: |
+      modprobe charge un module jusqu'au prochain démarrage. Au démarrage, systemd-modules-load charge les modules nommés dans les fichiers *.conf de /etc/modules-load.d (et de /run, /usr/lib). Les fichiers de /etc/modprobe.d règlent modprobe : « blacklist x » empêche le chargement automatique de x par un alias, et systemd-modules-load la respecte ; « install x /bin/false » remplace le chargement de x par une commande qui échoue, ce qui bloque tout le monde, y compris un modprobe tapé à la main.
+    consigne: "Le nœud Kubernetes a besoin de br_netfilter à chaque démarrage. Le fichier de durcissement /etc/modprobe.d/durcissement.conf l'interdit encore de deux façons : retire ces interdictions, sans toucher à ses autres lignes, et fais charger le module au démarrage."
+    noyau: {modules_dispo: [br_netfilter, overlay, dccp, sctp]}
+    fichiers:
+      /etc/modprobe.d/durcissement.conf: |
+        # Durcissement : protocoles inutiles
+        install dccp /bin/false
+        install sctp /bin/false
+        blacklist br_netfilter
+        install br_netfilter /bin/false
+    modifiable:
+      - {cible: /etc/modules-load.d/, champs: [contenu]}
+      - {cible: /etc/modprobe.d/durcissement.conf, champs: [contenu]}
+      - {commandes: [modprobe, lsmod, "systemctl restart", "systemctl status", journalctl]}
+    objectifs:
+      - {id: charge, type: module-charge, module: br_netfilter}
+    indices:
+      - "Regarde ce que systemd-modules-load a écrit dans le journal du démarrage au sujet de br_netfilter, et ce que contient /etc/modprobe.d/durcissement.conf."
+      - "Un module ne se charge au démarrage que s'il est nommé dans un fichier lu par systemd-modules-load, et si aucune règle de modprobe ne l'en empêche ; deux sortes de lignes peuvent l'en empêcher."
+      - "Quelles lignes du fichier de durcissement visent br_netfilter, et quel fichier faut-il créer pour le nommer au démarrage ?"
+    solution:
+      modifications:
+        /etc/modules-load.d/k8s.conf: {contenu: "br_netfilter\n"}
+        /etc/modprobe.d/durcissement.conf:
+          contenu: |
+            # Durcissement : protocoles inutiles
+            install dccp /bin/false
+            install sctp /bin/false
+    erreurs_typiques:
+      - nom: "chargé à la main"
+        reponse: {commandes: ["modprobe br_netfilter"]}
+        code: BOOT_MODULE_ABSENT
+        ou: {module: br_netfilter}
+      - nom: "liste noire retirée, install /bin/false gardé"
+        reponse:
+          modifications:
+            /etc/modules-load.d/k8s.conf: {contenu: "br_netfilter\n"}
+            /etc/modprobe.d/durcissement.conf: {contenu: "# Durcissement : protocoles inutiles\ninstall dccp /bin/false\ninstall sctp /bin/false\ninstall br_netfilter /bin/false\n"}
+        code: BOOT_MODULE_LISTE_NOIRE
+        ou: {module: br_netfilter, fichier: /etc/modprobe.d/durcissement.conf}
+      - nom: "interdictions retirées, module nommé nulle part"
+        reponse:
+          modifications:
+            /etc/modprobe.d/durcissement.conf: {contenu: "# Durcissement : protocoles inutiles\ninstall dccp /bin/false\ninstall sctp /bin/false\n"}
+        code: BOOT_MODULE_ABSENT
+        ou: {module: br_netfilter}
+      - nom: "module nommé, interdictions gardées"
+        reponse:
+          modifications:
+            /etc/modules-load.d/k8s.conf: {contenu: "br_netfilter\n"}
+        code: BOOT_MODULE_LISTE_NOIRE
+        ou: {module: br_netfilter, fichier: /etc/modprobe.d/durcissement.conf}
+
+  - id: fstab-bloquant
+    titre: "Le disque de sauvegarde retiré bloque le démarrage"
+    type: demarrage
+    oracle: true
+    types_erreur: [fstab-bloquant]
+    concept: |
+      Au démarrage, systemd-fstab-generator change chaque ligne de /etc/fstab en unité mount. Par défaut, local-fs.target requiert chacune d'elles : si le périphérique n'apparaît pas dans le délai (1 min 30 s par défaut), le montage échoue, local-fs.target échoue et la machine part en mode d'urgence, sans réseau ni ssh. L'option nofail rend le montage seulement voulu : son échec n'empêche plus le démarrage. x-systemd.device-timeout= change seulement le délai d'attente.
+    consigne: "Le disque de sauvegarde monté sur /srv/backup a été débranché, et la machine ne démarre plus qu'en mode d'urgence. Fais en sorte que l'absence de ce disque n'empêche plus le démarrage, sans retirer sa ligne : il doit toujours être monté au démarrage quand il est là."
+    noyau: {}
+    fstab:
+      - "UUID=0b7c-root / ext4 errors=remount-ro 0 1"
+      - "UUID=7f3a-backup /srv/backup ext4 defaults 0 2"
+    peripheriques: ["UUID=0b7c-root"]
+    modifiable:
+      - {cible: /etc/fstab, champs: [contenu]}
+      - {commandes: ["systemctl daemon-reload", "systemctl status", "systemctl cat", journalctl, reboot]}
+    objectifs:
+      - {id: demarre, type: atteint, cible: multi-user.target}
+    indices:
+      - "Regarde quelle unité mount a fait échouer local-fs.target dans le journal du démarrage, et la ligne de /etc/fstab dont elle vient."
+      - "local-fs.target requiert chaque montage de fstab, sauf ceux qu'une option rend facultatifs ; raccourcir l'attente ne change pas cette exigence."
+      - "Quelle option de la quatrième colonne dit que ce montage peut manquer sans bloquer le démarrage ?"
+    solution:
+      modifications:
+        /etc/fstab:
+          contenu: |
+            UUID=0b7c-root / ext4 errors=remount-ro 0 1
+            UUID=7f3a-backup /srv/backup ext4 defaults,nofail 0 2
+    erreurs_typiques:
+      - nom: "attente raccourcie seulement"
+        reponse:
+          modifications:
+            /etc/fstab: {contenu: "UUID=0b7c-root / ext4 errors=remount-ro 0 1\nUUID=7f3a-backup /srv/backup ext4 defaults,x-systemd.device-timeout=10s 0 2\n"}
+        code: SD_FSTAB
+        ou: {unite: srv-backup.mount}
+      - nom: "option posée sur la ligne de la racine"
+        reponse:
+          modifications:
+            /etc/fstab: {contenu: "UUID=0b7c-root / ext4 errors=remount-ro,nofail 0 1\nUUID=7f3a-backup /srv/backup ext4 defaults 0 2\n"}
+        code: SD_FSTAB
+        ou: {unite: srv-backup.mount}
+      - nom: "vérification au démarrage désactivée à la place"
+        reponse:
+          modifications:
+            /etc/fstab: {contenu: "UUID=0b7c-root / ext4 errors=remount-ro 0 1\nUUID=7f3a-backup /srv/backup ext4 defaults 0 0\n"}
+        code: SD_FSTAB
+        ou: {unite: srv-backup.mount}
+
+  - id: cmdline-durable
+    titre: "Le paramètre du noyau perdu au redémarrage"
+    type: demarrage
+    oracle: true
+    types_erreur: [cmdline]
+    concept: |
+      La ligne de commande du noyau (visible dans /proc/cmdline) vient de GRUB. Éditer l'entrée dans le menu de GRUB ne vaut que pour ce démarrage-là. GRUB lit en réalité /boot/grub/grub.cfg, un fichier généré : sous Debian, update-grub le régénère à partir de /etc/default/grub (et des fichiers de /etc/default/grub.d), où GRUB_CMDLINE_LINUX s'ajoute à toutes les entrées et GRUB_CMDLINE_LINUX_DEFAULT aux entrées normales.
+    consigne: "Pour un diagnostic mémoire, le noyau doit démarrer avec le paramètre init_on_free=1. Un collègue l'a ajouté dans le menu de GRUB au dernier démarrage, et il a disparu depuis. Rends-le durable."
+    noyau:
+      grub_cfg: "BOOT_IMAGE=/boot/vmlinuz-6.12.118+deb13-cloud-amd64 root=PARTUUID=1593293c-a732-44cd-acdb-651f97532215 ro console=tty0 console=ttyS0,115200 earlyprintk=ttyS0,115200 consoleblank=0"
+      cmdline_courante: "BOOT_IMAGE=/boot/vmlinuz-6.12.118+deb13-cloud-amd64 root=PARTUUID=1593293c-a732-44cd-acdb-651f97532215 ro console=tty0 console=ttyS0,115200 earlyprintk=ttyS0,115200 consoleblank=0 init_on_free=1"
+    modifiable:
+      - {cible: /etc/default/grub, champs: [contenu]}
+      - {commandes: [update-grub, menu-grub, reboot]}
+    objectifs:
+      - {id: parametre, type: cmdline-contient, parametre: "init_on_free=1"}
+    indices:
+      - "Regarde d'où vient la ligne de commande du noyau à chaque démarrage, et ce qu'est devenue la modification faite dans le menu."
+      - "GRUB démarre à partir d'un fichier généré ; le fichier que l'on édite n'est que sa source."
+      - "Dans quel fichier source écrire le paramètre, sur quelle ligne, et quelle commande régénère ensuite la configuration lue par GRUB ?"
+    solution:
+      modifications:
+        /etc/default/grub:
+          contenu: |
+            GRUB_DEFAULT=0
+            GRUB_TIMEOUT=0
+            GRUB_DISTRIBUTOR=`( . /etc/os-release && echo ${NAME} )`
+            GRUB_CMDLINE_LINUX_DEFAULT=""
+            GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200 earlyprintk=ttyS0,115200 consoleblank=0 init_on_free=1"
+      commandes: [update-grub]
+    erreurs_typiques:
+      - nom: "menu de GRUB, encore une fois"
+        reponse: {commandes: ["menu-grub init_on_free=1", "reboot"]}
+        code: BOOT_CMDLINE
+        ou: {etape: chargeur}
+      - nom: "fichier source modifié, configuration non régénérée"
+        reponse:
+          modifications:
+            /etc/default/grub: {contenu: "GRUB_DEFAULT=0\nGRUB_TIMEOUT=0\nGRUB_DISTRIBUTOR=`( . /etc/os-release && echo ${NAME} )`\nGRUB_CMDLINE_LINUX_DEFAULT=\"\"\nGRUB_CMDLINE_LINUX=\"console=tty0 console=ttyS0,115200 earlyprintk=ttyS0,115200 consoleblank=0 init_on_free=1\"\n"}
+        code: BOOT_UPDATE_GRUB
+        ou: {etape: chargeur, fichier: /etc/default/grub}
+      - nom: "régénéré sans rien changer à la source"
+        reponse: {commandes: [update-grub]}
+        code: BOOT_CMDLINE
+        ou: {etape: chargeur}
+
+  - id: mode-secours
+    titre: "Le démarrage qui ne finit jamais"
+    type: demarrage
+    types_erreur: [cmdline, masque]
+    concept: |
+      Le paramètre systemd.unit= de la ligne de commande du noyau remplace, pour ce démarrage, la cible par défaut. systemd.unit=rescue.target démarre le strict minimum (montages locaux, une console root) sans les services : de quoi corriger une machine qu'un service empêche de démarrer. emergency.target va encore plus bas et ne monte même pas les systèmes de fichiers de fstab.
+
+      systemctl disable retire seulement les liens créés par [Install] : une unité tirée par une autre l'est encore. systemctl mask fait pointer l'unité vers /dev/null : plus personne ne peut la démarrer.
+    consigne: "Depuis l'installation du paquet qui fournit attente-nfs.service, la machine ne finit plus de démarrer et n'est joignable que par sa console. Démarre une fois en mode secours (édite le menu de GRUB puis redémarre), puis empêche définitivement ce service de démarrer et redémarre normalement."
+    noyau: {}
+    fichiers:
+      /usr/lib/systemd/system/attente-nfs.service: |
+        [Unit]
+        Description=Attente du partage NFS
+
+        [Service]
+        Type=oneshot
+        TimeoutStartSec=infinity
+        ExecStart=/srv/m12/attente-nfs
+
+        [Install]
+        WantedBy=multi-user.target
+      /etc/systemd/system/app.service: |
+        [Unit]
+        Description=Application
+        Wants=attente-nfs.service
+        After=attente-nfs.service
+
+        [Service]
+        ExecStart=/srv/m12/app
+
+        [Install]
+        WantedBy=multi-user.target
+    programmes:
+      /srv/m12/attente-nfs: {infini: true}
+      /srv/m12/app: {}
+    etat: {activees: [attente-nfs.service, app.service]}
+    modifiable:
+      - {commandes: [menu-grub, reboot, "systemctl mask", "systemctl disable", "systemctl stop", "systemctl status", "systemctl list-jobs", journalctl, "systemd-analyze critical-chain"]}
+    objectifs:
+      - {id: secours, type: mode-secours, libelle: "un démarrage atteint le mode secours"}
+      - {id: normal, type: atteint, cible: multi-user.target}
+    indices:
+      - "Regarde quelle unité le démarrage attend encore (systemctl list-jobs, systemd-analyze critical-chain), et qui la tire."
+      - "Un paramètre de la ligne de commande du noyau choisit, pour un seul démarrage, une autre cible que celle par défaut ; ensuite, retirer les liens d'activation ne suffit pas si une autre unité tire encore le service."
+      - "Quelle cible minimale demander dans le menu de GRUB, et quelle commande empêche toute unité de démarrer attente-nfs.service ?"
+    solution:
+      commandes: ["menu-grub systemd.unit=rescue.target", "reboot", "systemctl mask attente-nfs.service", "reboot"]
+    erreurs_typiques:
+      - nom: "service désactivé au lieu d'être masqué"
+        reponse: {commandes: ["menu-grub systemd.unit=rescue.target", "reboot", "systemctl disable attente-nfs.service", "reboot"]}
+        code: SD_DEMARRAGE_BLOQUE
+        objectif: normal
+      - nom: "masqué sans passer par le mode secours"
+        reponse: {commandes: ["systemctl mask attente-nfs.service", "reboot"]}
+        code: BOOT_SECOURS
+        objectif: secours
+      - nom: "mode d'urgence à la place du mode secours"
+        reponse: {commandes: ["menu-grub systemd.unit=emergency.target", "reboot", "systemctl mask attente-nfs.service", "reboot"]}
+        code: BOOT_SECOURS
+        objectif: secours
+      - nom: "paramètre sans le préfixe systemd."
+        reponse: {commandes: ["menu-grub unit=rescue.target", "reboot", "systemctl mask attente-nfs.service", "reboot"]}
+        code: BOOT_SECOURS
+        objectif: secours
+
+  - id: initramfs-oublie
+    titre: "Le nouveau contrôleur de disque"
+    type: demarrage
+    types_erreur: [initramfs-perime]
+    concept: |
+      Pour monter la racine, le noyau a besoin du pilote de son contrôleur de disque avant même de pouvoir lire le disque. Ce pilote vient de l'initramfs, une image chargée par GRUB avec le noyau. Sous Debian, initramfs-tools choisit les modules à y mettre selon MODULES= dans /etc/initramfs-tools/initramfs.conf (most : la plupart des pilotes de stockage ; dep : seulement ceux du matériel présent au moment de la génération), plus ceux listés dans /etc/initramfs-tools/modules. L'image est figée : un changement de configuration ne compte qu'après update-initramfs -u.
+    consigne: "La VM va être déplacée vers un hyperviseur où son disque racine sera vu derrière un contrôleur virtio_scsi. Prépare l'initramfs pour qu'elle redémarre sans tomber dans le shell de l'initramfs."
+    noyau:
+      materiel: {racine: {controleur: virtio_blk}, racine_apres_reboot: {controleur: virtio_scsi}}
+      initramfs: [virtio_blk]
+      modules_dispo: [virtio_blk, virtio_scsi]
+    fichiers:
+      /etc/initramfs-tools/initramfs.conf: |
+        MODULES=dep
+        BUSYBOX=auto
+        COMPRESS=zstd
+    modifiable:
+      - {cible: /etc/initramfs-tools/initramfs.conf, champs: [contenu]}
+      - {cible: /etc/initramfs-tools/modules, champs: [contenu]}
+      - {cible: /etc/modules-load.d/, champs: [contenu]}
+      - {commandes: [update-initramfs, lsmod, modprobe]}
+    objectifs:
+      - {id: demarre, type: atteint, cible: multi-user.target}
+    indices:
+      - "Regarde à quelle étape le démarrage s'arrête, et quels pilotes de stockage contient l'image chargée par GRUB."
+      - "L'image contient les modules choisis au moment de sa génération ; ce qui est chargé plus tard, par systemd, arrive après le montage de la racine."
+      - "Que faut-il changer pour que le pilote du nouveau contrôleur entre dans l'image, et que faut-il lancer ensuite ?"
+    solution:
+      modifications:
+        /etc/initramfs-tools/modules: {contenu: "virtio_scsi\n"}
+      commandes: ["update-initramfs -u"]
+    erreurs_typiques:
+      - nom: "liste changée, image non régénérée"
+        reponse:
+          modifications:
+            /etc/initramfs-tools/modules: {contenu: "virtio_scsi\n"}
+        code: BOOT_INITRAMFS
+        ou: {etape: initramfs}
+      - nom: "image régénérée sans changer la liste"
+        reponse: {commandes: ["update-initramfs -u"]}
+        code: BOOT_INITRAMFS
+        ou: {etape: initramfs}
+      - nom: "module chargé par systemd, trop tard"
+        reponse:
+          modifications:
+            /etc/modules-load.d/scsi.conf: {contenu: "virtio_scsi\n"}
+          commandes: ["update-initramfs -u"]
+        code: BOOT_INITRAMFS
+        ou: {etape: initramfs}
+      - nom: "module chargé à chaud seulement"
+        reponse: {commandes: ["modprobe virtio_scsi"]}
+        code: BOOT_INITRAMFS
+        ou: {etape: initramfs}

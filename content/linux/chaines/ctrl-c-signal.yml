@@ -1,0 +1,190 @@
+id: ctrl-c-signal
+titre: "Ctrl+C : de la touche au gestionnaire de signal"
+resume: "Ctrl+C n'est qu'un octet, 0x03. La discipline de ligne du terminal le reconnaît comme caractère d'interruption, le retire du flux et envoie SIGINT à tout le groupe de processus de premier plan. Chaque processus du groupe le reçoit au retour en espace utilisateur et suit sa disposition : gestionnaire, fin par défaut ou rien s'il l'ignore. Le shell récolte l'enfant et range 128 + 2 = 130 dans $?."
+verifie: "2026-12-04 dans la VM de labo (Debian 13, noyau 6.12, bash 5.2) : bash interactif dans un pseudo-terminal piloté par un petit programme Python qui écrit l'octet 0x03, observations par ps, stty et /proc/PID/status pendant que la commande tourne ; man 3 termios (ISIG, VINTR), man 7 credentials (groupe de premier plan), man 7 signal (remise au passage en espace utilisateur, dispositions), man 5 proc_pid_status (SigPnd, ShdPnd, SigIgn, SigCgt), man bash (128+N, commandes asynchrones sans contrôle des tâches)."
+colonnes:
+  - {id: terminal, titre: "Clavier et terminal", sous_titre: "un octet entre dans le pseudo-terminal"}
+  - {id: ldisc, titre: "Discipline de ligne", sous_titre: "le noyau interprète l'octet"}
+  - {id: groupe, titre: "Groupe de premier plan", sous_titre: "à qui va le signal"}
+  - {id: remise, titre: "Remise du signal", sous_titre: "en attente, puis remis"}
+  - {id: processus, titre: "Processus", sous_titre: "ce que fait la cible"}
+  - {id: shell, titre: "Shell", sous_titre: "récolte et code de sortie"}
+noeuds:
+  - id: touche
+    col: terminal
+    type: geste
+    titre: "Ctrl+C"
+    sous: "l'émulateur de terminal ou ssh envoie l'octet 0x03 (ETX)"
+    lignes:
+      - {k: "octet", v: "003 en octal, aucun signal à ce stade"}
+    voir: "stty -isig; od -An -c -N1; stty isig"
+    voir_options:
+      - {o: "stty -isig", d: "coupe l'interprétation des touches de signal, pour voir l'octet brut ; on tape Ctrl+C puis Entrée"}
+      - {o: "od -An -c -N1", d: "affiche le premier octet lu, sans adresse (-An), en caractère ou en octal (-c) : « 003 »"}
+      - {o: "stty isig", d: "rétablit le comportement normal"}
+  - id: pts
+    col: terminal
+    type: objet
+    titre: "Pseudo-terminal /dev/pts/0"
+    sous: "terminal de contrôle de la session du shell"
+    lignes:
+      - {k: "maître", v: "côté sshd ou émulateur de terminal, qui écrit l'octet"}
+      - {k: "esclave", v: "/dev/pts/0, entrée et sortie du shell et de ses tâches"}
+    voir: "tty\nps -o pid,sid,tty,comm -p $$"
+    voir_options:
+      - {o: "tty", d: "nom du terminal relié à l'entrée standard : « /dev/pts/0 »"}
+      - {o: "-o pid,sid,tty,comm -p $$", d: "le shell courant, sa session (SID) et son terminal de contrôle (colonne TT : pts/0)"}
+  - id: ldisc
+    col: ldisc
+    type: config
+    titre: "Discipline de ligne : ISIG et VINTR"
+    sous: "réglages termios du terminal"
+    lignes:
+      - {k: "ISIG", v: "actif : les caractères INTR, QUIT, SUSP produisent un signal"}
+      - {k: "VINTR", v: "intr = ^C : ce caractère envoie SIGINT et n'est pas transmis en entrée"}
+      - {k: "voisins", v: "quit = ^\\ (SIGQUIT), susp = ^Z (SIGTSTP)"}
+    voir: "stty -a | grep -o 'intr = [^;]*'\nstty -a | grep -oE -- '-?isig'"
+    voir_options:
+      - {o: "stty -a", d: "tous les réglages du terminal courant"}
+      - {o: "grep -o 'intr = [^;]*'", d: "isole le caractère d'interruption : « intr = ^C »"}
+      - {o: "grep -oE -- '-?isig'", d: "« isig » si les touches de signal sont actives, « -isig » si elles sont coupées"}
+  - id: groupe
+    col: groupe
+    type: objet
+    titre: "Groupe de processus de premier plan"
+    sous: "un seul par terminal : TPGID"
+    lignes:
+      - {k: "bash", v: "PID 21550, PGID 21550, état Ss (chef de session)"}
+      - {k: "sleep", v: "PID 21553, PGID 21553 = TPGID, état S+ (+ : premier plan)"}
+      - {k: "règle", v: "le shell met chaque tâche dans son propre groupe et donne le terminal à celle de premier plan"}
+    voir: "ps -o pid,ppid,pgid,sid,tpgid,stat,comm -t pts/0"
+    voir_options:
+      - {o: "-t pts/0", d: "les processus attachés à ce terminal (à lancer depuis un autre terminal pendant que la commande tourne)"}
+      - {o: "pgid, tpgid", d: "groupe du processus, et groupe de premier plan du terminal : ceux dont PGID = TPGID reçoivent le signal"}
+      - {o: "stat", d: "« + » : le processus est dans le groupe de premier plan"}
+  - id: sigint
+    col: groupe
+    type: paquet
+    titre: "SIGINT (signal 2)"
+    sous: "envoyé au groupe entier, pas à un seul PID"
+    lignes:
+      - {k: "action par défaut", v: "Term : fin du processus"}
+      - {k: "équivalent", v: "kill -INT -21553 (PGID négatif : tout le groupe)"}
+    voir: "kill -l INT"
+    voir_options:
+      - {o: "kill -l INT", d: "donne le numéro du signal : 2 ; c'est le n de 128 + n dans $?"}
+  - id: attente
+    col: remise
+    type: acteur
+    titre: "Signal en attente, puis remis"
+    sous: "vérifié au retour en espace utilisateur"
+    lignes:
+      - {k: "en attente", v: "un bit dans le masque des signaux pendants du processus"}
+      - {k: "remise", v: "au prochain passage noyau → espace utilisateur (fin d'appel système, reprise sur le processeur)"}
+      - {k: "sommeil", v: "sleep dort dans hrtimer_nanosleep : le signal le réveille"}
+    voir: "sleep 100 & P=$!; kill -STOP $P; sleep 0.1; kill -INT $P\ngrep -E '^State|ShdPnd' /proc/$P/status\nkill -CONT $P; sleep 0.1; wait $P; echo \"$?\""
+    voir_options:
+      - {o: "kill -STOP", d: "arrête le processus : un SIGINT envoyé ensuite reste en attente, visible (State: T (stopped))"}
+      - {o: "sleep 0.1", d: "laisse au processus le temps de s'arrêter vraiment : un SIGINT qui arrive avant le tue aussitôt ; le second laisse bash noter la reprise, sinon wait rend 147 (128 + SIGSTOP)"}
+      - {o: "ShdPnd", d: "signaux en attente pour tout le processus, en hexadécimal : « 0000000000000002 », le bit du signal 2"}
+      - {o: "kill -CONT; wait", d: "le processus repart, reçoit enfin le SIGINT et meurt : statut 130"}
+  - id: disposition
+    col: processus
+    type: config
+    titre: "Disposition de SIGINT"
+    sous: "défaut, ignoré ou intercepté"
+    lignes:
+      - {k: "SigIgn", v: "masque des signaux ignorés"}
+      - {k: "SigCgt", v: "masque des signaux interceptés par un gestionnaire"}
+      - {k: "sleep", v: "SigIgn 0, SigCgt 0 : action par défaut"}
+      - {k: "python3", v: "SigCgt 0000000000000002 : bit 1, donc SIGINT intercepté"}
+    voir: "grep -E 'SigIgn|SigCgt' /proc/PID/status"
+    voir_options:
+      - {o: "SigIgn, SigCgt", d: "masques en hexadécimal ; le bit n − 1 correspond au signal n : 0x2 pour SIGINT, 0x4 pour SIGQUIT"}
+  - id: gestionnaire
+    col: processus
+    type: acteur
+    titre: "Gestionnaire du programme"
+    sous: "exemple : Python lève KeyboardInterrupt"
+    lignes:
+      - {k: "fait", v: "nettoie, enregistre, ou choisit de continuer"}
+      - {k: "python3", v: "affiche « KeyboardInterrupt » puis meurt de SIGINT : $? = 130"}
+    voir: "python3 -c 'import time; time.sleep(100)'"
+    voir_options:
+      - {o: "python3 -c …", d: "on tape Ctrl+C : la trace se termine par « KeyboardInterrupt », puis echo $? donne 130"}
+  - id: fin-defaut
+    col: processus
+    type: acteur
+    titre: "Fin par défaut"
+    sous: "sans gestionnaire, le noyau termine le processus"
+    lignes:
+      - {k: "sleep", v: "aucun message : le terminal affiche seulement ^C"}
+      - {k: "statut", v: "« tué par le signal 2 », lu par le parent"}
+    voir: "sleep 100"
+    voir_options:
+      - {o: "sleep 100", d: "on tape Ctrl+C : l'invite revient aussitôt, sans message du programme"}
+  - id: shell
+    col: shell
+    type: acteur
+    titre: "bash récolte l'enfant"
+    sous: "bloqué dans wait pendant la tâche de premier plan"
+    lignes:
+      - {k: "pendant", v: "bash dort dans do_wait ; hors du groupe visé, il ne reçoit pas ce SIGINT"}
+      - {k: "après", v: "reprend le terminal et affiche l'invite"}
+    voir: "ps -o pid,stat,wchan:20,comm -t pts/0"
+    voir_options:
+      - {o: "wchan:20", d: "fonction du noyau où dort le processus : « do_wait » pour bash, « hrtimer_nanosleep » pour sleep"}
+  - id: statut
+    col: shell
+    type: objet
+    titre: "$? = 130"
+    sous: "128 + numéro du signal fatal"
+    lignes:
+      - {k: "130", v: "128 + 2, tué par SIGINT"}
+      - {k: "à comparer", v: "137 pour SIGKILL, 143 pour SIGTERM"}
+    voir: "sleep 100; echo \"$?\""
+    voir_options:
+      - {o: "echo \"$?\"", d: "après Ctrl+C : « 130 »"}
+liens:
+  - {de: touche, a: pts, type: envoie, etape: 1, label: "octet 0x03", recit: "La touche Ctrl+C produit un simple octet, 0x03, que l'émulateur de terminal ou sshd écrit du côté maître du pseudo-terminal."}
+  - {de: pts, a: ldisc, type: lit, etape: 2, label: "chaque octet passe par la discipline de ligne", recit: "Avant d'arriver au programme, chaque octet traverse la discipline de ligne du noyau, qui applique les réglages termios du terminal."}
+  - {de: ldisc, a: sigint, type: cree, etape: 3, label: "ISIG actif et octet = VINTR", recit: "ISIG est actif et l'octet est le caractère VINTR : la discipline de ligne ne le transmet pas en entrée ; elle génère SIGINT et affiche ^C."}
+  - {de: ldisc, a: groupe, type: lit, etape: 3, label: "groupe de premier plan du terminal", recit: "Le signal ne vise pas un PID : il vise le groupe de premier plan du terminal, celui que le shell a désigné en lançant la commande (TPGID)."}
+  - {de: sigint, a: attente, type: envoie, etape: 4, label: "à chaque processus du groupe", recit: "Chaque processus du groupe reçoit SIGINT, d'abord sous forme de signal en attente : un bit levé dans son masque des signaux pendants."}
+  - {de: attente, a: disposition, type: lit, etape: 5, label: "au retour en espace utilisateur", recit: "Au prochain passage du noyau vers l'espace utilisateur, ici le réveil de sleep, le noyau voit le signal pendant et consulte la disposition du processus pour SIGINT."}
+  - {de: disposition, a: gestionnaire, type: declenche, etape: 6, label: "intercepté : le gestionnaire s'exécute", recit: "Si le programme a installé un gestionnaire, le noyau le fait exécuter. Python, par exemple, en fait l'exception KeyboardInterrupt."}
+  - {de: disposition, a: fin-defaut, type: declenche, etape: 6, label: "défaut : Term", recit: "Sans gestionnaire, l'action par défaut de SIGINT s'applique : le noyau termine le processus. S'il l'ignore, il ne se passe rien."}
+  - {de: fin-defaut, a: shell, type: repond, etape: 7, label: "wait : « tué par le signal 2 »", recit: "Le processus mort devient zombie le temps que bash, bloqué dans wait, le récolte. Bash reprend le terminal et réaffiche l'invite."}
+  - {de: gestionnaire, a: shell, type: repond, etape: 7, label: "fin après le gestionnaire", recit: "Après son gestionnaire, Python se termine à son tour par SIGINT : bash le récolte de la même façon."}
+  - {de: shell, a: statut, type: cree, etape: 8, label: "128 + 2", recit: "Bash range 128 plus le numéro du signal fatal dans $? : 130. Un script peut ainsi distinguer une interruption d'une erreur."}
+pannes:
+  - id: signal-ignore
+    titre: "Une tâche de fond lancée par un script ignore SIGINT"
+    casse: ["noeud:disposition"]
+    aval: ["lien:disposition>fin-defaut", "lien:fin-defaut>shell"]
+    symptome: "Après Ctrl+C sur bash -c \"sleep 101 & wait\", l'invite revient ($? = 130) mais sleep tourne toujours, réadopté : « 21758 1 21757 S sleep » (PID, PPID, PGID, STAT)."
+    diagnostic: "ps -o pid,ppid,pgid,stat,comm -C sleep\ngrep SigIgn /proc/PID/status"
+    diagnostic_options:
+      - {o: "-C sleep", d: "le survivant : PPID 1, son parent est mort, mais il est resté dans le groupe 21757 qui a bien reçu SIGINT"}
+      - {o: "SigIgn", d: "« 0000000000000006 » : bits 1 et 2, SIGINT et SIGQUIT ignorés"}
+    explication: "Sans contrôle des tâches (un script, bash -c), bash fait ignorer SIGINT et SIGQUIT aux commandes lancées avec & (man bash, section SIGNALS). Le signal a bien été remis à tout le groupe : le bash du script est mort, sleep l'a ignoré. Une disposition « ignoré » se transmet à travers fork et execve ; on arrête ces processus par un autre signal (kill PID envoie SIGTERM), ou le script installe un trap qui les tue en partant."
+  - id: tache-de-fond
+    titre: "Une tâche lancée avec & ne reçoit pas Ctrl+C"
+    casse: ["lien:ldisc>groupe"]
+    aval: ["lien:sigint>attente"]
+    symptome: "Ctrl+C affiche ^C et une nouvelle invite, mais « jobs -l » montre toujours « [1]+ 21787 Running sleep 102 & »."
+    diagnostic: "ps -o pid,pgid,tpgid,stat,comm -t pts/0\njobs -l"
+    diagnostic_options:
+      - {o: "pgid, tpgid", d: "sleep a le PGID 21787, le terminal a pour groupe de premier plan 21786 (le shell) : sleep n'est pas visé"}
+      - {o: "stat", d: "« S » sans « + » pour sleep, « Ss+ » pour bash : c'est le shell qui est au premier plan"}
+      - {o: "jobs -l", d: "les tâches du shell avec leur PID et leur état"}
+    explication: "Dans un shell interactif, chaque tâche a son propre groupe ; une tâche lancée avec & reste en arrière-plan et le terminal garde le shell comme groupe de premier plan. Ctrl+C vise ce groupe seulement. Pour interrompre la tâche : fg puis Ctrl+C, ou kill -INT %1."
+  - id: isig-coupe
+    titre: "Le terminal n'interprète plus Ctrl+C"
+    casse: ["noeud:ldisc"]
+    aval: ["lien:ldisc>sigint", "lien:sigint>attente"]
+    symptome: "Ctrl+C affiche ^C mais la commande continue : sleep reste « S+ » au premier plan. Typique après stty -isig, ou quand un programme plein écran a planté sans restaurer le terminal."
+    diagnostic: "stty -a | grep -oE -- '-?isig'"
+    diagnostic_options:
+      - {o: "-?isig", d: "« -isig » : les touches de signal sont coupées ; l'octet 0x03 est passé au programme comme une donnée"}
+    explication: "VINTR n'est reconnu que si ISIG est actif (man 3 termios). Sans ISIG, l'octet 0x03 est une donnée ordinaire : aucun signal n'est généré. On rétablit avec stty isig, ou stty sane qui remet tous les réglages, puis on arrête la commande depuis un autre terminal (kill) si besoin."

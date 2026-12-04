@@ -1,0 +1,196 @@
+# Module M01 du simulateur Linux (linux-labo-programme.md, « M01 — Lire et calculer un mode »).
+# Format : theme/sim/linux/MODULES.md et ENGINE.md §10 à §12. La solution n'est jamais publiée.
+id: lire-calculer-mode
+numero: 1
+titre: "Lire et calculer un mode"
+resume: "Passer d'une chaîne ls -l à l'octal et retour, lire les bits spéciaux, appliquer un umask et dire qui a le droit de lire."
+exercices:
+  - id: neuf-bits
+    titre: "Les neuf bits"
+    type: calcul
+    types_erreur: [calcul-octal]
+    concept: |
+      Un mode de fichier tient sur neuf bits de droits, rangés en trois classes : le propriétaire, le groupe, puis les autres. Chaque classe a trois droits, lecture (r), écriture (w) et exécution (x).
+
+      En octal, chaque classe devient un chiffre : r vaut 4, w vaut 2, x vaut 1, et on additionne les droits présents. Le premier caractère de la chaîne de ls -l donne le type (- pour un fichier, d pour un répertoire) ; il ne compte pas dans le calcul.
+    consigne: "Écris chaque mode en octal, sur quatre chiffres (le premier vaut 0 tant qu'aucun bit spécial n'est posé)."
+    champs:
+      - {id: a, libelle: "a) -rwxr-x---", question: mode-octal, entree: {symbolique: "-rwxr-x---"}, saisie: octal}
+      - {id: b, libelle: "b) -rw-r--r--", question: mode-octal, entree: {symbolique: "-rw-r--r--"}, saisie: octal}
+      - {id: c, libelle: "c) -rwx--x--x", question: mode-octal, entree: {symbolique: "-rwx--x--x"}, saisie: octal}
+    indices:
+      - "Laisse de côté le premier caractère, puis découpe le reste en trois blocs de trois."
+      - "Dans un bloc, chaque lettre présente apporte son poids et chaque tiret ne vaut rien ; le premier bloc est celui du propriétaire."
+      - "Pour le bloc surligné, quelles lettres sont présentes, et quelle somme font leurs poids ?"
+    solution: {a: "0750", b: "0644", c: "0711"}
+    erreurs_typiques:
+      - {nom: "classes lues de droite à gauche", reponse: {a: "0057"}, code: CALC_OCTAL, ou: {id: a}}
+      - {nom: "x du groupe oublié", reponse: {a: "0740"}, code: CALC_OCTAL, ou: {id: a}}
+      - {nom: "poids inversés (r compté 1, x compté 4)", reponse: {b: "0311"}, code: CALC_OCTAL, ou: {id: b}}
+      - {nom: "x isolés oubliés", reponse: {c: "0700"}, code: CALC_OCTAL, ou: {id: c}}
+
+  - id: autre-sens
+    titre: "Dans l'autre sens"
+    type: calcul
+    types_erreur: [calcul-octal]
+    concept: |
+      Pour écrire un mode octal comme ls -l, on décompose chaque chiffre en somme de 4, 2 et 1 : 4 donne r, 2 donne w, 1 donne x, et un droit absent s'écrit avec un tiret. Les chiffres se lisent de gauche à droite : propriétaire, groupe, autres.
+
+      La chaîne commence par le type : - pour un fichier ordinaire, d pour un répertoire, l pour un lien symbolique.
+    consigne: "Écris chaque mode comme ls -l l'affiche, type compris (dix caractères)."
+    champs:
+      - {id: a, libelle: "a) fichier en 0640", question: mode-symbolique, entree: {octal: "0640", type: f}, saisie: texte}
+      - {id: b, libelle: "b) fichier en 0751", question: mode-symbolique, entree: {octal: "0751", type: f}, saisie: texte}
+      - {id: c, libelle: "c) répertoire en 0700", question: mode-symbolique, entree: {octal: "0700", type: d}, saisie: texte}
+    indices:
+      - "Commence par le caractère du type, puis écris un bloc de trois caractères par chiffre, dans l'ordre des chiffres."
+      - "Chaque chiffre se décompose en une somme de quatre, deux et un, qui donnent toujours r, w, x à la même place du bloc."
+      - "Pour la position surlignée, le chiffre de sa classe contient-il le poids de ce droit ?"
+    solution: {a: "-rw-r-----", b: "-rwxr-x--x", c: "drwx------"}
+    erreurs_typiques:
+      - {nom: "lecture donnée aux autres", reponse: {a: "-rw-r--r--"}, code: CALC_SYMBOLIQUE, ou: {id: a}}
+      - {nom: "r et w inversés dans le bloc", reponse: {a: "-wr-r-----"}, code: CALC_SYMBOLIQUE, ou: {id: a}}
+      - {nom: "dernier chiffre lu comme r-x", reponse: {b: "-rwxr-xr-x"}, code: CALC_SYMBOLIQUE, ou: {id: b}}
+      - {nom: "type du répertoire oublié", reponse: {c: "-rwx------"}, code: CALC_SYMBOLIQUE, ou: {id: c}}
+
+  - id: bits-speciaux
+    titre: "Les bits spéciaux"
+    type: calcul
+    types_erreur: [calcul-octal]
+    concept: |
+      Trois bits s'ajoutent devant les neuf bits de droits et forment le premier chiffre octal : setuid vaut 4, setgid vaut 2, sticky vaut 1. ls -l ne leur donne pas de colonne : il les montre à la place du x de la classe concernée (s pour setuid chez le propriétaire, s pour setgid dans le groupe, t pour sticky chez les autres).
+
+      La lettre est minuscule quand le x est aussi posé, majuscule (S, T) quand le bit spécial est posé sans x. Un S signale donc presque toujours une erreur : setuid sans droit d'exécution ne sert à rien.
+    consigne: "Écris chaque mode en octal sur quatre chiffres, bits spéciaux compris."
+    champs:
+      - {id: a, libelle: "a) -rwsr-xr-x", question: mode-octal, entree: {symbolique: "-rwsr-xr-x"}, saisie: octal}
+      - {id: b, libelle: "b) drwxrwsr-x", question: mode-octal, entree: {symbolique: "drwxrwsr-x"}, saisie: octal}
+      - {id: c, libelle: "c) drwxrwxrwt", question: mode-octal, entree: {symbolique: "drwxrwxrwt"}, saisie: octal}
+      - {id: d, libelle: "d) -rwSr--r--", question: mode-octal, entree: {symbolique: "-rwSr--r--"}, saisie: octal}
+    indices:
+      - "Regarde la troisième lettre de chaque bloc : c'est là que se cachent les bits spéciaux."
+      - "Une lettre s ou t vaut deux informations, le bit spécial et le x ; une majuscule ne porte que le bit spécial."
+      - "Dans quel bloc se trouve la lettre spéciale, quel bit du premier chiffre lui correspond, et le x de ce bloc est-il posé ?"
+    solution: {a: "4755", b: "2775", c: "1777", d: "4644"}
+    erreurs_typiques:
+      - {nom: "setuid oublié", reponse: {a: "0755"}, code: CALC_OCTAL, ou: {id: a}}
+      - {nom: "s du groupe lu comme setuid", reponse: {b: "4775"}, code: CALC_OCTAL, ou: {id: b}}
+      - {nom: "sticky oublié", reponse: {c: "0777"}, code: CALC_OCTAL, ou: {id: c}}
+      - {nom: "S majuscule compté avec un x", reponse: {d: "4744"}, code: CALC_OCTAL, ou: {id: d}}
+
+  - id: umask
+    titre: "umask"
+    type: calcul
+    oracle: true
+    types_erreur: [umask]
+    concept: |
+      À la création, un programme demande un mode : en général 0666 pour un fichier (touch, une redirection du shell) et 0777 pour un répertoire (mkdir). Le noyau retire ensuite tous les bits présents dans le umask du processus : mode obtenu = mode demandé ET NON umask.
+
+      C'est un masque, pas une soustraction. Les deux donnent le même résultat tant que le umask ne retire que des bits présents ; ils divergent dès que le umask contient un bit que la demande n'a pas, par exemple un x alors qu'un fichier est demandé sans x.
+    consigne: "Donne le mode obtenu, en octal sur quatre chiffres, pour chaque création."
+    champs:
+      - {id: a, libelle: "a) fichier (0666), umask 0022", question: umask-resultat, entree: {demande: "0666", umask: "0022"}, saisie: octal}
+      - {id: b, libelle: "b) répertoire (0777), umask 0022", question: umask-resultat, entree: {demande: "0777", umask: "0022"}, saisie: octal}
+      - {id: c, libelle: "c) fichier (0666), umask 0027", question: umask-resultat, entree: {demande: "0666", umask: "0027"}, saisie: octal}
+      - {id: d, libelle: "d) répertoire (0777), umask 0027", question: umask-resultat, entree: {demande: "0777", umask: "0027"}, saisie: octal}
+      - {id: e, libelle: "e) fichier (0666), umask 0077", question: umask-resultat, entree: {demande: "0666", umask: "0077"}, saisie: octal}
+      - {id: f, libelle: "f) répertoire (0777), umask 0077", question: umask-resultat, entree: {demande: "0777", umask: "0077"}, saisie: octal}
+      - {id: g, libelle: "g) fichier (0666), umask 0033", question: umask-resultat, entree: {demande: "0666", umask: "0033"}, saisie: octal}
+    indices:
+      - "Pars du mode demandé de la ligne surlignée, fichier ou répertoire, pas d'une valeur commune aux deux."
+      - "Le umask désigne des bits à éteindre : un bit déjà éteint dans la demande le reste, il ne se retire pas une deuxième fois."
+      - "Écris la demande et le umask en binaire, classe par classe : quels bits de la demande le umask éteint-il vraiment ?"
+    solution: {a: "0644", b: "0755", c: "0640", d: "0750", e: "0600", f: "0700", g: "0644"}
+    erreurs_typiques:
+      - {nom: "umask soustrait au lieu d'être masqué", reponse: {g: "0633"}, code: CALC_UMASK, ou: {id: g}}
+      - {nom: "soustraction chiffre à chiffre avec retenue", reponse: {c: "0637"}, code: CALC_UMASK, ou: {id: c}}
+      - {nom: "répertoire calculé depuis 0666", reponse: {b: "0644"}, code: CALC_UMASK, ou: {id: b}}
+      - {nom: "umask pris pour le mode obtenu", reponse: {f: "0077"}, code: CALC_UMASK, ou: {id: f}}
+
+  - id: qui-peut-lire
+    titre: "Qui peut lire ?"
+    type: calcul
+    oracle: true
+    types_erreur: [classe-prioritaire, bit-mode, groupe-manquant]
+    concept: |
+      Pour un utilisateur ordinaire, le noyau ne choisit qu'une seule classe, dans cet ordre : s'il est propriétaire du fichier, la classe propriétaire ; sinon, s'il est membre du groupe du fichier, la classe groupe ; sinon, la classe autres. Seuls les droits de cette classe comptent, même si une autre classe en accorde davantage.
+
+      root est d'abord jugé comme tout le monde, par sa classe ; quand elle refuse, la capability CAP_DAC_OVERRIDE lui accorde quand même la lecture et l'écriture (l'exécution exige au moins un bit x quelque part). Dans le labo, alice est membre du groupe dev, bob ne l'est pas.
+    consigne: "/srv/m01/note.txt appartient à alice, groupe dev, en mode 0064. Pour chaque ligne, réponds oui ou non."
+    visuel: {grille: "0064"}
+    systeme:
+      arbre:
+        - {chemin: /srv/m01, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m01/note.txt, type: f, mode: "0064", proprio: alice, groupe: dev, contenu: "budget 2027\n"}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+      - {id: bob, utilisateur: bob}
+      - {id: root, utilisateur: root}
+    champs:
+      - {id: alice-lit, libelle: "alice lit note.txt", question: acces, entree: {acteur: alice, op: lire, chemin: /srv/m01/note.txt}, saisie: ouinon}
+      - {id: bob-lit, libelle: "bob lit note.txt", question: acces, entree: {acteur: bob, op: lire, chemin: /srv/m01/note.txt}, saisie: ouinon}
+      - {id: root-ecrit, libelle: "root écrit dans note.txt", question: acces, entree: {acteur: root, op: ecrire, chemin: /srv/m01/note.txt}, saisie: ouinon}
+      - {id: bob-ecrit, libelle: "bob écrit dans note.txt", question: acces, entree: {acteur: bob, op: ecrire, chemin: /srv/m01/note.txt}, saisie: ouinon}
+    indices:
+      - "Pour chaque personne, commence par dire quelle classe du fichier s'applique à elle."
+      - "Une seule classe compte : la première qui correspond, dans l'ordre propriétaire, groupe, autres ; si elle refuse, root a encore ses capabilities."
+      - "Pour la ligne surlignée, quelle classe s'applique, et ses trois bits contiennent-ils le droit demandé ?"
+    solution: {alice-lit: "non", bob-lit: "oui", root-ecrit: "oui", bob-ecrit: "non"}
+    erreurs_typiques:
+      - {nom: "la propriétaire lit grâce au groupe", reponse: {alice-lit: "oui"}, code: FS_CLASSE_PRIORITAIRE, ou: {id: alice-lit, classe: proprietaire}}
+      - {nom: "les autres croient n'avoir rien", reponse: {bob-lit: "non"}, code: FS_ACCES_ACCORDE, ou: {id: bob-lit, classe: autres}}
+      - {nom: "root bloqué par le mode", reponse: {root-ecrit: "non"}, code: FS_ACCES_ACCORDE, ou: {id: root-ecrit, classe: capability}}
+      - {nom: "bob crédité des droits du groupe", reponse: {bob-ecrit: "oui"}, code: FS_GROUPE_MANQUANT, ou: {id: bob-ecrit}}
+
+  - id: choisir-mode
+    titre: "Choisir le mode"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [bit-mode, sticky, repertoire-non-inscriptible]
+    concept: |
+      Le moindre privilège consiste à donner à chaque classe exactement ce dont elle a besoin, et rien de plus. On part du besoin, on repère la classe qui s'applique à chaque personne, puis on pose les bits.
+
+      Deux règles servent ici. Un script s'exécute par son interpréteur, qui doit pouvoir le lire : il faut r et x. Dans un répertoire où tout le monde écrit, n'importe qui peut supprimer n'importe quel fichier, puisque supprimer dépend du répertoire ; le bit sticky réserve la suppression au propriétaire du fichier (ou du répertoire).
+    consigne: "Donne à deploy.sh, au répertoire depot et à la clé id_ed25519 le mode qui satisfait chaque besoin de la liste d'objectifs, sans aucun droit en trop."
+    systeme:
+      arbre:
+        - {chemin: /srv/m01, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m01/deploy.sh, type: f, mode: "0755", proprio: root, groupe: dev, interpreteur: /bin/sh, contenu: "#!/bin/sh\necho déploiement\n"}
+        - {chemin: /srv/m01/depot, type: d, mode: "0777", proprio: root, groupe: root}
+        - {chemin: /srv/m01/depot/bob.txt, type: f, mode: "0644", proprio: bob, groupe: bob}
+        - {chemin: /srv/m01/id_ed25519, type: f, mode: "0644", proprio: alice, groupe: alice, contenu: "clé privée\n"}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+      - {id: bob, utilisateur: bob}
+    modifiable:
+      - {cible: /srv/m01/deploy.sh, champs: [mode]}
+      - {cible: /srv/m01/depot, champs: [mode]}
+      - {cible: /srv/m01/id_ed25519, champs: [mode]}
+    objectifs:
+      - {id: alice-lance, libelle: "alice (groupe dev) lance deploy.sh", type: acces, acteur: alice, op: executer, chemin: /srv/m01/deploy.sh, attendu: ok}
+      - {id: bob-ne-lance-pas, libelle: "bob ne lance pas deploy.sh", type: acces, acteur: bob, op: executer, chemin: /srv/m01/deploy.sh, attendu: EACCES}
+      - {id: bob-ne-lit-pas, libelle: "bob ne lit pas deploy.sh", type: acces, acteur: bob, op: lire, chemin: /srv/m01/deploy.sh, attendu: EACCES}
+      - {id: alice-ne-modifie-pas, libelle: "alice ne modifie pas deploy.sh", type: acces, acteur: alice, op: ecrire, chemin: /srv/m01/deploy.sh, attendu: EACCES}
+      - {id: alice-depose, libelle: "alice crée un fichier dans depot", type: acces, acteur: alice, op: creer, chemin: /srv/m01/depot/alice.txt, attendu: ok}
+      - {id: alice-liste, libelle: "alice liste depot", type: acces, acteur: alice, op: lister, chemin: /srv/m01/depot, attendu: ok}
+      - {id: bob-depose, libelle: "bob crée un fichier dans depot", type: acces, acteur: bob, op: creer, chemin: /srv/m01/depot/bob2.txt, attendu: ok}
+      - {id: alice-epargne-bob, libelle: "alice ne supprime pas le fichier de bob", type: acces, acteur: alice, op: supprimer, chemin: /srv/m01/depot/bob.txt, attendu: EPERM}
+      - {id: alice-lit-cle, libelle: "alice lit sa clé", type: acces, acteur: alice, op: lire, chemin: /srv/m01/id_ed25519, attendu: ok}
+      - {id: cle-privee, libelle: "aucun droit sur la clé pour le groupe et les autres", type: mode-max, chemin: /srv/m01/id_ed25519, masque: "0600"}
+    indices:
+      - "Prends les objectifs en échec un par un : chacun nomme une personne et un fichier."
+      - "Pour cette personne, une seule classe du fichier s'applique ; pour supprimer ou créer, c'est le répertoire qui décide, et le bit sticky protège les fichiers des autres."
+      - "Quelle classe s'applique à cette personne sur cet élément, et quel bit lui manque ou lui est donné en trop ?"
+    solution:
+      modifications:
+        /srv/m01/deploy.sh: {mode: "0750"}
+        /srv/m01/depot: {mode: "1777"}
+        /srv/m01/id_ed25519: {mode: "0600"}
+    erreurs_typiques:
+      - {nom: "script sans droit pour le groupe", reponse: {modifications: {/srv/m01/deploy.sh: {mode: "0700"}, /srv/m01/depot: {mode: "1777"}, /srv/m01/id_ed25519: {mode: "0600"}}}, code: FS_BIT_MODE, objectif: alice-lance, ou: {classe: groupe}}
+      - {nom: "script lisible par les autres", reponse: {modifications: {/srv/m01/deploy.sh: {mode: "0754"}, /srv/m01/depot: {mode: "1777"}, /srv/m01/id_ed25519: {mode: "0600"}}}, code: FS_ACCES_TROP_LARGE, objectif: bob-ne-lit-pas, ou: {classe: autres}}
+      - {nom: "script modifiable par le groupe", reponse: {modifications: {/srv/m01/deploy.sh: {mode: "0770"}, /srv/m01/depot: {mode: "1777"}, /srv/m01/id_ed25519: {mode: "0600"}}}, code: FS_ACCES_TROP_LARGE, objectif: alice-ne-modifie-pas, ou: {classe: groupe}}
+      - {nom: "dépôt fermé en écriture", reponse: {modifications: {/srv/m01/deploy.sh: {mode: "0750"}, /srv/m01/depot: {mode: "0755"}, /srv/m01/id_ed25519: {mode: "0600"}}}, code: FS_PARENT_NON_INSCRIPTIBLE, objectif: alice-depose}
+      - {nom: "dépôt ouvert sans sticky", reponse: {modifications: {/srv/m01/deploy.sh: {mode: "0750"}, /srv/m01/depot: {mode: "0777"}, /srv/m01/id_ed25519: {mode: "0600"}}}, code: FS_ACCES_TROP_LARGE, objectif: alice-epargne-bob}
+      - {nom: "sticky sans lecture pour les autres", reponse: {modifications: {/srv/m01/deploy.sh: {mode: "0750"}, /srv/m01/depot: {mode: "1733"}, /srv/m01/id_ed25519: {mode: "0600"}}}, code: FS_BIT_MODE, objectif: alice-liste}
+      - {nom: "clé lisible par le groupe", reponse: {modifications: {/srv/m01/deploy.sh: {mode: "0750"}, /srv/m01/depot: {mode: "1777"}, /srv/m01/id_ed25519: {mode: "0640"}}}, code: FS_MODE_TROP_LARGE, objectif: cle-privee, ou: {classe: groupe}}

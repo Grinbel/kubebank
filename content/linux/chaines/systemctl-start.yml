@@ -1,0 +1,217 @@
+id: systemctl-start
+titre: "systemctl start : de la commande au service actif"
+resume: "systemctl start lch1-web envoie une requête à systemd (PID 1). systemd charge le fichier d'unité, crée un job et une transaction qui tire lch1-db par Requires= ; After= impose de démarrer la base d'abord. Pour chaque service, systemd crée un cgroup, forke puis exécute ExecStart= ; avec Type=exec, l'unité est démarrée dès que execve() a réussi. Le service passe active (running) et tout est noté dans le journal."
+verifie: "2026-12-04 dans un clone jetable de la VM de labo (Debian 13, systemd 257) : unités lch1-db et lch1-web écrites dans /etc/systemd/system du clone, pannes posées par des fichiers de surcharge (drop-ins) ; sorties de systemctl, list-jobs, systemd-cgls, journalctl et strace recopiées ; man systemctl(1), systemd.unit(5) (Requires=, After=, StartLimitIntervalSec=), systemd.service(5) (Type=, Restart=, TimeoutStartSec=), systemd.exec(5) (codes de sortie), systemd-system.conf(5)."
+colonnes:
+  - {id: cmd, titre: "Commande", sous_titre: "l'administrateur demande"}
+  - {id: job, titre: "PID 1 : job et transaction", sous_titre: "systemd décide quoi faire"}
+  - {id: deps, titre: "Dépendances", sous_titre: "ce qui est tiré, dans quel ordre"}
+  - {id: exec, titre: "Exécution", sous_titre: "cgroup, fork, execve"}
+  - {id: pret, titre: "Prêt", sous_titre: "l'unité devient active"}
+noeuds:
+  - id: cmd
+    col: cmd
+    type: geste
+    titre: "sudo systemctl start lch1-web"
+    sous: "bloque jusqu'à la fin du job"
+    lignes:
+      - {k: "succès", v: "rien ne s'affiche, code 0"}
+      - {k: "échec", v: "« Job for lch1-web.service failed because … », code 1"}
+      - {k: "--no-block", v: "rend la main sans attendre"}
+    voir: "sudo systemctl start lch1-web; echo \"$?\""
+    voir_options:
+      - {o: "start", d: "demande le démarrage de l'unité et de ce qu'elle exige ; le suffixe .service peut s'omettre"}
+      - {o: "echo \"$?\"", d: "0 si le job a abouti, 1 sinon"}
+  - id: bus
+    col: cmd
+    type: paquet
+    titre: "Requête à PID 1"
+    sous: "méthode StartUnit de l'API D-Bus de systemd"
+    lignes:
+      - {k: "en root", v: "socket directe /run/systemd/private"}
+      - {k: "sinon", v: "bus système /run/dbus/system_bus_socket, puis polkit"}
+    voir: "sudo strace -e trace=connect systemctl is-active lch1-db"
+    voir_options:
+      - {o: "strace -e trace=connect", d: "montre la socket ouverte par systemctl : « connect(3, {sa_family=AF_UNIX, sun_path=\"/run/systemd/private\"}, 23) = 0 » en root ; sans sudo, « /run/dbus/system_bus_socket »"}
+  - id: config
+    col: job
+    type: config
+    titre: "Fichier d'unité chargé"
+    sous: "/etc/systemd/system/lch1-web.service"
+    lignes:
+      - {k: "[Unit]", v: "Requires=lch1-db.service, After=lch1-db.service"}
+      - {k: "[Service]", v: "Type=exec, ExecStart=/usr/bin/python3 -m http.server 8080 …"}
+      - {k: "modifié ?", v: "systemctl daemon-reload, sinon une unité encore chargée garde l'ancienne version"}
+    voir: "systemctl cat lch1-web"
+    voir_options:
+      - {o: "cat", d: "affiche le fichier d'unité tel qu'il est sur le disque, suivi de ses fichiers de surcharge (drop-ins), chacun précédé de son chemin en commentaire ; si le disque a changé depuis le chargement, un commentaire prévient « the version systemd has loaded is outdated »"}
+  - id: job
+    col: job
+    type: objet
+    titre: "Jobs"
+    sous: "une file de travaux dans PID 1"
+    lignes:
+      - {k: "lch1-db", v: "start running"}
+      - {k: "lch1-web", v: "start waiting (attend la base, à cause de After=)"}
+    voir: "sudo systemctl start --no-block lch1-web; systemctl list-jobs"
+    voir_options:
+      - {o: "--no-block", d: "n'attend pas la fin : on peut regarder les jobs pendant qu'ils tournent"}
+      - {o: "list-jobs", d: "« 1320 lch1-web.service start waiting », « 1321 lch1-db.service start running » ; la base a un ExecStartPre=/usr/bin/sleep 3 pour laisser le temps de voir"}
+  - id: transaction
+    col: deps
+    type: acteur
+    titre: "Transaction : unités tirées"
+    sous: "Wants=, Requires=, BindsTo=…"
+    lignes:
+      - {k: "Requires=", v: "lch1-db est démarrée avec lch1-web ; son échec fait échouer web, si After= est posé"}
+      - {k: "Wants=", v: "même chose, sans propager l'échec"}
+      - {k: "seule", v: "aucune de ces directives ne fixe l'ordre"}
+    voir: "systemctl list-dependencies lch1-web"
+    voir_options:
+      - {o: "list-dependencies", d: "l'arbre des unités que lch1-web tire (Requires=, Wants=…) : lch1-db.service, system.slice, sysinit.target…"}
+  - id: ordre
+    col: deps
+    type: acteur
+    titre: "Ordre : After= et Before="
+    sous: "indépendant des dépendances"
+    lignes:
+      - {k: "After=lch1-db", v: "web attend que le job de db soit terminé"}
+      - {k: "sans After=", v: "les deux démarrent en même temps"}
+    voir: "systemctl list-dependencies --after lch1-web"
+    voir_options:
+      - {o: "--after", d: "les unités qui doivent avoir fini de démarrer avant lch1-web : lch1-db.service, system.slice, systemd-journald.socket, basic.target…"}
+  - id: db
+    col: deps
+    type: objet
+    titre: "lch1-db.service"
+    sous: "la dépendance, démarrée d'abord"
+    lignes:
+      - {k: "ExecStartPre", v: "/usr/bin/sleep 3"}
+      - {k: "ExecStart", v: "/usr/bin/sleep infinity"}
+    voir: "systemctl status lch1-db"
+    voir_options:
+      - {o: "status", d: "état, processus, et dernières lignes du journal de l'unité"}
+  - id: cgroup
+    col: exec
+    type: objet
+    titre: "cgroup du service"
+    sous: "/system.slice/lch1-web.service"
+    lignes:
+      - {k: "contient", v: "tous les processus du service, même ceux qu'il forke"}
+      - {k: "sert à", v: "limites (MemoryMax=…), comptes, arrêt complet"}
+    voir: "systemd-cgls -u lch1-web.service"
+    voir_options:
+      - {o: "-u lch1-web.service", d: "l'arbre du cgroup de l'unité : « └─936 /usr/bin/python3 -m http.server 8080 --directory /srv/lch1/www »"}
+  - id: fork
+    col: exec
+    type: acteur
+    titre: "fork() par PID 1"
+    sous: "l'enfant prépare l'environnement d'exécution"
+    lignes:
+      - {k: "applique", v: "User=, cgroup, limites, répertoire, variables, descripteurs"}
+      - {k: "étape en échec", v: "code 2xx : 203 = EXEC, 217 = USER, 200 = CHDIR…"}
+    voir: "systemctl show -p MainPID,ExecMainStartTimestamp lch1-web"
+    voir_options:
+      - {o: "MainPID", d: "le PID du processus principal, celui que systemd surveille"}
+      - {o: "ExecMainStartTimestamp", d: "l'instant où il a été lancé"}
+  - id: exec
+    col: exec
+    type: acteur
+    titre: "execve(ExecStart=)"
+    sous: "/usr/bin/python3 -m http.server 8080"
+    lignes:
+      - {k: "chemin", v: "absolu, ou cherché dans un PATH fixe de systemd"}
+      - {k: "échoue", v: "status=203/EXEC, « Failed at step EXEC spawning … »"}
+    voir: "ps -o pid,ppid,cmd -p $(systemctl show -p MainPID --value lch1-web)"
+    voir_options:
+      - {o: "show -p MainPID --value", d: "le PID principal seul, sans « MainPID= »"}
+      - {o: "ps -o pid,ppid,cmd", d: "son parent est le PID 1 et sa commande celle d'ExecStart="}
+  - id: type
+    col: pret
+    type: config
+    titre: "Type= : quand le service est-il prêt ?"
+    sous: "Type=exec ici"
+    lignes:
+      - {k: "simple", v: "prêt juste après fork(), avant execve()"}
+      - {k: "exec", v: "prêt quand execve() a réussi"}
+      - {k: "notify", v: "prêt quand le service envoie READY=1 (sd_notify)"}
+      - {k: "délai", v: "TimeoutStartSec=, 90 s par défaut"}
+    voir: "systemctl show -p Type,TimeoutStartUSec lch1-web"
+    voir_options:
+      - {o: "-p Type,TimeoutStartUSec", d: "le type effectif (Type=exec) et le délai de démarrage (TimeoutStartUSec=1min 30s par défaut)"}
+  - id: actif
+    col: pret
+    type: objet
+    titre: "active (running)"
+    sous: "le job est terminé, systemctl rend la main"
+    lignes:
+      - {k: "ActiveState", v: "active"}
+      - {k: "SubState", v: "running"}
+    voir: "systemctl show -p ActiveState,SubState,MainPID lch1-web\ncurl -s localhost:8080/"
+    voir_options:
+      - {o: "show -p …", d: "« ActiveState=active », « SubState=running », « MainPID=936 »"}
+      - {o: "curl -s localhost:8080/", d: "le service répond : « bonjour »"}
+  - id: journal
+    col: pret
+    type: objet
+    titre: "Journal des deux unités"
+    sous: "journald, champ _SYSTEMD_UNIT"
+    lignes:
+      - {k: "09:09:40", v: "Starting lch1-db.service…"}
+      - {k: "09:09:43", v: "Started lch1-db, puis Starting et Started lch1-web"}
+    voir: "journalctl -u lch1-web -u lch1-db -b"
+    voir_options:
+      - {o: "-u lch1-web -u lch1-db", d: "les messages des deux unités, mêlés dans l'ordre du temps : la base démarre en 3 s, le web seulement ensuite"}
+      - {o: "-b", d: "depuis le démarrage en cours"}
+liens:
+  - {de: cmd, a: bus, type: envoie, etape: 1, label: "StartUnit(\"lch1-web.service\")", recit: "systemctl ne démarre rien lui-même : il demande à systemd, le PID 1, d'appeler la méthode StartUnit. En root, il passe par la socket directe /run/systemd/private."}
+  - {de: bus, a: config, type: lit, etape: 2, label: "unité chargée", recit: "Si l'unité n'est pas en mémoire (systemd décharge les unités inutilisées : « Unit lch1-web.service not loaded »), il lit son fichier maintenant ; si elle l'est, il travaille sur la version chargée au démarrage ou au dernier daemon-reload, pas sur le fichier modifié depuis (systemctl prévient alors « changed on disk. Run 'systemctl daemon-reload' »)."}
+  - {de: bus, a: job, type: cree, etape: 2, label: "job start", recit: "systemd crée un job « start » pour lch1-web : c'est la fin de ce job que systemctl attend."}
+  - {de: job, a: transaction, type: declenche, etape: 3, label: "Requires= : tire lch1-db", recit: "La transaction ajoute les unités exigées : Requires=lch1-db.service ajoute un job start pour la base."}
+  - {de: transaction, a: ordre, type: lit, etape: 4, label: "After=lch1-db", recit: "systemd ordonne ensuite les jobs selon After= et Before= : web attend la fin du démarrage de db (list-jobs montre web « waiting », db « running »)."}
+  - {de: ordre, a: db, type: declenche, etape: 5, label: "db d'abord", recit: "La base démarre : ExecStartPre=/usr/bin/sleep 3, puis ExecStart. Trois secondes plus tard, son job est terminé."}
+  - {de: ordre, a: cgroup, type: cree, etape: 6, label: "puis web : son cgroup", recit: "Le job de web peut avancer : systemd crée le cgroup /system.slice/lch1-web.service, où vivront tous ses processus."}
+  - {de: cgroup, a: fork, type: declenche, etape: 7, label: "fork() par PID 1", recit: "PID 1 forke ; l'enfant entre dans le cgroup et applique l'environnement d'exécution : utilisateur, limites, répertoire, variables."}
+  - {de: fork, a: exec, type: declenche, etape: 7, label: "execve(ExecStart=)", recit: "L'enfant exécute la commande d'ExecStart= ; son PID devient le MainPID du service."}
+  - {de: exec, a: type, type: lit, etape: 8, label: "Type=exec : execve a réussi", recit: "Avec Type=exec, systemd considère le service démarré dès que execve() a réussi. Avec Type=notify, il attendrait un message READY=1 du service."}
+  - {de: type, a: actif, type: declenche, etape: 9, label: "job terminé", recit: "Le job est terminé : l'unité passe active (running) et systemctl rend la main avec le code 0."}
+  - {de: actif, a: journal, type: cree, etape: 10, label: "Starting… Started…", recit: "Chaque étape a été écrite dans le journal, rattachée à l'unité : journalctl -u la retrouve."}
+pannes:
+  - id: dependance-echoue
+    titre: "La dépendance échoue"
+    casse: ["noeud:db"]
+    symptome: "A dependency job for lch1-web.service failed. See 'journalctl -xe' for details. — code 1, et lch1-web reste « inactive (dead) »."
+    diagnostic: "systemctl status lch1-db\njournalctl -u lch1-web -b"
+    diagnostic_options:
+      - {o: "status lch1-db", d: "la vraie cause est chez la dépendance : « Active: failed (Result: exit-code) », « Process: 1125 ExecStartPre=/usr/bin/false (code=exited, status=1/FAILURE) »"}
+      - {o: "journalctl -u lch1-web", d: "côté web : « Dependency failed for lch1-web.service » et « Job lch1-web.service/start failed with result 'dependency' »"}
+    explication: "Requires= avec After= : si le job de démarrage de la base échoue, celui du web est annulé avec le résultat « dependency », et web ne démarre jamais. On cherche la panne dans l'unité exigée, pas dans web. Piège relevé dans le labo : si la base démarre puis meurt juste après (ExecStart=/usr/bin/false avec Type=exec), son job a réussi et web reste actif ; Requires= ne propage pas une sortie spontanée, il faut BindsTo= pour cela."
+  - id: exec-introuvable
+    titre: "La commande d'ExecStart= est introuvable"
+    casse: ["lien:fork>exec"]
+    symptome: "Job for lch1-web.service failed because the control process exited with error code. — systemctl status montre « Main PID: 1234 (code=exited, status=203/EXEC) »."
+    diagnostic: "systemctl status lch1-web\njournalctl -u lch1-web -b\nsystemctl cat lch1-web"
+    diagnostic_options:
+      - {o: "status", d: "status=203/EXEC : l'échec a eu lieu à l'étape execve(), avant que le programme ne tourne"}
+      - {o: "journalctl -u", d: "la cause exacte : « (pyhton3)[1234]: lch1-web.service: Failed at step EXEC spawning /usr/bin/pyhton3: No such file or directory »"}
+      - {o: "cat", d: "retrouve la ligne ExecStart= fautive, ici dans un fichier de surcharge"}
+    explication: "Les codes 200 à 243 sont propres à systemd : ils disent à quelle étape de la préparation l'enfant a échoué (systemd.exec(5), « Process Exit Codes »). 203/EXEC : execve() a échoué, programme absent (ici une faute de frappe, pyhton3), non exécutable ou interpréteur manquant. Avec Type=exec, systemctl start le signale tout de suite ; avec Type=simple, il aurait répondu succès et l'unité aurait échoué juste après."
+  - id: type-faux
+    titre: "Type=notify pour un programme qui ne notifie pas"
+    casse: ["lien:exec>type"]
+    symptome: "systemctl start reste bloqué, puis : « Job for lch1-web.service failed because a timeout was exceeded. » (au bout de 5 s ici, 90 s par défaut). Le journal dit « start operation timed out. Terminating. »"
+    diagnostic: "systemctl show -p Type,TimeoutStartUSec,NotifyAccess lch1-web\njournalctl -u lch1-web -b"
+    diagnostic_options:
+      - {o: "show -p Type,TimeoutStartUSec,NotifyAccess", d: "Type=notify, TimeoutStartUSec=5s, NotifyAccess=main : systemd attend READY=1 du processus principal"}
+      - {o: "journalctl -u", d: "« start operation timed out. Terminating. », puis « Failed with result 'timeout' » : le programme tournait, mais n'a jamais dit qu'il était prêt"}
+    explication: "Le serveur tournait (il répondait même), mais avec Type=notify systemd attend un message READY=1 envoyé par sd_notify(). python3 -m http.server n'en envoie pas : au bout de TimeoutStartSec=, systemd le tue (signal=TERM) et marque l'unité « timeout ». Le Type= doit décrire le comportement réel du programme : exec ou simple pour un programme qui ne notifie pas, forking pour un démon qui se détache."
+  - id: limite-redemarrage
+    titre: "Trop de redémarrages en trop peu de temps"
+    casse: ["noeud:job"]
+    symptome: "Avec Restart=always et un programme qui meurt aussitôt : « Scheduled restart job, restart counter is at 5. », puis « Start request repeated too quickly. » et l'unité reste failed. Un nouveau systemctl start échoue aussitôt."
+    diagnostic: "systemctl show -p NRestarts,Result,StartLimitBurst,StartLimitIntervalUSec,RestartUSec lch1-web\njournalctl -u lch1-web -b"
+    diagnostic_options:
+      - {o: "NRestarts,Result", d: "NRestarts=5, Result=exit-code : cinq redémarrages automatiques, tous en échec"}
+      - {o: "StartLimitBurst,StartLimitIntervalUSec", d: "StartLimitBurst=5, StartLimitIntervalUSec=10s : au plus 5 démarrages en 10 s (valeurs par défaut de systemd-system.conf)"}
+      - {o: "RestartUSec", d: "RestartUSec=100ms : délai entre deux redémarrages, si court que la limite est atteinte en moins d'une seconde"}
+    explication: "Restart= relance le service, mais la limite de démarrage arrête la boucle : plus de StartLimitBurst= démarrages dans StartLimitIntervalSec=, et systemd refuse. Il faut d'abord corriger la cause de la mort (le journal donne le code de sortie, ici 3), puis effacer le compteur avec systemctl reset-failed lch1-web avant de relancer. Un RestartSec= de quelques secondes évite d'épuiser la limite sur une panne passagère."

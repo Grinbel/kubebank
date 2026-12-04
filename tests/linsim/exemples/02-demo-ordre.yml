@@ -1,0 +1,44 @@
+# Module d'exemple du moteur Linux (tests/linsim) : un exercice « ordre » avec preuve moteur.
+id: demo-ordre
+numero: 2
+titre: "Exemple : la vie d'un enfant"
+resume: "Exemple de référence du type ordre pour le moteur Linux."
+exercices:
+  - id: fork-exec-wait
+    titre: "fork, exec, exit, wait"
+    type: ordre
+    types_erreur: [position]
+    concept: |
+      Un enfant naît par fork, change de programme par execve, se termine, puis reste zombie jusqu'à ce que son parent récupère son statut.
+    consigne: "Range les étapes dans l'ordre où elles se produisent."
+    elements:
+      - {id: recolte, libelle: "Le parent récupère le statut"}
+      - {id: exec, libelle: "L'enfant exécute un autre programme"}
+      - {id: fork, libelle: "Le parent crée l'enfant"}
+      - {id: exit, libelle: "L'enfant se termine"}
+    rendu: liste
+    indices:
+      - "Chaque étape a besoin d'un processus qui existe déjà."
+      - "Le statut n'existe qu'une fois l'enfant terminé."
+      - "Qu'est-ce qui doit exister avant qu'on puisse changer de programme ?"
+    solution: [fork, exec, exit, recolte]
+    preuve_moteur:
+      scenario:
+        depart:
+          pid_base: 1000
+          processus:
+            - {pid: 1, comm: systemd, recolte: true}
+            - {pid: 900, ppid: 1, comm: prog}
+        programme:
+          - {t: 1, pid: 900, action: fork}
+          - {t: 2, pid: 1000, action: exec, comm: worker}
+          - {t: 3, pid: 1000, action: exit, code: 0}
+          - {t: 4, pid: 900, action: wait, cible: 1000}
+      evenements:
+        fork: {liste: fork, enfant: 1000}
+        exec: {liste: exec, pid: 1000}
+        exit: {liste: fin, pid: 1000}
+        recolte: {liste: recolte, pid: 1000}
+    erreurs_typiques:
+      - {nom: "exec avant fork", reponse: [exec, fork, exit, recolte], code: ORDRE_FAUX}
+      - {nom: "récolte avant la fin", reponse: [fork, exec, recolte, exit], code: ORDRE_FAUX}

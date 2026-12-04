@@ -1,0 +1,263 @@
+# Module du simulateur Linux : performance, load average, méthode USE, outils (programme M14). Rédigé le 2026-12-04 (lmod5).
+# Relevés de la VM de labo (Debian 13, noyau 6.12.118, procps-ng 4.0.4, sysstat 12.7.5, strace 6.13) faits dans le clone
+# sb-linux-lmod5 : voir le compte rendu lmod5.
+id: performance
+numero: 14
+titre: "Performance : load, USE, outils"
+resume: "Lire une charge par CPU, séparer utilisation et saturation, ne pas se laisser tromper par %util ni par le temps volé, et suivre un service à la trace avec strace."
+exercices:
+  - id: charge-par-cpu
+    titre: "Charge par CPU"
+    type: calcul
+    types_erreur: [load-par-cpu]
+    concept: |
+      Le load average est le nombre moyen de tâches qui veulent un CPU (état R) ou attendent une entrée-sortie en sommeil ininterruptible (état D), en moyennes glissantes sur 1, 5 et 15 minutes. Il ne se juge qu'au regard du nombre de CPU (nproc) : 8 de charge sature une machine à 4 CPU et laisse à l'aise une machine à 32.
+
+      Au-dessus de 1 par CPU, des tâches attendent leur tour (ou une entrée-sortie) ; en dessous, il reste de la marge.
+    consigne: "Pour trois machines, rapporte la charge sur 1 minute au nombre de CPU, puis dis laquelle est saturée."
+    champs:
+      - {id: a, libelle: "Machine A : « load average: 3.20, 2.90, 2.75 », nproc 4. Charge par CPU", question: charge-par-cpu, entree: {load: 3.2, cpus: 4}, saisie: nombre}
+      - {id: b, libelle: "Machine B : « load average: 12.50, 11.80, 10.20 », nproc 16. Charge par CPU", question: charge-par-cpu, entree: {load: 12.5, cpus: 16}, saisie: nombre}
+      - {id: c, libelle: "Machine C : « load average: 3.00, 2.95, 2.60 », nproc 1. Charge par CPU", question: charge-par-cpu, entree: {load: 3, cpus: 1}, saisie: nombre}
+      - {id: saturee, libelle: "Quelle machine est saturée ?", question: libre, saisie: choix, choix: [A, B, C], code_erreur: PERF_LOAD_PAR_CPU}
+    indices:
+      - "Une charge ne se lit pas seule : regarde le nombre de CPU de chaque machine."
+      - "On divise la charge par le nombre de CPU ; au-dessus de 1, des tâches attendent."
+      - "Laquelle des trois a plus de tâches qui veulent tourner que de processeurs pour les servir ?"
+    solution: {a: "0.8", b: "0.78", c: "3", saturee: C}
+    erreurs_typiques:
+      - {nom: "charge brute recopiée", reponse: {a: "0.8", b: "0.78", c: "3", saturee: B}, code: PERF_LOAD_PAR_CPU, ou: {id: saturee}}
+      - {nom: "charge non divisée", reponse: {a: "3.2", b: "0.78", c: "3", saturee: C}, code: PERF_LOAD_PAR_CPU, ou: {id: a}}
+      - {nom: "nproc multiplié", reponse: {a: "0.8", b: "200", c: "3", saturee: C}, code: PERF_LOAD_PAR_CPU, ou: {id: b}}
+
+  - id: d-ou-r
+    titre: "D ou R ?"
+    type: panne
+    oracle: true
+    types_erreur: [load-d-state, saturation-vs-utilisation]
+    concept: |
+      Le load average additionne deux familles de tâches que vmstat sépare : la colonne r compte les tâches exécutables, qui tournent ou attendent un CPU ; la colonne b celles qui sont en sommeil ininterruptible (D), presque toujours une entrée-sortie. Les colonnes cpu disent ce que font les CPU : us et sy du calcul, id du repos, wa du repos pendant qu'une entrée-sortie est en cours.
+
+      Relevé dans un clone de la VM de labo (2 CPU) : quatre boucles de calcul → vmstat « r 4 b 0 », « us 100 id 0 wa 0 » ; quatre lectures bloquées sur un device-mapper suspendu → « r 0 b 4 », « us 0 id 0 wa 100 ». Dans les deux cas, la charge monte.
+    consigne: "La charge de cette machine monte depuis le lancement du calcul de nuit. Lis les outils et dis quelle ressource est en cause et pourquoi ; ne change rien."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}]
+      ressources:
+        machine: {ram: 2G, cpus: 2}
+        cgroups:
+          - {chemin: system.slice/calcul.service}
+        processus:
+          - {pid: 2501, comm: calcul, cgroup: system.slice/calcul.service, charge: {cpu: 4, threads: 4, anon: 150M}}
+        duree: 300
+    outils: [uptime, vmstat, top, ps]
+    diagnostic:
+      objets: ["ressource:cpu", "ressource:disque", "ressource:memoire"]
+      causes:
+        - {id: taches-r, libelle: "Plus de tâches exécutables que de CPU"}
+        - {id: taches-d, libelle: "Des tâches attendent une entrée-sortie en sommeil ininterruptible"}
+        - {id: swap, libelle: "La machine échange sa mémoire avec le swap"}
+      piste: {outil: vmstat}
+    objectifs:
+      - {id: rien-arrete, type: survit, pid: 2501}
+    indices:
+      - "Lis les colonnes r et b de vmstat, puis us, id et wa."
+      - "La charge compte à la fois les tâches qui veulent un CPU et celles qui attendent une entrée-sortie ; vmstat les sépare."
+      - "Laquelle des deux colonnes de tâches dépasse le nombre de CPU, et que font alors les CPU ?"
+    solution:
+      diagnostic: {objet: "ressource:cpu", cause: taches-r}
+    erreurs_typiques:
+      - {nom: "charge haute, donc disque", reponse: {diagnostic: {objet: "ressource:disque", cause: taches-d}}, code: PANNE_DIAGNOSTIC, ou: {outil: vmstat}}
+      - {nom: "bonne ressource, mauvaise raison", reponse: {diagnostic: {objet: "ressource:cpu", cause: taches-d}}, code: PANNE_DIAGNOSTIC, ou: {outil: vmstat}}
+      - {nom: "mémoire accusée", reponse: {diagnostic: {objet: "ressource:memoire", cause: swap}}, code: PANNE_DIAGNOSTIC, ou: {outil: vmstat}}
+
+  - id: tableau-use
+    titre: "Le tableau USE"
+    type: calcul
+    types_erreur: [saturation-vs-utilisation]
+    concept: |
+      La méthode USE (Brendan Gregg) passe chaque ressource au crible de trois questions : Utilisation (quelle part du temps la ressource est-elle occupée ?), Saturation (combien de travail attend en plus ?), Erreurs (combien d'opérations ont échoué ?). Une ressource peut être utilisée à 100 % sans file d'attente, et saturée alors que son utilisation moyenne paraît modeste.
+    consigne: "Range chaque mesure dans la colonne du tableau USE qu'elle renseigne."
+    champs:
+      - {id: util, libelle: "%util de iostat -x", question: libre, saisie: choix, choix: [[U, "Utilisation"], [S, "Saturation"], [E, "Erreurs"]], code_erreur: PERF_USE}
+      - {id: aqu, libelle: "aqu-sz de iostat -x (longueur moyenne de la file du périphérique)", question: libre, saisie: choix, choix: [[U, "Utilisation"], [S, "Saturation"], [E, "Erreurs"]], code_erreur: PERF_USE}
+      - {id: r-vmstat, libelle: "colonne r de vmstat plus grande que nproc", question: libre, saisie: choix, choix: [[U, "Utilisation"], [S, "Saturation"], [E, "Erreurs"]], code_erreur: PERF_USE}
+      - {id: throttled, libelle: "nr_throttled de cpu.stat d'un cgroup", question: libre, saisie: choix, choix: [[U, "Utilisation"], [S, "Saturation"], [E, "Erreurs"]], code_erreur: PERF_USE}
+      - {id: pids-max, libelle: "ligne max de pids.events", question: libre, saisie: choix, choix: [[U, "Utilisation"], [S, "Saturation"], [E, "Erreurs"]], code_erreur: PERF_USE}
+      - {id: cpu-pct, libelle: "%CPU d'un processus dans top", question: libre, saisie: choix, choix: [[U, "Utilisation"], [S, "Saturation"], [E, "Erreurs"]], code_erreur: PERF_USE}
+    indices:
+      - "Pour chaque mesure, demande-toi si elle décrit le temps occupé, une attente ou un échec."
+      - "L'utilisation est une part du temps ; la saturation est du travail qui attend en plus ; une erreur est une opération refusée ou ratée."
+      - "Cette mesure monterait-elle si l'on ajoutait du travail à une ressource déjà pleine, ou si une opération était refusée ?"
+    solution: {util: U, aqu: S, r-vmstat: S, throttled: S, pids-max: E, cpu-pct: U}
+    erreurs_typiques:
+      - {nom: "%util pris pour une saturation", reponse: {util: S, aqu: S, r-vmstat: S, throttled: S, pids-max: E, cpu-pct: U}, code: PERF_USE, ou: {id: util}}
+      - {nom: "file d'attente prise pour une occupation", reponse: {util: U, aqu: U, r-vmstat: S, throttled: S, pids-max: E, cpu-pct: U}, code: PERF_USE, ou: {id: aqu}}
+      - {nom: "bridage pris pour une erreur", reponse: {util: U, aqu: S, r-vmstat: S, throttled: E, pids-max: E, cpu-pct: U}, code: PERF_USE, ou: {id: throttled}}
+      - {nom: "refus de fork pris pour une saturation", reponse: {util: U, aqu: S, r-vmstat: S, throttled: S, pids-max: S, cpu-pct: U}, code: PERF_USE, ou: {id: pids-max}}
+
+  - id: util-trompeur
+    titre: "%util n'est pas une saturation"
+    type: calcul
+    oracle: true
+    types_erreur: [util-trompeur]
+    concept: |
+      %util est la part du temps où le périphérique avait au moins une requête en cours. Pour un vieux disque qui sert une requête à la fois, 100 % voulait dire saturé ; un disque virtuel, un SSD ou une baie servent beaucoup de requêtes en parallèle, et %util peut approcher 100 % alors qu'ils peuvent en servir bien davantage. La saturation se lit dans l'attente : r_await (temps moyen d'une lecture, file comprise) et aqu-sz (longueur moyenne de la file).
+
+      Relevé dans un clone de la VM de labo (disque virtio vda, lectures directes de 4 Kio, iostat -xz 3) : un lecteur → r/s 23768,67, r_await 0,04 ms, aqu-sz 0,89, %util 78,27 ; huit lecteurs → r/s 162845,67, r_await 0,04 ms, aqu-sz 5,77, %util 84,80.
+    consigne: "Un collègue voit %util à 78 % avec un seul lecteur et conclut que le disque est presque saturé. D'après le relevé, réponds aux trois questions."
+    champs:
+      - {id: sature, libelle: "Avec un seul lecteur, le disque est-il proche de la saturation ?", question: libre, saisie: choix, choix: [oui, non], code_erreur: PERF_UTIL_TROMPEUR}
+      - {id: preuve, libelle: "Quelle colonne montre que les lectures n'attendent pas davantage avec huit lecteurs ?", question: libre, saisie: choix, choix: ["%util", "r_await", "aqu-sz", "r/s"], code_erreur: PERF_UTIL_TROMPEUR}
+      - {id: gain, libelle: "En passant de un à huit lecteurs, par combien le nombre de lectures par seconde a-t-il été multiplié, environ ?", question: libre, saisie: choix, choix: ["1", "2", "7", "100"], code_erreur: PERF_UTIL_TROMPEUR}
+    indices:
+      - "Compare les deux lignes du relevé colonne par colonne : qu'est-ce qui a été multiplié, qu'est-ce qui n'a pas bougé ?"
+      - "%util compte le temps où au moins une requête était en cours, pas la capacité restante ; une saturation se voit à l'attente qui s'allonge."
+      - "Si le disque était plein, que deviendrait le temps de chaque lecture quand on multiplie les lecteurs ?"
+    solution: {sature: non, preuve: r_await, gain: "7"}
+    erreurs_typiques:
+      - {nom: "%util pris au pied de la lettre", reponse: {sature: oui, preuve: r_await, gain: "7"}, code: PERF_UTIL_TROMPEUR, ou: {id: sature}}
+      - {nom: "la preuve par %util", reponse: {sature: non, preuve: "%util", gain: "7"}, code: PERF_UTIL_TROMPEUR, ou: {id: preuve}}
+      - {nom: "débit supposé plafonné", reponse: {sature: non, preuve: r_await, gain: "1"}, code: PERF_UTIL_TROMPEUR, ou: {id: gain}}
+
+  - id: temps-vole
+    titre: "Temps volé"
+    type: panne
+    types_erreur: [steal]
+    concept: |
+      Dans une machine virtuelle, la colonne st (steal) de top et de vmstat compte le temps où un CPU virtuel était prêt à tourner mais où l'hyperviseur donnait le CPU physique à une autre machine. Sur une instance à crédits CPU épuisés ou un hôte surchargé, st monte et l'application ralentit sans que rien ne change dans la VM : la cause est dehors, chez le fournisseur.
+
+      Les sorties de ce scénario sont construites par le simulateur sur les colonnes de top et de vmstat relevées dans la VM de labo ; la VM de labo elle-même n'a pas de temps volé mesurable (st 0).
+    consigne: "Depuis ce matin, l'API répond deux fois plus lentement alors que rien n'a été déployé. Lis les outils et dis d'où vient la lenteur ; ne change rien."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}]
+      ressources:
+        machine: {ram: 4G, cpus: 2, steal: 45}
+        cgroups:
+          - {chemin: system.slice/api.service}
+        processus:
+          - {pid: 2701, comm: api, cgroup: system.slice/api.service, charge: {cpu: 1, threads: 4, anon: 600M}}
+        duree: 300
+    outils: [top, vmstat, uptime, ps, free]
+    diagnostic:
+      objets: ["hyperviseur", "cgroup:system.slice/api.service", "ressource:memoire"]
+      causes:
+        - {id: steal, libelle: "L'hyperviseur donne le CPU à d'autres machines"}
+        - {id: saturation-cpu, libelle: "L'API demande plus de CPU que la machine n'en a"}
+        - {id: swap, libelle: "La machine échange sa mémoire avec le swap"}
+      piste: {outil: top}
+    objectifs:
+      - {id: api-gardee, type: survit, pid: 2701}
+    indices:
+      - "Lis la ligne %Cpu(s) de top, ou les colonnes cpu de vmstat, jusqu'à la dernière."
+      - "Le temps volé est du temps où la VM voulait un CPU que l'hôte ne lui donnait pas ; rien dans la VM ne le consomme."
+      - "Que reste-t-il du temps CPU une fois retirés le calcul de l'API et le repos, et qui peut agir sur cette part ?"
+    solution:
+      diagnostic: {objet: "hyperviseur", cause: steal}
+    erreurs_typiques:
+      - {nom: "l'API accusée", reponse: {diagnostic: {objet: "cgroup:system.slice/api.service", cause: saturation-cpu}}, code: PANNE_DIAGNOSTIC, ou: {outil: top}}
+      - {nom: "la mémoire accusée", reponse: {diagnostic: {objet: "ressource:memoire", cause: swap}}, code: PANNE_DIAGNOSTIC, ou: {outil: top}}
+      - {nom: "bon coupable, mauvaise raison", reponse: {diagnostic: {objet: "hyperviseur", cause: saturation-cpu}}, code: PANNE_DIAGNOSTIC, ou: {outil: top}}
+
+  - id: qui-consomme
+    titre: "Qui consomme ?"
+    type: panne
+    oracle: true
+    types_erreur: [cpu-bridage, load-d-state, cause-racine]
+    concept: |
+      Une machine lente cache souvent deux histoires. Un service bridé par cpu.max attend sa période suivante : pidstat compte ce temps dans %wait, cpu.stat dans nr_throttled, et une tâche bridée ne compte pas dans la charge. Une tâche qui attend le disque est en état D : elle fait monter la charge sans consommer de CPU.
+
+      Relevé dans la VM de labo : un service sous CPUQuota=30 % qui veut tout un CPU → pidstat « %CPU 29.00, %wait 70.50 » et nr_throttled qui monte à chaque période.
+    consigne: "L'API est lente depuis hier, et la charge de la machine est haute. Trouve ce qui ralentit l'API, puis corrige sans retirer tout plafond et sans arrêter la sauvegarde."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}]
+      ressources:
+        machine: {ram: 4G, cpus: 4}
+        cgroups:
+          - {chemin: system.slice/api.service, cpu.max: "30000 100000"}
+          - {chemin: system.slice/sauvegarde.service}
+        processus:
+          - {pid: 2801, comm: api, cgroup: system.slice/api.service, charge: {cpu: 0.9, threads: 2, anon: 500M}}
+          - {pid: 2901, comm: sauvegarde, cgroup: system.slice/sauvegarde.service, charge: {anon: 80M, bloques: 3, io: {lecture: 0, ecriture: 0, periph: vdb}}}
+        duree: 300
+    outils: [top, vmstat, pidstat, iostat, ps, cat-cgroup, uptime]
+    modifiable:
+      - {commandes: [echo]}
+    diagnostic:
+      objets: ["cgroup:system.slice/api.service", "cgroup:system.slice/sauvegarde.service", "disque:vdb"]
+      causes:
+        - {id: bridage, libelle: "Le service est bridé par son quota CPU"}
+        - {id: attente-disque, libelle: "Des tâches attendent le disque en sommeil ininterruptible"}
+        - {id: saturation-cpu, libelle: "La machine n'a plus de CPU libre"}
+      piste: {outil: pidstat}
+    objectifs:
+      - {id: api-libre, type: bridage, cgroup: system.slice/api.service, max: 0, plafond: true}
+      - {id: sauvegarde-gardee, type: survit, pid: 2901}
+    indices:
+      - "Regarde %CPU et %wait de l'API dans pidstat, puis cpu.stat de son cgroup ; regarde aussi l'état des tâches qui font monter la charge."
+      - "Une tâche bridée attend la période suivante de son quota ; une tâche en D attend une entrée-sortie : seule la première ralentit l'API."
+      - "Quel quota par période l'API demande-t-elle réellement, et quel plafond la laisse passer sans en retirer ?"
+    solution:
+      diagnostic: {objet: "cgroup:system.slice/api.service", cause: bridage}
+      commandes: ["echo \"100000 100000\" > /sys/fs/cgroup/system.slice/api.service/cpu.max"]
+    erreurs_typiques:
+      - {nom: "la charge prise pour la cause", reponse: {diagnostic: {objet: "disque:vdb", cause: attente-disque}}, code: PANNE_DIAGNOSTIC, ou: {outil: pidstat}}
+      - {nom: "poids au lieu du plafond", reponse: {diagnostic: {objet: "cgroup:system.slice/api.service", cause: bridage}, commandes: ["echo 1000 > /sys/fs/cgroup/system.slice/api.service/cpu.weight"]}, code: CG_CPU_WEIGHT_VS_MAX, objectif: api-libre}
+      - {nom: "plafond retiré", reponse: {diagnostic: {objet: "cgroup:system.slice/api.service", cause: bridage}, commandes: ["echo max > /sys/fs/cgroup/system.slice/api.service/cpu.max"]}, code: CG_CPU_WEIGHT_VS_MAX, objectif: api-libre}
+      - {nom: "plafond à peine relevé", reponse: {diagnostic: {objet: "cgroup:system.slice/api.service", cause: bridage}, commandes: ["echo \"60000 100000\" > /sys/fs/cgroup/system.slice/api.service/cpu.max"]}, code: CG_CPU_BRIDAGE, objectif: api-libre}
+
+  - id: strace
+    titre: "strace"
+    type: panne
+    oracle: true
+    types_erreur: [cause-racine]
+    concept: |
+      strace affiche les appels système d'un processus : nom, arguments, valeur de retour et, avec -T, le temps passé dans l'appel entre chevrons. Un -1 ENOENT n'est pas forcément une erreur : un programme qui cherche sa configuration à plusieurs endroits essuie des ENOENT jusqu'à trouver un fichier, ou s'en passe. Un connect() non bloquant revient tout de suite avec EINPROGRESS ; l'attente réelle se voit dans le poll() qui suit, son délai en millisecondes dans ses arguments.
+
+      Les lignes de ce scénario ont été relevées dans un clone de la VM de labo avec « strace -f -T -e trace=openat,connect,poll » sur un petit programme Python qui cherche sa configuration à trois endroits puis ouvre une connexion avec un délai de 2 s vers une adresse qui ne répond pas.
+    consigne: "Le service app reste bloqué deux secondes au démarrage, puis s'arrête. Suis-le avec strace et dis où et pourquoi il attend."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}]
+      ressources:
+        machine: {ram: 2G, cpus: 2}
+        cgroups:
+          - {chemin: system.slice/app.service}
+        processus:
+          - pid: 3001
+            comm: app
+            cgroup: system.slice/app.service
+            charge: {anon: 20M}
+            appels:
+              - {nom: openat, usecs: 47, appels: 3, erreurs: 3}
+              - {nom: connect, usecs: 82, appels: 1, erreurs: 1}
+              - {nom: poll, usecs: 2002182, appels: 1, erreurs: 0}
+            trace:
+              - 'openat(AT_FDCWD, "/etc/app/app.conf", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory) <0.000016>'
+              - 'openat(AT_FDCWD, "/usr/local/etc/app.conf", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory) <0.000016>'
+              - 'openat(AT_FDCWD, "/home/admin/.config/app.conf", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory) <0.000015>'
+              - 'connect(3, {sa_family=AF_INET, sin_port=htons(5432), sin_addr=inet_addr("10.255.255.1")}, 16) = -1 EINPROGRESS (Operation now in progress) <0.000082>'
+              - 'poll([{fd=3, events=POLLOUT|POLLERR}], 1, 2000) = 0 (Timeout) <2.002182>'
+        duree: 5
+    outils: [strace, ps]
+    diagnostic:
+      objets: ["fichier:/etc/app/app.conf", "appel:connect", "serveur:10.255.255.1:5432"]
+      causes:
+        - {id: sans-reponse, libelle: "Le serveur ne répond pas : l'attente de la connexion expire au bout du délai"}
+        - {id: config-absente, libelle: "La configuration est introuvable"}
+        - {id: connect-lent, libelle: "L'appel connect met longtemps à revenir"}
+      piste: {outil: strace}
+    objectifs:
+      - {id: rien-arrete, type: survit, pid: 3001}
+    indices:
+      - "Lance strace sur le processus et lis la durée entre chevrons au bout de chaque ligne."
+      - "Un ENOENT pendant une recherche de configuration est souvent attendu ; un connect non bloquant revient tout de suite, l'attente se lit dans l'appel qui le suit."
+      - "Quelle ligne dure vraiment, sur quel descripteur, et vers quoi ce descripteur essayait-il de se connecter ?"
+    solution:
+      diagnostic: {objet: "serveur:10.255.255.1:5432", cause: sans-reponse}
+    erreurs_typiques:
+      - {nom: "les ENOENT accusés", reponse: {diagnostic: {objet: "fichier:/etc/app/app.conf", cause: config-absente}}, code: PANNE_DIAGNOSTIC, ou: {outil: strace}}
+      - {nom: "connect accusé", reponse: {diagnostic: {objet: "appel:connect", cause: connect-lent}}, code: PANNE_DIAGNOSTIC, ou: {outil: strace}}
+      - {nom: "bon endroit, mauvaise raison", reponse: {diagnostic: {objet: "serveur:10.255.255.1:5432", cause: connect-lent}}, code: PANNE_DIAGNOSTIC, ou: {outil: strace}}

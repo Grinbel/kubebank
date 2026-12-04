@@ -1,0 +1,275 @@
+# Module du simulateur Linux : OOM killer et cgroups mémoire (programme M09). Rédigé le 2026-12-04 (lmod3).
+# Comportements rejoués dans le clone jetable sb-linux-lmod3 de la VM de labo (Debian 13, noyau
+# 6.12.118, systemd 257) : OOM du cgroup (victime, memory.events, OOMPolicy=stop, message du noyau),
+# cache facturé au cgroup sans OOM, OOM du système avec et sans oom_score_adj ; et par l'oracle
+# (verification/oracle-linux.json : r01 à r04, r09, r10).
+id: oom-cgroups-memoire
+numero: 9
+titre: "OOM killer et cgroups mémoire"
+resume: "Prédire la victime de l'OOM, protéger un processus, distinguer l'OOM d'un cgroup de celui du système, freiner sans tuer, et lire un message d'OOM."
+exercices:
+  - id: qui-sera-tue
+    titre: "Qui sera tué ?"
+    type: calcul
+    types_erreur: [oom-cible, oom-score-adj]
+    concept: |
+      Quand l'OOM killer doit choisir, il calcule pour chaque processus un score de badness (oom_badness(), mm/oom_kill.c) : pages résidentes + pages dans le swap + tables de pages (en pages), auquel il ajoute oom_score_adj × mémoire totale / 1000. La mémoire totale est la RAM plus le swap, en pages de 4 Kio. Un ajustement de -1000 exclut le processus ; le plus fort score est tué.
+
+      `/proc/PID/oom_score` ramène ce score sur une échelle de 0 à 2000, puis le multiplie par deux tiers : (1000 + badness × 1000 / total) × 2 / 3, en divisions entières.
+    consigne: "Une machine de 2 Gio de RAM et 1 Gio de swap. postgres (PID 101) : 800 Mio résidents, tables 4 Mio, ajustement -500. java (PID 202) : 600 Mio résidents, 200 Mio dans le swap, tables 2 Mio, ajustement 0. batch (PID 303) : 300 Mio résidents, tables 1 Mio, ajustement 500. sshd (PID 404) : 10 Mio, ajustement -1000. Remplis les champs."
+    champs:
+      - {id: badness-java, libelle: "Score de badness de java, en pages", question: oom-badness, entree: {total: 3G, processus: {rss: 600M, swap: 200M, tables: 2M}, oom_score_adj: 0}, saisie: nombre}
+      - {id: badness-batch, libelle: "Score de badness de batch, en pages", question: oom-badness, entree: {total: 3G, processus: {rss: 300M, tables: 1M}, oom_score_adj: 500}, saisie: nombre}
+      - {id: victime, libelle: "PID choisi par l'OOM du système", question: oom-victime, entree: {total: 3G, processus: [{pid: 101, rss: 800M, tables: 4M, oom_score_adj: -500}, {pid: 202, rss: 600M, swap: 200M, tables: 2M, oom_score_adj: 0}, {pid: 303, rss: 300M, tables: 1M, oom_score_adj: 500}, {pid: 404, rss: 10M, oom_score_adj: -1000}]}, saisie: nombre}
+      - {id: score-java, libelle: "/proc/202/oom_score", question: oom-score, entree: {total: 3G, processus: {rss: 600M, swap: 200M, tables: 2M}, oom_score_adj: 0}, saisie: nombre}
+    indices:
+      - "Convertis chaque taille en pages de 4 Kio, et la mémoire totale aussi, swap compris."
+      - "Le swap et les tables de pages comptent comme la mémoire résidente ; l'ajustement se multiplie par le millième de la mémoire totale avant d'être ajouté."
+      - "Une fois les ajustements appliqués, quel processus a le plus fort score, et lequel ne peut pas être choisi du tout ?"
+    solution: {badness-java: "205312", badness-batch: "470056", victime: "303", score-java: "840"}
+    erreurs_typiques:
+      - {nom: "swap oublié", reponse: {badness-java: "154112", badness-batch: "470056", victime: "303", score-java: "840"}, code: MEM_OOM_CIBLE, ou: {id: badness-java}}
+      - {nom: "ajustement oublié", reponse: {badness-java: "205312", badness-batch: "77056", victime: "303", score-java: "840"}, code: MEM_OOM_SCORE_ADJ, ou: {id: badness-batch}}
+      - {nom: "le plus gros RSS", reponse: {badness-java: "205312", badness-batch: "470056", victime: "101", score-java: "840"}, code: MEM_OOM_SCORE_ADJ, ou: {id: victime}}
+      - {nom: "badness recopié comme oom_score", reponse: {badness-java: "205312", badness-batch: "470056", victime: "303", score-java: "261"}, code: MEM_OOM_CIBLE, ou: {id: score-java}}
+
+  - id: proteger-la-base
+    titre: "Protéger la base"
+    type: ressources
+    types_erreur: [oom-score-adj, oom-cible, cgroup-limite]
+    oracle: true
+    concept: |
+      Sans limite de cgroup, quand la RAM est pleine, c'est l'OOM du système qui choisit : le plus fort score de toute la machine, souvent le plus gros processus, même s'il n'est pas celui qui grossit. On peut déplacer ce choix avec oom_score_adj, ou contenir celui qui grossit avec une limite de cgroup.
+
+      oom_score_adj = -1000 exclut un processus de tout OOM : si c'est lui qui grossit, le noyau tuera tous les autres avant lui. Dans la VM du labo (clone de 1 Gio), une base fixe de 450 Mio est tuée la première quand un batch grossit ; avec oom_score_adj = -800, c'est le batch qui l'est.
+    consigne: "Prédis la portée de l'OOM de la nuit, puis, sans arrêter le batch à la main, fais en sorte que la base (PID 2101) passe la minute."
+    machine: {ram: 2G, swap: 0, cpus: 2, noyau: 128M}
+    processus:
+      - {pid: 2101, comm: postgres, cgroup: system.slice/postgresql.service, charge: {anon: 1G}}
+      - {pid: 2201, comm: batch, cgroup: system.slice/batch.service, charge: {anon: [200M, "+30M/s"]}}
+    duree: 60
+    modifiable:
+      - {cible: "processus:2101", champs: [oom_score_adj]}
+      - {cible: "processus:2201", champs: [oom_score_adj]}
+      - {cible: "cgroup:system.slice/batch.service", champs: [memory.max, memory.high]}
+      - {cible: "cgroup:system.slice/postgresql.service", champs: [memory.max, memory.high]}
+    champs:
+      - {id: portee, libelle: "Portée de l'OOM de la nuit", question: res-portee, entree: {}, saisie: choix}
+    objectifs:
+      - {id: base-vivante, type: survit, pid: 2101}
+    indices:
+      - "Regarde quel processus l'OOM du système choisit, et pourquoi lui."
+      - "L'OOM du système tue le plus fort score de la machine ; on change ce choix par l'ajustement du score ou en contenant celui qui grossit."
+      - "Quel réglage rend la base moins attirante que le batch, ou empêche le batch d'épuiser toute la machine ?"
+    solution:
+      portee: globale
+      modifications:
+        "processus:2101": {oom_score_adj: -800}
+    erreurs_typiques:
+      - {nom: "OOM du cgroup du batch prédit", reponse: {portee: locale, modifications: {"processus:2101": {oom_score_adj: -800}}}, code: MEM_OOM_PORTEE, ou: {id: portee}}
+      - {nom: "base à peine protégée", reponse: {portee: globale, modifications: {"processus:2101": {oom_score_adj: -50}}}, code: MEM_OOM_SYSTEME, ou: {chemin: system.slice/batch.service}}
+      - {nom: "ajustement du batch dans le mauvais sens", reponse: {portee: globale, modifications: {"processus:2201": {oom_score_adj: -500}}}, code: MEM_OOM_SCORE_ADJ, ou: {pid: 2101}}
+      - {nom: "limite posée sur la base", reponse: {portee: globale, modifications: {"cgroup:system.slice/postgresql.service": {memory.max: 800M}}}, code: MEM_CGROUP_LIMITE, ou: {chemin: system.slice/postgresql.service}}
+
+  - id: oom-du-cgroup
+    titre: "L'OOM du cgroup"
+    type: ressources
+    types_erreur: [oom-portee, cgroup-limite, oom-cible]
+    oracle: true
+    concept: |
+      `MemoryMax=` (memory.max) est une limite dure : quand la mémoire du cgroup l'atteint et que rien n'y est récupérable, le noyau lance un OOM **limité à ce cgroup** (constraint=CONSTRAINT_MEMCG) : la victime est le plus fort score parmi ses seuls processus, le reste de la machine n'est pas touché. memory.events compte `oom` et `oom_kill`.
+
+      Avec OOMPolicy=stop, le défaut de systemd, l'unité est ensuite arrêtée en entier et passe en échec « oom-kill ». Dans la VM du labo : service à `MemoryMax=100M`, un python3 de 30 Mio et un autre qui grossit ; le second est tué, l'unité finit `Result=oom-kill`.
+    consigne: "api.service est limité à 100 Mio ; api grossit jusqu'à 200 Mio, à côté d'un worker de 30 Mio. Prédis ce qui se passe."
+    machine: {ram: 2G, swap: 0, cpus: 2}
+    cgroups:
+      - {chemin: system.slice/api.service, memory.max: 100M}
+    processus:
+      - {pid: 1201, comm: api, cgroup: system.slice/api.service, charge: {anon: [40M, "+10M/s", 200M]}}
+      - {pid: 1202, comm: worker, cgroup: system.slice/api.service, charge: {anon: 30M}}
+      - {pid: 1301, comm: nginx, cgroup: system.slice/nginx.service, charge: {anon: 50M}}
+    duree: 30
+    champs:
+      - {id: portee, libelle: "Portée de l'OOM", question: res-portee, entree: {}, saisie: choix}
+      - {id: victime, libelle: "PID tué par le noyau", question: res-victime, entree: {}, saisie: nombre}
+      - {id: worker, libelle: "worker (PID 1202) est-il encore vivant à la fin ?", question: res-survit, entree: {pid: 1202}, saisie: ouinon}
+      - {id: nginx, libelle: "nginx (PID 1301) est-il encore vivant à la fin ?", question: res-survit, entree: {pid: 1301}, saisie: ouinon}
+    indices:
+      - "Regarde quelle limite est atteinte : celle de la machine ou celle d'un cgroup."
+      - "Un OOM de cgroup ne choisit que parmi les processus de ce cgroup ; ensuite, systemd applique la politique de l'unité."
+      - "Qui a le plus fort score dans api.service au moment où la limite est atteinte, et que fait systemd du reste de l'unité ?"
+    solution: {portee: locale, victime: "1201", worker: non, nginx: oui}
+    erreurs_typiques:
+      - {nom: "OOM du système", reponse: {portee: globale, victime: "1201", worker: non, nginx: oui}, code: MEM_OOM_PORTEE, ou: {id: portee}}
+      - {nom: "le plus petit tué", reponse: {portee: locale, victime: "1202", worker: non, nginx: oui}, code: MEM_OOM_CIBLE, ou: {id: victime}}
+      - {nom: "OOMPolicy oubliée", reponse: {portee: locale, victime: "1201", worker: oui, nginx: oui}, code: CG_OOM_POLICY, ou: {id: worker}}
+      - {nom: "toute la machine touchée", reponse: {portee: locale, victime: "1201", worker: non, nginx: non}, code: MEM_CACHE_RECUPERABLE, ou: {id: nginx}}
+
+  - id: freiner-sans-tuer
+    titre: "Freiner sans tuer"
+    type: ressources
+    types_erreur: [memory-high-vs-max]
+    oracle: true
+    concept: |
+      memory.high (`MemoryHigh=`) est un seuil de freinage : au-delà, le noyau récupère la mémoire du cgroup et ralentit ses allocations, sans jamais lancer d'OOM ; memory.events compte `high`. memory.max (`MemoryMax=`) est une limite dure : au-delà, l'OOM du cgroup tue.
+
+      Dans la VM du labo, un processus qui grossit sous `MemoryHigh=50M` passe en état D, le compteur `high` monte, et aucun OOM n'a lieu.
+    consigne: "Le batch grossit sans fin et finit par provoquer un OOM du système qui tue l'API. Règle le batch pour que ni lui ni l'API ne meurent."
+    machine: {ram: 1G, swap: 0, cpus: 2, noyau: 128M}
+    cgroups:
+      - {chemin: system.slice/batch.service}
+      - {chemin: system.slice/api.service}
+    processus:
+      - {pid: 1301, comm: batch, cgroup: system.slice/batch.service, charge: {anon: [100M, "+20M/s"]}}
+      - {pid: 1401, comm: api, cgroup: system.slice/api.service, charge: {anon: 450M}}
+    duree: 60
+    modifiable:
+      - {cible: "cgroup:system.slice/batch.service", champs: [memory.max, memory.high]}
+    objectifs:
+      - {id: batch-vivant, type: survit, pid: 1301, memoire_high: true}
+      - {id: api-vivante, type: survit, pid: 1401}
+      - {id: sans-oom, type: aucun-oom, code_erreur: MEM_HIGH_VS_MAX}
+    indices:
+      - "Regarde ce qui arrive au batch et à l'API quand la RAM est pleine."
+      - "Un seuil de freinage ralentit un cgroup sans le tuer ; une limite dure le tue ; et un seuil trop haut laisse la machine se remplir."
+      - "Lequel des deux réglages du batch contient le débordement sans perte, et à quelle hauteur l'API garde-t-elle sa place ?"
+    solution:
+      modifications:
+        "cgroup:system.slice/batch.service": {memory.high: 200M}
+    erreurs_typiques:
+      - {nom: "limite dure au lieu d'un seuil", reponse: {modifications: {"cgroup:system.slice/batch.service": {memory.max: 200M}}}, code: MEM_HIGH_VS_MAX, objectif: batch-vivant}
+      - {nom: "seuil trop haut", reponse: {modifications: {"cgroup:system.slice/batch.service": {memory.high: 600M}}}, code: MEM_OOM_SYSTEME}
+      - {nom: "limite dure trop haute", reponse: {modifications: {"cgroup:system.slice/batch.service": {memory.max: 700M}}}, code: MEM_HIGH_VS_MAX, objectif: batch-vivant}
+
+  - id: cache-facture
+    titre: "Le cache facturé"
+    type: ressources
+    types_erreur: [cache-pas-utilise, cgroup-limite]
+    oracle: true
+    concept: |
+      Un cgroup paie aussi le cache de pages des fichiers que ses processus lisent : memory.current monte jusqu'à memory.max même quand l'application n'a presque pas de mémoire anonyme. Ce cache est récupérable : arrivé à la limite, le noyau le reprend dans le cgroup, memory.events compte `max`, et il n'y a pas d'OOM.
+
+      Dans la VM du labo, un service à `MemoryMax=200M` qui lit 1 Gio de fichier finit avec memory.current ≈ 200 Mio, dont 208 Mio de cache (`file`) et 0,3 Mio d'anonyme, `max 3308`, `oom 0`, Result=success.
+    consigne: "sauvegarde.service, limité à 200 Mio, lit 1 Gio de fichiers ; la supervision alerte : memory.current est collé à la limite. Prédis son sort, puis ne change la limite que si c'est nécessaire."
+    machine: {ram: 2G, swap: 0, cpus: 2}
+    cgroups:
+      - {chemin: system.slice/sauvegarde.service, memory.max: 200M}
+    processus:
+      - {pid: 1501, comm: sauvegarde, cgroup: system.slice/sauvegarde.service, charge: {anon: 20M, fichiers_lus: 1G}}
+    duree: 60
+    modifiable:
+      - {cible: "cgroup:system.slice/sauvegarde.service", champs: [memory.max, memory.high]}
+    champs:
+      - {id: portee, libelle: "Portée d'un OOM pendant la sauvegarde", question: res-portee, entree: {}, saisie: choix}
+      - {id: survit, libelle: "sauvegarde (PID 1501) est-il encore vivant à la fin ?", question: res-survit, entree: {pid: 1501}, saisie: ouinon}
+    objectifs:
+      - {id: sans-oom, type: aucun-oom, cgroup: system.slice/sauvegarde.service}
+      - {id: limite-gardee, type: limite-inchangee, cgroup: system.slice/sauvegarde.service, fichier: memory.max}
+    indices:
+      - "Lis memory.stat du service : qu'est-ce qui remplit memory.current ?"
+      - "Le cache de pages est facturé au cgroup, mais le noyau le récupère à la limite avant tout OOM."
+      - "Une fois le cache repris, reste-t-il assez d'anonyme pour qu'une limite dure doive tuer, et faut-il vraiment toucher à la limite ?"
+    solution:
+      portee: aucune
+      survit: oui
+    erreurs_typiques:
+      - {nom: "OOM du cgroup prédit", reponse: {portee: locale, survit: oui}, code: MEM_CACHE_RECUPERABLE, ou: {id: portee}}
+      - {nom: "sauvegarde crue tuée", reponse: {portee: aucune, survit: non}, code: MEM_CACHE_RECUPERABLE, ou: {id: survit}}
+      - {nom: "limite relevée par précaution", reponse: {portee: aucune, survit: oui, modifications: {"cgroup:system.slice/sauvegarde.service": {memory.max: 2G}}}, code: MEM_CACHE_RECUPERABLE, objectif: limite-gardee}
+
+  - id: lire-un-dump-oom
+    titre: "Lire un message d'OOM"
+    type: calcul
+    types_erreur: [oom-portee, unite-mesure]
+    oracle: true
+    concept: |
+      Le noyau écrit à chaque OOM : qui a demandé la page (« invoked oom-killer »), l'état de la mémoire du cgroup ou de la machine, le tableau des tâches candidates (mémoire **en pages** de 4 Kio), puis la ligne `oom-kill:constraint=…` et la victime (« Killed process »). `CONSTRAINT_MEMCG` désigne l'OOM d'un cgroup, `CONSTRAINT_NONE` celui du système.
+
+      Relevé dans la VM du labo (`dmesg`, extrait ; le nom de l'unité de test est remplacé par api.service), une ligne par paragraphe :
+
+      `python3 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0`
+
+      `memory: usage 102400kB, limit 102400kB, failcnt 350`
+
+      `swap: usage 0kB, limit 0kB, failcnt 0`
+
+      `Memory cgroup stats for /system.slice/api.service:`
+
+      `Tasks state (memory values in pages):` puis, pour chaque tâche, les colonnes pid, uid, tgid, total_vm, rss, rss_anon, rss_file, rss_shmem, pgtables_bytes, swapents, oom_score_adj, name :
+
+      `[ 1468]  0  1468    668    435      0   435  0   49152  0  0  sh`
+
+      `[ 1469]  0  1469  11293   9860   8367  1493  0  131072  0  0  python3`
+
+      `[ 1471]  0  1471  21556  18518  17040  1478  0  196608  0  0  python3`
+
+      `oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=/,mems_allowed=0,oom_memcg=/system.slice/api.service,task_memcg=/system.slice/api.service,task=python3,pid=1471,uid=0`
+
+      `Memory cgroup out of memory: Killed process 1471 (python3) total-vm:86224kB, anon-rss:68160kB, file-rss:5912kB, shmem-rss:0kB, UID:0 pgtables:192kB oom_score_adj:0`
+    consigne: "Lis ce message (dans le concept) et remplis les cinq champs."
+    champs:
+      - {id: portee, libelle: "Portée de l'OOM", question: lecture, code_erreur: MEM_OOM_PORTEE, saisie: choix, choix: [[locale, "locale (cgroup)"], [globale, "globale (système)"]]}
+      - {id: victime, libelle: "PID tué", question: lecture, code_erreur: MEM_OOM_CIBLE, saisie: nombre}
+      - {id: unite, libelle: "Unité systemd dont la limite a été atteinte", question: lecture, code_erreur: MEM_OOM_PORTEE, saisie: texte}
+      - {id: limite, libelle: "Limite atteinte, en Mio", question: lecture, code_erreur: PERF_UNITE, saisie: nombre}
+      - {id: rss-victime, libelle: "RSS de la victime dans le tableau des tâches, en kB", question: lecture, code_erreur: PERF_UNITE, saisie: nombre}
+    indices:
+      - "Commence par la ligne oom-kill, puis remonte au tableau des tâches."
+      - "La contrainte dit si la limite est celle d'un cgroup ou de toute la machine ; le tableau compte en pages de 4 Kio, les autres lignes en kB."
+      - "Quel cgroup la ligne oom-kill nomme-t-elle, et que vaut la colonne rss de la victime une fois convertie ?"
+    solution: {portee: locale, victime: "1471", unite: api.service, limite: "100", rss-victime: "74072"}
+    erreurs_typiques:
+      - {nom: "OOM du système", reponse: {portee: globale, victime: "1471", unite: api.service, limite: "100", rss-victime: "74072"}, code: MEM_OOM_PORTEE, ou: {id: portee}}
+      - {nom: "l'autre python3", reponse: {portee: locale, victime: "1469", unite: api.service, limite: "100", rss-victime: "74072"}, code: MEM_OOM_CIBLE, ou: {id: victime}}
+      - {nom: "limite lue en kB", reponse: {portee: locale, victime: "1471", unite: api.service, limite: "102400", rss-victime: "74072"}, code: PERF_UNITE, ou: {id: limite}}
+      - {nom: "pages lues comme des kB", reponse: {portee: locale, victime: "1471", unite: api.service, limite: "100", rss-victime: "18518"}, code: PERF_UNITE, ou: {id: rss-victime}}
+
+  - id: service-tue-la-nuit
+    titre: "Le service tué la nuit"
+    type: panne
+    types_erreur: [cgroup-limite, cause-racine, oom-cible]
+    oracle: true
+    concept: |
+      Un service peut être tué par l'OOM de **son** cgroup alors que la machine a de la mémoire à revendre. La victime est le plus gros processus du cgroup, pas forcément celui qui a fait déborder : le message du noyau nomme les deux (« X invoked oom-killer », puis « Killed process Y »). Dans la VM du labo, un service à `MemoryMax=150M` : un processus de 90 Mio, un autre qui grossit ; c'est celui de 90 Mio que le noyau tue, puis systemd arrête l'unité.
+    consigne: "facturation.service tombe chaque nuit pendant l'export qu'il lance lui-même. Trouve ce qui le tue et pourquoi, puis corrige pour que l'application (PID 1201) passe l'export, sans arrêter l'export à la main."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}]
+        arbre:
+          - {chemin: /etc/systemd/system/facturation.service, type: f, mode: "0644", contenu: "[Unit]\nDescription=Application de facturation\n\n[Service]\nExecStart=/srv/m09/facturation\nMemoryMax=300M\n"}
+      systemd:
+        programmes:
+          /srv/m09/facturation: {infini: true}
+        etat: {actives: [facturation.service]}
+      ressources:
+        machine: {ram: 2G, swap: 0, cpus: 2}
+        cgroups:
+          - {chemin: system.slice/facturation.service, memory.max: 300M}
+        processus:
+          - {pid: 1201, comm: facturation, cgroup: system.slice/facturation.service, charge: {anon: 180M}}
+          - {pid: 1202, comm: export, cgroup: system.slice/facturation.service, depart: 5, charge: {anon: [50M, "+20M/s", 250M]}}
+        duree: 30
+    outils: [systemctl-status, systemctl-cat, journalctl, dmesg, cat-cgroup, free]
+    modifiable:
+      - {commandes: [echo]}
+    diagnostic:
+      objets: ["cgroup:system.slice/facturation.service", "pid:1201", "pid:1202", "machine"]
+      causes:
+        - {id: limite-trop-basse, libelle: "La limite mémoire du service ne couvre pas l'application et l'export réunis"}
+        - {id: fuite, libelle: "L'application a une fuite mémoire"}
+        - {id: memoire-machine, libelle: "La machine manque de mémoire"}
+      piste: {outil: dmesg}
+    objectifs:
+      - {id: application-vivante, type: survit, pid: 1201}
+    indices:
+      - "Lis le message du noyau : qui a demandé la mémoire, qui a été tué, et quelle contrainte s'applique ?"
+      - "Un OOM de cgroup tue le plus gros processus du cgroup, pas celui qui déborde ; free dit si la machine manquait de mémoire."
+      - "Combien l'application et l'export demandent-ils ensemble au plus, et quelle limite du service faut-il revoir ?"
+    solution:
+      diagnostic: {objet: "cgroup:system.slice/facturation.service", cause: limite-trop-basse}
+      commandes: ["echo 600M > /sys/fs/cgroup/system.slice/facturation.service/memory.max"]
+    erreurs_typiques:
+      - {nom: "la victime accusée", reponse: {diagnostic: {objet: "pid:1201", cause: fuite}}, code: PANNE_DIAGNOSTIC, ou: {outil: dmesg}}
+      - {nom: "la machine accusée", reponse: {diagnostic: {objet: machine, cause: memoire-machine}}, code: PANNE_DIAGNOSTIC, ou: {outil: dmesg}}
+      - {nom: "limite à peine relevée", reponse: {diagnostic: {objet: "cgroup:system.slice/facturation.service", cause: limite-trop-basse}, commandes: ["echo 400M > /sys/fs/cgroup/system.slice/facturation.service/memory.max"]}, code: CG_OOM_POLICY, objectif: application-vivante}
+      - {nom: "export tué à la main", reponse: {diagnostic: {objet: "cgroup:system.slice/facturation.service", cause: limite-trop-basse}, commandes: ["kill 1202"]}, code: OBJ_MODIF_INTERDITE}

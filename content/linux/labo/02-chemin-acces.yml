@@ -1,0 +1,278 @@
+# Module M02 du simulateur Linux (linux-labo-programme.md, « M02 — Résoudre un chemin et accorder un accès »).
+# Format : theme/sim/linux/MODULES.md et ENGINE.md §10 à §12. La solution n'est jamais publiée.
+id: chemin-acces
+numero: 2
+titre: "Résoudre un chemin et accorder un accès"
+resume: "Suivre un chemin répertoire par répertoire, comprendre ce que r et x veulent dire sur un répertoire, protéger un dossier partagé, régler setgid, umask, groupes de session et ACL."
+exercices:
+  - id: droit-de-traverser
+    titre: "Le droit de traverser"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [composant-sans-x, bit-mode]
+    concept: |
+      Pour ouvrir /srv/m02/projet/notes.txt, le noyau résout le chemin composant par composant : /, srv, m02, projet, puis notes.txt. Sur chaque répertoire traversé, il faut le droit x de la classe qui s'applique ; sans lui, l'accès s'arrête là, quels que soient les droits du fichier au bout.
+
+      Le droit r d'un répertoire sert à lister ses noms, le droit w à y créer, renommer ou supprimer des entrées. Ouvrir un répertoire à une équipe passe d'abord par son groupe : la classe groupe ne s'applique qu'aux membres du groupe du répertoire.
+    consigne: "alice (groupe dev) doit pouvoir lire notes.txt sans rien créer dans projet ; bob, hors du groupe, ne doit rien lire. Change ce qui bloque, et seulement sur projet."
+    systeme:
+      arbre:
+        - {chemin: /srv/m02, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m02/projet, type: d, mode: "0750", proprio: root, groupe: root}
+        - {chemin: /srv/m02/projet/notes.txt, type: f, mode: "0644", proprio: root, groupe: root, contenu: "réunion lundi\n"}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+      - {id: bob, utilisateur: bob}
+    modifiable:
+      - {cible: /srv/m02/projet, champs: [mode, groupe]}
+    objectifs:
+      - {id: alice-lit, libelle: "alice lit notes.txt", type: acces, acteur: alice, op: lire, chemin: /srv/m02/projet/notes.txt, attendu: ok}
+      - {id: bob-ne-lit-pas, libelle: "bob ne lit pas notes.txt", type: acces, acteur: bob, op: lire, chemin: /srv/m02/projet/notes.txt, attendu: EACCES}
+      - {id: alice-ne-cree-pas, libelle: "alice ne crée rien dans projet", type: acces, acteur: alice, op: creer, chemin: /srv/m02/projet/brouillon.txt, attendu: EACCES}
+      - {id: notes-intact, libelle: "notes.txt reste tel quel", type: inchange, chemin: /srv/m02/projet/notes.txt}
+    indices:
+      - "Suis le chemin d'alice répertoire par répertoire : l'accès casse avant d'atteindre le fichier."
+      - "Sur le répertoire fautif, une seule classe s'applique à alice ; elle doit porter le droit de traverser, et rien n'oblige à l'accorder aux autres."
+      - "Quelle classe de projet s'applique à alice aujourd'hui, et que faudrait-il changer pour que ce soit celle qui a déjà les bons droits ?"
+    solution:
+      modifications:
+        /srv/m02/projet: {groupe: dev}
+    erreurs_typiques:
+      - {nom: "ouvrir projet à tous", reponse: {modifications: {/srv/m02/projet: {mode: "0755"}}}, code: FS_ACCES_TROP_LARGE, objectif: bob-ne-lit-pas, ou: {classe: autres}}
+      - {nom: "traversée seule pour les autres", reponse: {modifications: {/srv/m02/projet: {mode: "0751"}}}, code: FS_ACCES_TROP_LARGE, objectif: bob-ne-lit-pas, ou: {classe: autres}}
+      - {nom: "groupe juste, x du groupe retiré", reponse: {modifications: {/srv/m02/projet: {groupe: dev, mode: "0740"}}}, code: FS_COMPOSANT_SANS_X, objectif: alice-lit, ou: {composant: 3, classe: groupe}}
+      - {nom: "groupe juste, écriture donnée au groupe", reponse: {modifications: {/srv/m02/projet: {groupe: dev, mode: "0770"}}}, code: FS_ACCES_TROP_LARGE, objectif: alice-ne-cree-pas}
+
+  - id: lister-sans-traverser
+    titre: "Lister sans traverser"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [composant-sans-x, bit-mode]
+    concept: |
+      Un répertoire est une table de noms. Le droit r permet de lire cette table (ls affiche les noms) ; le droit x permet de passer à travers pour atteindre un nom que l'on connaît déjà. Les deux sont indépendants.
+
+      Avec r sans x, ls donne les noms, mais rien de ce qui se trouve derrière : ni le contenu des fichiers, ni leurs attributs (ls -l affiche des points d'interrogation et sort en erreur). Avec x sans r, ls refuse d'ouvrir le répertoire, mais un fichier dont on connaît le nom s'ouvre normalement, selon ses propres droits.
+    consigne: "bob n'est ni propriétaire ni membre du groupe de ces répertoires. Prédis l'issue de chaque opération : oui ou non, ou l'errno de l'échec."
+    systeme:
+      arbre:
+        - {chemin: /srv/m02, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m02/lecture, type: d, mode: "0744", proprio: root, groupe: root}
+        - {chemin: /srv/m02/lecture/liste.txt, type: f, mode: "0644", proprio: root, groupe: root, contenu: "liste\n"}
+        - {chemin: /srv/m02/passage, type: d, mode: "0711", proprio: root, groupe: root}
+        - {chemin: /srv/m02/passage/cle.txt, type: f, mode: "0644", proprio: root, groupe: root, contenu: "clé\n"}
+    acteurs:
+      - {id: bob, utilisateur: bob}
+    champs:
+      - {id: liste-lecture, libelle: "bob lit la liste des noms de lecture (ls)", question: acces, entree: {acteur: bob, op: lister, chemin: /srv/m02/lecture}, saisie: ouinon}
+      - {id: lit-liste, libelle: "bob lit lecture/liste.txt (cat) : errno", question: errno, entree: {acteur: bob, op: lire, chemin: /srv/m02/lecture/liste.txt}, saisie: errno}
+      - {id: liste-passage, libelle: "bob lit la liste des noms de passage (ls) : errno", question: errno, entree: {acteur: bob, op: lister, chemin: /srv/m02/passage}, saisie: errno}
+      - {id: lit-cle, libelle: "bob lit passage/cle.txt (cat)", question: acces, entree: {acteur: bob, op: lire, chemin: /srv/m02/passage/cle.txt}, saisie: ouinon}
+    indices:
+      - "Pour chaque ligne, repère le répertoire en jeu et la classe qui s'applique à bob sur lui."
+      - "Lire la table des noms demande un droit, passer à travers le répertoire en demande un autre ; un fichier atteint se juge ensuite sur ses propres bits."
+      - "Pour la ligne surlignée, l'opération lit-elle la table des noms ou traverse-t-elle le répertoire, et la classe de bob porte-t-elle ce droit-là ?"
+    solution: {liste-lecture: "oui", lit-liste: "EACCES", liste-passage: "EACCES", lit-cle: "oui"}
+    erreurs_typiques:
+      - {nom: "r sans x croit ne rien voir", reponse: {liste-lecture: "non", lit-liste: "EACCES", liste-passage: "EACCES", lit-cle: "oui"}, code: FS_ACCES_ACCORDE, ou: {id: liste-lecture}}
+      - {nom: "lister suffit pour lire le contenu", reponse: {liste-lecture: "oui", lit-liste: "ok", liste-passage: "EACCES", lit-cle: "oui"}, code: FS_COMPOSANT_SANS_X, ou: {id: lit-liste, classe: autres}}
+      - {nom: "nom introuvable au lieu de refusé", reponse: {liste-lecture: "oui", lit-liste: "ENOENT", liste-passage: "EACCES", lit-cle: "oui"}, code: FS_COMPOSANT_SANS_X, ou: {id: lit-liste}}
+      - {nom: "x suffit pour lister", reponse: {liste-lecture: "oui", lit-liste: "EACCES", liste-passage: "ok", lit-cle: "oui"}, code: FS_BIT_MODE, ou: {id: liste-passage, classe: autres}}
+      - {nom: "sans liste, pas d'accès au fichier", reponse: {liste-lecture: "oui", lit-liste: "EACCES", liste-passage: "EACCES", lit-cle: "non"}, code: FS_ACCES_ACCORDE, ou: {id: lit-cle}}
+
+  - id: supprimer-protege
+    titre: "Supprimer un fichier protégé"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [repertoire-non-inscriptible, sticky]
+    concept: |
+      Supprimer un fichier, c'est retirer son nom de la table du répertoire : l'opération demande w et x sur le répertoire parent, et ne regarde pas les droits du fichier. Un rapport en lecture seule (0444) dans un répertoire ouvert à tous (0777) se supprime donc par n'importe qui ; rm demande seulement confirmation.
+
+      Le bit sticky d'un répertoire (le t de /tmp) ajoute une règle : seul le propriétaire du fichier, celui du répertoire, ou un processus qui a CAP_FOWNER peut supprimer ou renommer une entrée. Les autres reçoivent EPERM.
+    consigne: "Dans partage, chacun doit pouvoir créer ses fichiers et supprimer les siens, mais alice ne doit plus pouvoir supprimer le rapport de bob."
+    systeme:
+      arbre:
+        - {chemin: /srv/m02, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m02/partage, type: d, mode: "0777", proprio: root, groupe: root}
+        - {chemin: /srv/m02/partage/rapport, type: f, mode: "0444", proprio: bob, groupe: bob, contenu: "chiffres du trimestre\n"}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+      - {id: bob, utilisateur: bob}
+    modifiable:
+      - {cible: /srv/m02/partage, champs: [mode]}
+      - {cible: /srv/m02/partage/rapport, champs: [mode]}
+    objectifs:
+      - {id: alice-cree, libelle: "alice crée un fichier dans partage", type: acces, acteur: alice, op: creer, chemin: /srv/m02/partage/alice.txt, attendu: ok}
+      - {id: bob-cree, libelle: "bob crée un fichier dans partage", type: acces, acteur: bob, op: creer, chemin: /srv/m02/partage/bob.txt, attendu: ok}
+      - {id: bob-supprime-le-sien, libelle: "bob supprime son rapport", type: acces, acteur: bob, op: supprimer, chemin: /srv/m02/partage/rapport, attendu: ok}
+      - {id: alice-epargne-rapport, libelle: "alice ne supprime pas le rapport de bob", type: acces, acteur: alice, op: supprimer, chemin: /srv/m02/partage/rapport, attendu: EPERM}
+    indices:
+      - "La suppression se décide sur le répertoire partage, pas sur le rapport."
+      - "Retirer l'écriture du répertoire empêcherait aussi de créer ; un bit spécial des répertoires réserve la suppression aux propriétaires."
+      - "Quel bit du premier chiffre du mode de partage fait de lui un répertoire comme /tmp ?"
+    solution:
+      modifications:
+        /srv/m02/partage: {mode: "1777"}
+    erreurs_typiques:
+      - {nom: "protéger le fichier au lieu du répertoire", reponse: {modifications: {/srv/m02/partage/rapport: {mode: "0400"}}}, code: FS_ACCES_TROP_LARGE, objectif: alice-epargne-rapport}
+      - {nom: "fermer le répertoire en écriture", reponse: {modifications: {/srv/m02/partage: {mode: "0755"}}}, code: FS_PARENT_NON_INSCRIPTIBLE, objectif: alice-cree}
+      - {nom: "setgid au lieu de sticky", reponse: {modifications: {/srv/m02/partage: {mode: "2777"}}}, code: FS_ACCES_TROP_LARGE, objectif: alice-epargne-rapport}
+      - {nom: "sticky mais écriture retirée aux autres", reponse: {modifications: {/srv/m02/partage: {mode: "1755"}}}, code: FS_PARENT_NON_INSCRIPTIBLE, objectif: alice-cree}
+
+  - id: repertoire-equipe
+    titre: "Répertoire d'équipe"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [setgid-repertoire, umask]
+    concept: |
+      Un fichier créé prend par défaut le groupe principal de son créateur (le groupe privé alice pour alice). Dans un répertoire qui porte le bit setgid, il prend au contraire le groupe du répertoire, et un sous-répertoire hérite aussi du bit : c'est la base d'un répertoire d'équipe.
+
+      Le groupe ne suffit pas : le mode du nouveau fichier vient du mode demandé (0666 pour un fichier) masqué par le umask du créateur. Avec le umask habituel, le groupe n'a que la lecture ; une équipe qui modifie les fichiers des autres a besoin d'un umask qui laisse w au groupe.
+    consigne: "alice et carol (toutes deux du groupe dev) créent des fichiers dans equipe : ils doivent appartenir au groupe dev et être modifiables par le groupe, sans aucun droit pour les autres. bob, hors du groupe, ne doit rien voir."
+    systeme:
+      utilisateurs: [{nom: carol, groupes: [dev]}]
+      arbre:
+        - {chemin: /srv/m02, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m02/equipe, type: d, mode: "0770", proprio: root, groupe: dev}
+    acteurs:
+      - {id: alice, utilisateur: alice, umask: "0022"}
+      - {id: carol, utilisateur: carol, umask: "0022"}
+      - {id: bob, utilisateur: bob}
+    modifiable:
+      - {cible: /srv/m02/equipe, champs: [mode]}
+      - {cible: "acteur:alice", champs: [umask]}
+      - {cible: "acteur:carol", champs: [umask]}
+    objectifs:
+      - {id: alice-cree, libelle: "alice crée plan.txt : groupe dev, rw pour le groupe, rien pour les autres", type: cree-avec, acteur: alice, chemin: /srv/m02/equipe/plan.txt, groupe: dev, avec: "0060", sans: "0007"}
+      - {id: carol-cree, libelle: "carol crée notes.txt : groupe dev, rw pour le groupe, rien pour les autres", type: cree-avec, acteur: carol, chemin: /srv/m02/equipe/notes.txt, groupe: dev, avec: "0060", sans: "0007"}
+      - {id: bob-dehors, libelle: "bob ne liste pas equipe", type: acces, acteur: bob, op: lister, chemin: /srv/m02/equipe, attendu: EACCES}
+    indices:
+      - "Regarde ce que reçoit le fichier créé : son groupe d'abord, puis les bits de sa classe groupe."
+      - "Le groupe d'un nouveau fichier vient du créateur, sauf si un bit spécial du répertoire en décide autrement ; ses bits viennent du umask de celui qui crée."
+      - "Quel bit du répertoire fait hériter son groupe, et quel bit le umask actuel retire-t-il au groupe ?"
+    solution:
+      modifications:
+        /srv/m02/equipe: {mode: "2770"}
+        "acteur:alice": {umask: "0007"}
+        "acteur:carol": {umask: "0007"}
+    erreurs_typiques:
+      - {nom: "setgid posé, umask oublié", reponse: {modifications: {/srv/m02/equipe: {mode: "2770"}}}, code: FS_UMASK, objectif: alice-cree}
+      - {nom: "umask réglé, setgid oublié", reponse: {modifications: {"acteur:alice": {umask: "0007"}, "acteur:carol": {umask: "0007"}}}, code: FS_SETGID_REPERTOIRE, objectif: alice-cree}
+      - {nom: "setuid au lieu de setgid", reponse: {modifications: {/srv/m02/equipe: {mode: "4770"}, "acteur:alice": {umask: "0007"}, "acteur:carol": {umask: "0007"}}}, code: FS_SETGID_REPERTOIRE, objectif: alice-cree}
+      - {nom: "umask nul", reponse: {modifications: {/srv/m02/equipe: {mode: "2770"}, "acteur:alice": {umask: "0000"}, "acteur:carol": {umask: "0000"}}}, code: FS_UMASK, objectif: alice-cree}
+      - {nom: "umask qui laisse la lecture aux autres", reponse: {modifications: {/srv/m02/equipe: {mode: "2770"}, "acteur:alice": {umask: "0002"}, "acteur:carol": {umask: "0002"}}}, code: FS_UMASK, objectif: alice-cree}
+      - {nom: "répertoire ouvert à tous", reponse: {modifications: {/srv/m02/equipe: {mode: "2777"}, "acteur:alice": {umask: "0007"}, "acteur:carol": {umask: "0007"}}}, code: FS_ACCES_TROP_LARGE, objectif: bob-dehors}
+
+  - id: vieille-session
+    titre: "Nouveau groupe, vieille session"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [groupe-session-perimee]
+    concept: |
+      Les groupes d'un processus sont fixés quand la session s'ouvre (connexion, su, sudo), puis hérités par tous ses enfants. Ajouter un utilisateur à un groupe (usermod -aG, gpasswd -a) modifie /etc/group, mais aucun processus déjà lancé ne relit ce fichier : la session ouverte avant l'ajout n'a toujours pas le groupe.
+
+      Deux gestes donnent le groupe : ouvrir une nouvelle session (se reconnecter), ou lancer depuis l'ancienne un shell qui relit les groupes, comme newgrp ou sg. Relancer usermod n'y change rien.
+    consigne: "alice vient d'être ajoutée au groupe dev, mais son terminal ouvert ce matin date d'avant. Prédis les deux accès, puis, depuis la console de ce terminal, rends-lui la lecture de bilan.txt sans toucher aux fichiers."
+    systeme:
+      arbre:
+        - {chemin: /srv/m02, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m02/compta, type: d, mode: "0750", proprio: root, groupe: dev}
+        - {chemin: /srv/m02/compta/bilan.txt, type: f, mode: "0640", proprio: root, groupe: dev, contenu: "bilan\n"}
+    acteurs:
+      - {id: alice-matin, utilisateur: alice, groupes_session: [alice]}
+      - {id: alice-nouvelle, utilisateur: alice}
+    console: alice-matin
+    modifiable:
+      - {commandes: [newgrp, reconnexion, usermod, gpasswd, chmod]}
+    champs:
+      - {id: matin-lit, libelle: "le terminal de ce matin lit bilan.txt", question: acces, entree: {acteur: alice-matin, op: lire, chemin: /srv/m02/compta/bilan.txt}, saisie: ouinon}
+      - {id: nouvelle-lit, libelle: "une session ouverte maintenant lit bilan.txt", question: acces, entree: {acteur: alice-nouvelle, op: lire, chemin: /srv/m02/compta/bilan.txt}, saisie: ouinon}
+    objectifs:
+      - {id: matin-lit-apres, libelle: "après ta commande, le terminal de ce matin lit bilan.txt", type: acces, acteur: alice-matin, op: lire, chemin: /srv/m02/compta/bilan.txt, attendu: ok}
+      - {id: fichiers-intacts, libelle: "compta et bilan.txt restent tels quels", type: inchange, chemins: [/srv/m02/compta, /srv/m02/compta/bilan.txt]}
+    indices:
+      - "Compare les groupes du processus du terminal de ce matin avec ceux que donne /etc/group aujourd'hui."
+      - "Un processus garde les groupes de l'ouverture de sa session ; modifier /etc/group ne change que les sessions suivantes."
+      - "Quel geste, fait depuis ce terminal, crée un processus qui relit la liste des groupes d'alice ?"
+    solution:
+      matin-lit: "non"
+      nouvelle-lit: "oui"
+      commandes: ["newgrp dev"]
+    erreurs_typiques:
+      - {nom: "relancer usermod", reponse: {matin-lit: "non", nouvelle-lit: "oui", commandes: ["usermod -aG dev alice"]}, code: FS_GROUPE_SESSION_PERIMEE, objectif: matin-lit-apres}
+      - {nom: "ouvrir le fichier aux autres", reponse: {matin-lit: "non", nouvelle-lit: "oui", commandes: ["chmod o+r /srv/m02/compta/bilan.txt"]}, code: FS_GROUPE_SESSION_PERIMEE, objectif: matin-lit-apres}
+      - {nom: "l'ajout vaut tout de suite", reponse: {matin-lit: "oui", nouvelle-lit: "oui", commandes: ["newgrp dev"]}, code: FS_GROUPE_SESSION_PERIMEE, ou: {id: matin-lit}}
+      - {nom: "même une nouvelle session est refusée", reponse: {matin-lit: "non", nouvelle-lit: "non", commandes: ["newgrp dev"]}, code: FS_ACCES_ACCORDE, ou: {id: nouvelle-lit}}
+
+  - id: acl-masque
+    titre: "ACL et masque"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [acl-masque]
+    concept: |
+      Une ACL POSIX ajoute des entrées nommées au mode, par exemple user:bob:rw-. Ces entrées, comme celle du groupe propriétaire, passent par le masque (mask::) : le droit effectif est l'intersection de l'entrée et du masque. getfacl signale la réduction par un commentaire #effective.
+
+      Quand un fichier porte une ACL, les trois bits du groupe que montre ls -l ne sont plus ceux du groupe : ce sont ceux du masque. Un chmod qui change ces bits change donc le masque, et peut couper un droit donné par setfacl. setfacl -m recalcule le masque lui-même, sauf si on le fixe explicitement.
+    consigne: "alice avait donné la lecture et l'écriture à bob par setfacl, puis un chmod 640 est passé. Depuis la console d'alice, rends à bob la lecture et l'écriture, sans rien ouvrir aux autres."
+    systeme:
+      arbre:
+        - {chemin: /srv/m02, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m02/budget.ods, type: f, mode: "0640", proprio: alice, groupe: dev, acl: ["user:bob:rw-", "mask::r--"], contenu: "budget\n"}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+      - {id: bob, utilisateur: bob}
+      - {id: admin, utilisateur: admin}
+    console: alice
+    modifiable:
+      - {commandes: [setfacl, chmod]}
+    objectifs:
+      - {id: bob-lit, libelle: "bob lit budget.ods", type: acces, acteur: bob, op: lire, chemin: /srv/m02/budget.ods, attendu: ok}
+      - {id: bob-ecrit, libelle: "bob écrit dans budget.ods", type: acces, acteur: bob, op: ecrire, chemin: /srv/m02/budget.ods, attendu: ok}
+      - {id: autres-rien, libelle: "admin (ni propriétaire, ni du groupe, ni nommé) ne lit pas", type: acces, acteur: admin, op: lire, chemin: /srv/m02/budget.ods, attendu: EACCES}
+    indices:
+      - "Regarde l'entrée de bob dans l'ACL, puis la ligne qui la limite."
+      - "Une entrée nommée n'accorde que ce que le masque laisse passer, et le dernier chmod a réécrit le masque."
+      - "Quels droits le masque laisse-t-il passer aujourd'hui, et quelle commande change le masque sans toucher aux autres ?"
+    solution:
+      commandes: ["setfacl -m m::rw /srv/m02/budget.ods"]
+    erreurs_typiques:
+      - {nom: "refaire le même chmod", reponse: {commandes: ["chmod 640 /srv/m02/budget.ods"]}, code: FS_ACL_MASQUE, objectif: bob-ecrit}
+      - {nom: "masque fixé en lecture seule", reponse: {commandes: ["setfacl -m m::r /srv/m02/budget.ods"]}, code: FS_ACL_MASQUE, objectif: bob-ecrit}
+      - {nom: "tout ouvrir par chmod", reponse: {commandes: ["chmod 666 /srv/m02/budget.ods"]}, code: FS_ACCES_TROP_LARGE, objectif: autres-rien}
+      - {nom: "retirer l'entrée de bob", reponse: {commandes: ["setfacl -x u:bob /srv/m02/budget.ods"]}, code: FS_GROUPE_MANQUANT, objectif: bob-lit}
+
+  - id: root-refuse
+    titre: "Root refusé"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [immuable, montage-ro, bit-mode]
+    concept: |
+      root passe outre les droits des fichiers grâce à ses capabilities, mais pas outre tout. Le système de fichiers monté en lecture seule refuse toute écriture (EROFS), avant même de regarder les droits. L'attribut immuable (chattr +i) refuse modification, renommage et suppression à tout le monde, root compris (EPERM), tant qu'on ne le retire pas.
+
+      Enfin, CAP_DAC_OVERRIDE accorde la lecture et l'écriture de tout fichier, mais l'exécution seulement si au moins un bit x est posé, dans n'importe quelle classe : root ne lance pas un fichier en 0644.
+    consigne: "Pour chaque opération faite par root, donne l'errno de l'échec, ou réponds ok si elle réussit."
+    systeme:
+      montages:
+        - {point: /srv/m02/archive, fs: ext4, options: [ro]}
+      arbre:
+        - {chemin: /srv/m02, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m02/verrou.conf, type: f, mode: "0644", proprio: root, groupe: root, attributs: [i], contenu: "verrou\n"}
+        - {chemin: /srv/m02/archive/rapport.txt, type: f, mode: "0644", proprio: root, groupe: root, contenu: "2025\n"}
+        - {chemin: /srv/m02/outil, type: f, mode: "0644", proprio: root, groupe: root}
+        - {chemin: /srv/m02/secret, type: f, mode: "0000", proprio: alice, groupe: alice, contenu: "secret\n"}
+    acteurs:
+      - {id: root, utilisateur: root}
+    champs:
+      - {id: supprime-verrou, libelle: "root supprime verrou.conf (attribut i)", question: errno, entree: {acteur: root, op: supprimer, chemin: /srv/m02/verrou.conf}, saisie: errno}
+      - {id: ecrit-archive, libelle: "root écrit dans archive/rapport.txt (montage ro)", question: errno, entree: {acteur: root, op: ecrire, chemin: /srv/m02/archive/rapport.txt}, saisie: errno}
+      - {id: lance-outil, libelle: "root lance outil (0644)", question: errno, entree: {acteur: root, op: executer, chemin: /srv/m02/outil}, saisie: errno}
+      - {id: lit-secret, libelle: "root lit secret (0000, à alice)", question: errno, entree: {acteur: root, op: lire, chemin: /srv/m02/secret}, saisie: errno}
+    indices:
+      - "Pour chaque ligne, cherche ce qui décide avant les droits du fichier : le montage, puis les attributs."
+      - "Les capabilities de root passent outre les bits de mode, pas outre un montage en lecture seule ni un attribut ; et elles n'inventent pas un droit d'exécution qu'aucune classe ne porte."
+      - "Pour la ligne surlignée, quel contrôle refuse le premier, et quel errno ce contrôle renvoie-t-il ?"
+    solution: {supprime-verrou: "EPERM", ecrit-archive: "EROFS", lance-outil: "EACCES", lit-secret: "ok"}
+    erreurs_typiques:
+      - {nom: "immuable confondu avec un refus de droits", reponse: {supprime-verrou: "EACCES", ecrit-archive: "EROFS", lance-outil: "EACCES", lit-secret: "ok"}, code: FS_IMMUABLE, ou: {id: supprime-verrou}}
+      - {nom: "lecture seule confondue avec un refus de droits", reponse: {supprime-verrou: "EPERM", ecrit-archive: "EACCES", lance-outil: "EACCES", lit-secret: "ok"}, code: FS_MONTAGE_RO, ou: {id: ecrit-archive}}
+      - {nom: "root lance tout", reponse: {supprime-verrou: "EPERM", ecrit-archive: "EROFS", lance-outil: "ok", lit-secret: "ok"}, code: FS_BIT_MODE, ou: {id: lance-outil}}
+      - {nom: "root arrêté par le mode 0000", reponse: {supprime-verrou: "EPERM", ecrit-archive: "EROFS", lance-outil: "EACCES", lit-secret: "EACCES"}, code: FS_ACCES_ACCORDE, ou: {id: lit-secret, classe: capability}}

@@ -1,0 +1,187 @@
+id: activation-socket
+titre: "Activation par socket : systemd écoute à la place du service"
+resume: "Une unité .socket fait ouvrir le port par PID 1 avant que le service n'existe. Au premier client, le noyau met la connexion en file d'attente, PID 1 voit la socket devenir lisible, démarre le service du même nom et lui transmet la socket d'écoute en descripteur 3, avec LISTEN_FDS et LISTEN_PID. Le service accepte alors la connexion en attente et toutes les suivantes. Le trajet du paquet lui-même est dans les chaînes Réseau connexion-tcp et trajet-netfilter."
+verifie: "2026-12-04 dans la VM de labo (Debian 13, systemd 257) : couples socket et service transitoires créés par systemd-run --socket-property=ListenStream=…, petit serveur Python qui lit LISTEN_FDS et accepte sur le descripteur 3 ; ss, /proc/PID/fd, /proc/PID/environ et journalctl recopiés ; nom sans correspondance et Accept=yes rejoués dans un clone jetable avec des fichiers d'unité ; man systemd.socket (Accept=, Service=, TriggerLimitBurst=) et sd_listen_fds(3) sur freedesktop.org (SD_LISTEN_FDS_START = 3, contrôle de LISTEN_PID)."
+colonnes:
+  - {id: config, titre: "Configuration", sous_titre: "deux unités, un même nom"}
+  - {id: ecoute, titre: "systemd écoute", sous_titre: "PID 1 tient le port"}
+  - {id: connexion, titre: "Connexion", sous_titre: "le client arrive"}
+  - {id: demarrage, titre: "Démarrage", sous_titre: "PID 1 lance le service"}
+  - {id: passage, titre: "Passage du descripteur", sous_titre: "la socket change de mains"}
+  - {id: service, titre: "Service", sous_titre: "accepte et répond"}
+noeuds:
+  - id: conf
+    col: config
+    type: config
+    titre: "lch2-echo.socket"
+    sous: "[Socket] ListenStream=7777"
+    lignes:
+      - {k: "ListenStream", v: "7777 : socket TCP en écoute, IPv4 et IPv6"}
+      - {k: "Accept", v: "no (défaut) : un seul service reçoit la socket d'écoute"}
+      - {k: "Service", v: "par défaut, le service du même nom : lch2-echo.service"}
+    voir: "systemctl cat lch2-echo.socket"
+    voir_options:
+      - {o: "cat", d: "affiche le fichier d'unité tel qu'il est sur le disque, avec son chemin (ici /run/systemd/transient/, écrit par systemd lui-même pour une unité créée par systemd-run)"}
+  - id: unite-service
+    col: config
+    type: config
+    titre: "lch2-echo.service"
+    sous: "ExecStart=/usr/bin/python3 /srv/lch2/echo.py"
+    lignes:
+      - {k: "état initial", v: "inactive : aucun processus tant qu'aucun client n'est venu"}
+      - {k: "programme", v: "doit savoir reprendre une socket transmise (sd_listen_fds)"}
+    voir: "systemctl cat lch2-echo.service\nsystemctl is-active lch2-echo.service"
+    voir_options:
+      - {o: "is-active", d: "« inactive » avant le premier client, « active » après"}
+  - id: ecoute
+    col: ecoute
+    type: objet
+    titre: "Socket en écoute tenue par PID 1"
+    sous: "*:7777, ouverte par systemd lui-même"
+    lignes:
+      - {k: "avant", v: "users:((\"systemd\",pid=1,fd=69))"}
+      - {k: "après", v: "python3 fd=3 et systemd fd=69 : la même socket, deux détenteurs"}
+    voir: "sudo ss -ltnp 'sport = :7777'"
+    voir_options:
+      - {o: "-l", d: "sockets en écoute seulement"}
+      - {o: "-t -n", d: "TCP, ports en chiffres"}
+      - {o: "-p", d: "processus détenteurs et numéro de descripteur (root nécessaire pour voir PID 1)"}
+      - {o: "'sport = :7777'", d: "filtre sur le port local"}
+  - id: pid1
+    col: ecoute
+    type: acteur
+    titre: "PID 1 surveille la socket"
+    sous: "état listening de l'unité .socket"
+    lignes:
+      - {k: "listening", v: "PID 1 attend qu'elle devienne lisible"}
+      - {k: "running", v: "le service tourne : PID 1 ne déclenche plus rien"}
+      - {k: "Triggers", v: "● lch2-echo.service, le service qu'il démarrera"}
+    voir: "systemctl status lch2-echo.socket\nsystemctl show -p ActiveState,SubState lch2-echo.socket"
+    voir_options:
+      - {o: "status", d: "« Active: active (listening) », « Triggers: ● lch2-echo.service », « Listen: [::]:7777 (Stream) »"}
+      - {o: "-p ActiveState,SubState", d: "SubState=listening avant le client, running pendant que le service tourne"}
+  - id: client
+    col: connexion
+    type: externe
+    titre: "Client"
+    sous: "nc, curl, un autre service"
+    lignes:
+      - {k: "voit", v: "un port ouvert, comme si le service tournait déjà"}
+    voir: "echo bonjour | nc -w2 127.0.0.1 7777"
+    voir_options:
+      - {o: "nc -w2", d: "ouvre une connexion TCP, envoie l'entrée standard, attend au plus 2 s : « echo: bonjour »"}
+  - id: connexion
+    col: connexion
+    type: paquet
+    titre: "Connexion en file d'attente"
+    sous: "poignée de main faite par le noyau"
+    lignes:
+      - {k: "Recv-Q", v: "1 sur une socket en écoute : une connexion établie, pas encore acceptée"}
+      - {k: "attente", v: "le client patiente pendant que le service démarre"}
+    voir: "ss -ltn 'sport = :7777'"
+    voir_options:
+      - {o: "Recv-Q", d: "pour une socket en écoute, nombre de connexions en attente d'accept() ; ne se voit que si le service est lent à démarrer : relevé à 1 avec ExecStartPre=/bin/sleep 4 ajouté au service, pendant que le service est encore « activating »"}
+  - id: demarrage
+    col: demarrage
+    type: geste
+    titre: "Démarrage de lch2-echo.service"
+    sous: "un job start, comme systemctl start"
+    lignes:
+      - {k: "journal", v: "« Started lch2-echo.service »"}
+      - {k: "service", v: "activating, puis active (running)"}
+    voir: "journalctl -u lch2-echo.service -n 5"
+    voir_options:
+      - {o: "-u lch2-echo.service", d: "le démarrage, puis la première ligne écrite par le programme"}
+      - {o: "-n 5", d: "les cinq dernières lignes"}
+  - id: env
+    col: demarrage
+    type: objet
+    titre: "LISTEN_FDS, LISTEN_PID, LISTEN_FDNAMES"
+    sous: "variables d'environnement posées par PID 1"
+    lignes:
+      - {k: "LISTEN_FDS", v: "1 : nombre de sockets transmises"}
+      - {k: "LISTEN_PID", v: "21237 : le PID du service, pour qu'un enfant n'en hérite pas par erreur"}
+      - {k: "LISTEN_FDNAMES", v: "lch2-echo.socket"}
+    voir: "P=$(systemctl show -p MainPID --value lch2-echo.service)\nsudo sh -c \"tr '\\0' '\\n' < /proc/$P/environ\" | grep LISTEN"
+    voir_options:
+      - {o: "show -p MainPID --value", d: "le PID du processus principal du service, sans le nom de la propriété"}
+      - {o: "/proc/PID/environ", d: "l'environnement reçu à l'exécution, entrées séparées par des octets nuls ; root nécessaire pour un processus d'un autre compte"}
+  - id: fd3
+    col: passage
+    type: objet
+    titre: "Descripteur 3 hérité"
+    sous: "SD_LISTEN_FDS_START = 3, après 0, 1 et 2"
+    lignes:
+      - {k: "3", v: "socket:[144717], la socket d'écoute ouverte par PID 1"}
+      - {k: "1 et 2", v: "socket:[144901], le flux vers le journal"}
+    voir: "sudo ls -l /proc/$(systemctl show -p MainPID --value lch2-echo.service)/fd"
+    voir_options:
+      - {o: "/proc/PID/fd", d: "un lien par descripteur ouvert : « 3 -> socket:[144717] » ; le numéro d'inode de la socket est le même que celui que tient PID 1"}
+  - id: service
+    col: service
+    type: acteur
+    titre: "Le service accepte"
+    sous: "socket.socket(fileno=3), puis accept() en boucle"
+    lignes:
+      - {k: "contrôle", v: "LISTEN_PID égal à son propre PID, sinon il ignore les variables"}
+      - {k: "n'appelle pas", v: "bind() ni listen() : le port est déjà ouvert"}
+      - {k: "trace", v: "« LISTEN_FDS=1 LISTEN_PID=21237 mon PID=21237 »"}
+    voir: "journalctl -u lch2-echo.service -n 2 -o cat"
+    voir_options:
+      - {o: "-o cat", d: "le message seul, sans date ni nom de machine : la ligne que le programme écrit au démarrage"}
+  - id: reponse
+    col: service
+    type: paquet
+    titre: "Réponse au client"
+    sous: "« echo: bonjour »"
+    lignes:
+      - {k: "suivantes", v: "acceptées directement par le service, sans passer par PID 1"}
+      - {k: "arrêt", v: "si le service s'arrête, la socket repasse en listening et le prochain client le relance"}
+    voir: "echo encore | nc -w2 127.0.0.1 7777"
+    voir_options:
+      - {o: "après systemctl stop lch2-echo.service", d: "le port reste ouvert (PID 1 seul détenteur) ; ce client relance le service et reçoit « echo: encore »"}
+liens:
+  - {de: conf, a: ecoute, type: cree, etape: 1, label: "PID 1 ouvre le port au démarrage de la socket", recit: "Quand lch2-echo.socket démarre (au boot par sockets.target, ou à la main), PID 1 crée la socket, la lie au port 7777 et la met en écoute. Aucun programme du service ne tourne."}
+  - {de: ecoute, a: pid1, type: declenche, etape: 1, label: "surveillée par PID 1", recit: "PID 1 garde la socket dans sa boucle d'événements : l'unité .socket est active (listening)."}
+  - {de: client, a: connexion, type: envoie, etape: 2, label: "connexion vers :7777", recit: "Un client se connecte. Le noyau mène la poignée de main TCP seul et range la connexion établie dans la file d'attente de la socket d'écoute."}
+  - {de: connexion, a: ecoute, type: envoie, etape: 3, label: "Recv-Q 1 : la socket devient lisible", recit: "Une connexion en attente rend la socket d'écoute lisible : c'est l'événement que PID 1 attendait."}
+  - {de: pid1, a: unite-service, type: lit, etape: 4, label: "Triggers : lch2-echo.service", recit: "PID 1 cherche le service à démarrer : par défaut, celui qui porte le même nom que la socket."}
+  - {de: pid1, a: demarrage, type: declenche, etape: 4, label: "job start", recit: "Il met en file un job de démarrage du service ; l'unité .socket passe à l'état running et PID 1 cesse de la surveiller."}
+  - {de: demarrage, a: env, type: cree, etape: 5, label: "LISTEN_FDS=1, LISTEN_PID=PID du service", recit: "En lançant le processus, PID 1 lui pose LISTEN_FDS, LISTEN_PID et LISTEN_FDNAMES dans l'environnement."}
+  - {de: demarrage, a: fd3, type: cree, etape: 5, label: "socket d'écoute dupliquée en 3", recit: "La socket d'écoute est placée en descripteur 3 du nouveau processus, juste après l'entrée et les sorties standard. PID 1 garde aussi la sienne."}
+  - {de: env, a: service, type: lit, etape: 6, label: "LISTEN_PID = mon PID ?", recit: "Le programme vérifie que LISTEN_PID est bien son propre PID, puis lit LISTEN_FDS : une socket, à partir du descripteur 3."}
+  - {de: fd3, a: service, type: lit, etape: 6, label: "accept() sur le descripteur 3", recit: "Il reprend le descripteur 3 comme socket d'écoute, sans bind ni listen, et appelle accept() : il obtient la connexion qui attendait depuis l'étape 2."}
+  - {de: service, a: reponse, type: envoie, etape: 7, label: "réponse au client", recit: "Le service lit la requête et répond ; le client n'a vu qu'une première réponse un peu plus lente. Tant que le service tourne, il accepte lui-même les connexions suivantes ; s'il s'arrête, PID 1 reprend la surveillance et le prochain client le relance."}
+pannes:
+  - id: service-rouvre-le-port
+    titre: "Le service ouvre le port lui-même au lieu de reprendre la socket"
+    casse: ["lien:fd3>service"]
+    aval: ["lien:service>reponse"]
+    symptome: "Dans le journal du service : « OSError: [Errno 98] Address already in use », puis « Start request repeated too quickly ». systemctl status lch2-rouvre.socket : « Active: failed (Result: service-start-limit-hit) » ; le port ne répond plus."
+    diagnostic: "journalctl -u lch2-rouvre.service -n 20\nsystemctl status lch2-rouvre.socket"
+    diagnostic_options:
+      - {o: "-u lch2-rouvre.service", d: "la trace Python qui se termine sur bind() : le port 7779 est déjà tenu par PID 1"}
+      - {o: "status … .socket", d: "Result: service-start-limit-hit : la socket a relancé le service en boucle, jusqu'à la limite de démarrages"}
+    explication: "Le programme ignore LISTEN_FDS et appelle bind() sur le port que PID 1 tient déjà : EADDRINUSE, le service meurt. La connexion reste en attente, la socket est toujours lisible, PID 1 relance le service, qui meurt de nouveau, jusqu'à la limite de démarrages ; la socket passe alors en échec et n'accepte plus rien. Soit le programme sait reprendre la socket transmise (sd_listen_fds, ou une option de type --systemd-socket), soit il ne faut pas lui donner d'unité .socket."
+  - id: nom-sans-correspondance
+    titre: "La socket ne trouve pas de service du même nom"
+    casse: ["lien:conf>ecoute"]
+    aval: ["lien:ecoute>pid1", "lien:client>connexion", "lien:connexion>ecoute"]
+    symptome: "systemctl start lch2-echo.socket : « Job failed. » Le journal dit « lch2-echo.socket: Socket service lch2-echo.service not loaded, refusing. » ; le client reçoit « Connection refused » (le service existe, mais s'appelle lch2-echod.service)."
+    diagnostic: "systemctl status lch2-echo.socket\njournalctl -u lch2-echo.socket -n 5\nsystemctl list-unit-files 'lch2-echo*'"
+    diagnostic_options:
+      - {o: "status", d: "« Active: inactive (dead) » et « Triggers: ● lch2-echo.service » : le service visé, qui n'existe pas"}
+      - {o: "-u lch2-echo.socket", d: "la ligne « Socket service … not loaded, refusing »"}
+      - {o: "list-unit-files 'lch2-echo*'", d: "les unités qui existent vraiment, pour repérer la faute de nom"}
+    explication: "Sans Service=, une unité foo.socket active foo.service (man systemd.socket). Constaté dans systemd 257 : si ce service n'existe pas, PID 1 refuse même d'ouvrir le port, et le client voit un refus de connexion plutôt qu'une attente. On renomme l'un des deux fichiers, ou on ajoute Service=lch2-echod.service dans [Socket] (permis seulement avec Accept=no), puis systemctl daemon-reload."
+  - id: accept-mal-choisi
+    titre: "Accept=yes pour un programme qui attend une socket d'écoute"
+    casse: ["noeud:fd3"]
+    aval: ["lien:fd3>service", "lien:service>reponse"]
+    symptome: "À chaque connexion, une instance « lch2-acc@0-127.0.0.1:7781-127.0.0.1:53186.service » démarre puis échoue : « OSError: [Errno 22] Invalid argument » sur accept(). Sans modèle lch2-acc@.service, la socket démarre, mais échoue dès la première connexion : « Failed to load connection service unit: No such file or directory », puis « Active: failed (Result: resources) »."
+    diagnostic: "systemctl show -p Accept,NAccepted lch2-acc.socket\nsystemctl list-units --all 'lch2-acc*'\njournalctl -u 'lch2-acc*' -n 15 -o cat"
+    diagnostic_options:
+      - {o: "-p Accept,NAccepted", d: "« Accept=yes » et le nombre de connexions acceptées par PID 1 lui-même"}
+      - {o: "list-units --all 'lch2-acc*'", d: "une instance du modèle par connexion, nommée d'après les adresses et ports, ici en échec"}
+      - {o: "-o cat", d: "la trace du programme : accept() refusé avec EINVAL"}
+    explication: "Avec Accept=yes, c'est PID 1 qui accepte chaque connexion et lance une instance d'un modèle foo@.service en lui passant la socket déjà connectée. Un programme écrit pour Accept=no appelle accept() sur ce descripteur : ce n'est pas une socket d'écoute, d'où EINVAL. Accept=yes sert aux programmes de style inetd qui traitent une seule connexion ; pour un serveur qui accepte lui-même, on garde Accept=no, le défaut."

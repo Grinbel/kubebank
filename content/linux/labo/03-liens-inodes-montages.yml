@@ -1,0 +1,298 @@
+# Module M03 du simulateur Linux (linux-labo-programme.md, « M03 — Liens, inodes et montages »).
+# Format : theme/sim/linux/MODULES.md et ENGINE.md §10 à §12. La solution n'est jamais publiée.
+id: liens-inodes-montages
+numero: 3
+titre: "Liens, inodes et montages"
+resume: "Distinguer un nom d'un inode, réparer un lien symbolique, choisir entre lien dur et lien symbolique, lire l'effet de noexec et nosuid, retrouver des inodes et de l'espace disque."
+exercices:
+  - id: deux-noms-un-inode
+    titre: "Deux noms, un inode"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [lien-symbolique-casse, lien-relatif]
+    concept: |
+      Un fichier est un inode (ses données, son mode, son propriétaire) ; un nom n'est qu'une entrée de répertoire qui pointe vers cet inode. Un lien dur (ln) ajoute un deuxième nom vers le même inode et augmente son compteur de liens, visible dans la deuxième colonne de ls -l. rm retire un nom et décrémente le compteur ; les données ne disparaissent que lorsqu'il n'y a plus ni nom ni processus qui garde le fichier ouvert.
+
+      Un lien symbolique (ln -s) est un autre inode, qui contient seulement un chemin. Il ne compte pas dans les liens de sa cible : si le nom visé disparaît, le lien reste mais ne mène plus nulle part (ENOENT).
+    consigne: "Le nettoyage va supprimer donnees/a. Depuis la console d'alice, donne au fichier un deuxième nom b qui gardera le contenu, puis supprime a toi-même ; dis enfin combien de noms il reste à l'inode."
+    systeme:
+      arbre:
+        - {chemin: /srv/m03, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/donnees, type: d, mode: "0755", proprio: alice, groupe: alice}
+        - {chemin: /srv/m03/donnees/a, type: f, mode: "0644", proprio: alice, groupe: alice, contenu: "mesures du 3 décembre\n"}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+    console: alice
+    modifiable:
+      - {commandes: [ln, rm]}
+    champs:
+      - {id: noms-restants, libelle: "nombre de noms (compteur de liens) de l'inode de b à la fin", question: libre, saisie: nombre}
+    objectifs:
+      - {id: b-garde-le-contenu, libelle: "alice lit donnees/b", type: acces, acteur: alice, op: lire, chemin: /srv/m03/donnees/b, attendu: ok}
+      - {id: a-supprime, libelle: "donnees/a n'existe plus", type: acces, acteur: alice, op: lire, chemin: /srv/m03/donnees/a, attendu: ENOENT}
+    indices:
+      - "Regarde vers quoi pointe b une fois a supprimé : un inode, ou un nom ?"
+      - "Un lien qui contient un chemin casse quand ce chemin disparaît ; un deuxième nom vers le même inode, lui, survit à la suppression du premier."
+      - "Quelle sorte de lien ajoute un nom à l'inode sans passer par le nom a, et que vaut son compteur après la suppression ?"
+    solution:
+      commandes: ["ln /srv/m03/donnees/a /srv/m03/donnees/b", "rm /srv/m03/donnees/a"]
+      noms-restants: "1"
+    erreurs_typiques:
+      - {nom: "lien symbolique relatif", reponse: {commandes: ["ln -s a /srv/m03/donnees/b", "rm /srv/m03/donnees/a"], noms-restants: "1"}, code: FS_LIEN_RELATIF, objectif: b-garde-le-contenu}
+      - {nom: "lien symbolique absolu", reponse: {commandes: ["ln -s /srv/m03/donnees/a /srv/m03/donnees/b", "rm /srv/m03/donnees/a"], noms-restants: "1"}, code: FS_LIEN_CASSE, objectif: b-garde-le-contenu}
+      - {nom: "suppression avant le lien", reponse: {commandes: ["rm /srv/m03/donnees/a", "ln /srv/m03/donnees/a /srv/m03/donnees/b"], noms-restants: "1"}, code: FS_CHEMIN_ABSENT, objectif: b-garde-le-contenu}
+      - {nom: "compteur qui garde le nom supprimé", reponse: {commandes: ["ln /srv/m03/donnees/a /srv/m03/donnees/b", "rm /srv/m03/donnees/a"], noms-restants: "2"}, code: CALC_FAUX, ou: {id: noms-restants}}
+
+  - id: lien-relatif
+    titre: "Lien symbolique relatif"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [lien-relatif, lien-symbolique-casse]
+    concept: |
+      Un lien symbolique relatif (sa cible ne commence pas par /) se lit à partir du répertoire qui contient le lien, jamais à partir du répertoire courant de celui qui l'ouvre. bin/outil -> ../lib/outil mène donc à lib/outil quand le lien est dans bin.
+
+      Déplacer le lien sans changer son texte change ce vers quoi il mène : le même ../lib/outil, posé un niveau plus haut, vise un répertoire lib qui n'existe pas. readlink montre le texte du lien, realpath le chemin auquel il aboutit vraiment.
+    consigne: "Le lien bin/outil, qui menait à lib/outil, a été déplacé dans /srv/m03 sous le nom outil. Corrige sa cible pour qu'il mène de nouveau à lib/outil."
+    systeme:
+      arbre:
+        - {chemin: /srv/m03, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/bin, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/lib, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/lib/outil, type: f, mode: "0755", proprio: root, groupe: root, interpreteur: /bin/sh, contenu: "#!/bin/sh\necho outil\n"}
+        - {chemin: /srv/m03/outil, type: l, cible: ../lib/outil}
+    modifiable:
+      - {cible: /srv/m03/outil, champs: [cible]}
+    objectifs:
+      - {id: mene-a-outil, libelle: "/srv/m03/outil mène à /srv/m03/lib/outil", type: resout-vers, chemin: /srv/m03/outil, cible: /srv/m03/lib/outil}
+    indices:
+      - "Suis le texte du lien à partir du répertoire où le lien se trouve maintenant."
+      - "Un chemin relatif dans un lien part du répertoire du lien ; le déplacer d'un niveau change le point de départ."
+      - "Depuis /srv/m03, quel chemin relatif mène au fichier outil de lib ?"
+    solution:
+      modifications:
+        /srv/m03/outil: {cible: lib/outil}
+    erreurs_typiques:
+      - {nom: "texte d'origine gardé", reponse: {modifications: {/srv/m03/outil: {cible: ../lib/outil}}}, code: FS_LIEN_RELATIF, objectif: mene-a-outil}
+      - {nom: "remonter encore d'un niveau", reponse: {modifications: {/srv/m03/outil: {cible: ../../lib/outil}}}, code: FS_LIEN_RELATIF, objectif: mene-a-outil}
+      - {nom: "lien vers son propre nom", reponse: {modifications: {/srv/m03/outil: {cible: outil}}}, code: FS_BOUCLE_LIENS, objectif: mene-a-outil}
+      - {nom: "lien vers le répertoire", reponse: {modifications: {/srv/m03/outil: {cible: lib}}}, code: FS_RESOLUTION_AUTRE, objectif: mene-a-outil}
+
+  - id: la-boucle
+    titre: "La boucle"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [boucle-liens, lien-relatif]
+    concept: |
+      La résolution d'un chemin suit les liens symboliques l'un après l'autre. Le noyau en suit au plus 40 ; au-delà, ou dès que les liens tournent en rond, il renvoie ELOOP (« Too many levels of symbolic links »). Une boucle n'est pas détectée à la création : ln -s accepte n'importe quel texte, et l'erreur n'apparaît qu'à l'ouverture.
+
+      Pour casser une boucle, on refait pointer un seul de ses liens vers la vraie cible, en se rappelant qu'un texte relatif se lit depuis le répertoire du lien.
+    consigne: "Dans boucle, a -> b, b -> c et c -> a. Le lien c aurait dû mener au fichier /srv/m03/donnees : corrige-le pour que a mène aux données."
+    systeme:
+      arbre:
+        - {chemin: /srv/m03, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/donnees, type: f, mode: "0644", proprio: root, groupe: root, contenu: "données\n"}
+        - {chemin: /srv/m03/boucle, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/boucle/a, type: l, cible: b}
+        - {chemin: /srv/m03/boucle/b, type: l, cible: c}
+        - {chemin: /srv/m03/boucle/c, type: l, cible: a}
+    modifiable:
+      - {cible: /srv/m03/boucle/c, champs: [cible]}
+    objectifs:
+      - {id: a-mene-aux-donnees, libelle: "boucle/a mène à /srv/m03/donnees", type: resout-vers, chemin: /srv/m03/boucle/a, cible: /srv/m03/donnees}
+    indices:
+      - "Suis a, puis b, puis c : où la chaîne revient-elle sur elle-même ?"
+      - "Le dernier lien de la chaîne doit sortir de la boucle, et son texte relatif se lit depuis le répertoire boucle."
+      - "Depuis le répertoire boucle, quel chemin mène au fichier donnees, qui est un niveau plus haut ?"
+    solution:
+      modifications:
+        /srv/m03/boucle/c: {cible: ../donnees}
+    erreurs_typiques:
+      - {nom: "nom seul, lu depuis boucle", reponse: {modifications: {/srv/m03/boucle/c: {cible: donnees}}}, code: FS_LIEN_RELATIF, objectif: a-mene-aux-donnees}
+      - {nom: "boucle raccourcie", reponse: {modifications: {/srv/m03/boucle/c: {cible: b}}}, code: FS_BOUCLE_LIENS, objectif: a-mene-aux-donnees}
+      - {nom: "chemin absolu inventé", reponse: {modifications: {/srv/m03/boucle/c: {cible: /srv/m03/boucle/donnees}}}, code: FS_LIEN_CASSE, objectif: a-mene-aux-donnees}
+
+  - id: lien-dur-impossible
+    titre: "Lien dur impossible"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [lien-dur-inter-fs, lien-dur-repertoire]
+    concept: |
+      Un lien dur est une entrée de répertoire qui désigne un numéro d'inode ; ce numéro n'a de sens que dans son propre système de fichiers. Un lien dur vers un autre système de fichiers (par exemple un tmpfs monté sur /srv/m03/tmp) est donc refusé : EXDEV, « Invalid cross-device link ».
+
+      Un lien dur vers un répertoire est refusé lui aussi (EPERM ; ln dit « hard link not allowed for directory ») : il permettrait des cycles dans l'arborescence. Dans les deux cas, le lien symbolique convient, puisqu'il ne contient qu'un chemin.
+    consigne: "Prédis l'errno des deux liens durs demandés, puis, depuis la console d'alice, crée tmp/rapport vers data/rapport.txt et raccourci vers le répertoire data avec la sorte de lien qui marche."
+    systeme:
+      montages:
+        - {point: /srv/m03/tmp, fs: tmpfs, options: [rw]}
+      arbre:
+        - {chemin: /srv/m03, type: d, mode: "0755", proprio: alice, groupe: alice}
+        - {chemin: /srv/m03/data, type: d, mode: "0755", proprio: alice, groupe: alice}
+        - {chemin: /srv/m03/data/rapport.txt, type: f, mode: "0644", proprio: alice, groupe: alice, contenu: "rapport\n"}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+    console: alice
+    modifiable:
+      - {commandes: [ln]}
+    champs:
+      - {id: dur-vers-tmp, libelle: "ln /srv/m03/data/rapport.txt /srv/m03/tmp/rapport : errno", question: errno, entree: {acteur: alice, op: lien-dur, chemin: /srv/m03/data/rapport.txt, vers: /srv/m03/tmp/rapport}, saisie: errno}
+      - {id: dur-vers-data, libelle: "ln /srv/m03/data /srv/m03/raccourci : errno", question: errno, entree: {acteur: alice, op: lien-dur, chemin: /srv/m03/data, vers: /srv/m03/raccourci}, saisie: errno}
+    objectifs:
+      - {id: rapport-dans-tmp, libelle: "/srv/m03/tmp/rapport mène à data/rapport.txt", type: resout-vers, chemin: /srv/m03/tmp/rapport, cible: /srv/m03/data/rapport.txt}
+      - {id: raccourci-vers-data, libelle: "/srv/m03/raccourci mène au répertoire data", type: resout-vers, chemin: /srv/m03/raccourci, cible: /srv/m03/data}
+    indices:
+      - "Regarde sur quel système de fichiers se trouve chaque cible, et quel type d'objet elle est."
+      - "Un lien dur désigne un numéro d'inode, valable dans un seul système de fichiers et interdit pour un répertoire ; un lien qui contient un chemin n'a aucune de ces limites."
+      - "Pour la ligne surlignée, quelle règle du lien dur est enfreinte, et quel texte de chemin le lien de remplacement doit-il contenir, lu depuis son propre répertoire ?"
+    solution:
+      dur-vers-tmp: "EXDEV"
+      dur-vers-data: "EPERM"
+      commandes: ["ln -s /srv/m03/data/rapport.txt /srv/m03/tmp/rapport", "ln -s data /srv/m03/raccourci"]
+    erreurs_typiques:
+      - {nom: "lien dur tenté malgré tout", reponse: {dur-vers-tmp: "EXDEV", dur-vers-data: "EPERM", commandes: ["ln /srv/m03/data/rapport.txt /srv/m03/tmp/rapport", "ln -s data /srv/m03/raccourci"]}, code: FS_CHEMIN_ABSENT, objectif: rapport-dans-tmp}
+      - {nom: "lien relatif lu depuis le mauvais répertoire", reponse: {dur-vers-tmp: "EXDEV", dur-vers-data: "EPERM", commandes: ["ln -s data/rapport.txt /srv/m03/tmp/rapport", "ln -s data /srv/m03/raccourci"]}, code: FS_LIEN_RELATIF, objectif: rapport-dans-tmp}
+      - {nom: "lien inter-systèmes pris pour un refus de droits", reponse: {dur-vers-tmp: "EACCES", dur-vers-data: "EPERM", commandes: ["ln -s /srv/m03/data/rapport.txt /srv/m03/tmp/rapport", "ln -s data /srv/m03/raccourci"]}, code: FS_LIEN_DUR_INTER_FS, ou: {id: dur-vers-tmp}}
+      - {nom: "répertoire : erreur de type supposée", reponse: {dur-vers-tmp: "EXDEV", dur-vers-data: "EISDIR", commandes: ["ln -s /srv/m03/data/rapport.txt /srv/m03/tmp/rapport", "ln -s data /srv/m03/raccourci"]}, code: FS_LIEN_DUR_REPERTOIRE, ou: {id: dur-vers-data}}
+
+  - id: noexec
+    titre: "noexec"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [montage-noexec]
+    concept: |
+      L'option de montage noexec interdit d'exécuter directement un fichier de ce système de fichiers, quels que soient ses bits x : execve échoue en EACCES, que l'on soit propriétaire ou root. Le contrôle porte sur le montage, avant les droits du fichier.
+
+      noexec n'empêche pas de lire le fichier : sh deploy.sh lance l'interpréteur, qui vient d'un autre système de fichiers, et lui fait lire le script comme une donnée. C'est pourquoi noexec sur /tmp est une protection contre les binaires déposés, pas contre les scripts.
+    consigne: "Le même script deploy.sh, en 0755 et appartenant à alice, existe sur le tmpfs /srv/m03/tmp (monté noexec) et dans /srv/m03/outils (sur /). Prédis ce qui se passe quand alice le lance."
+    systeme:
+      montages:
+        - {point: /srv/m03/tmp, fs: tmpfs, options: [rw, noexec, nosuid, nodev]}
+      arbre:
+        - {chemin: /srv/m03, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/tmp/deploy.sh, type: f, mode: "0755", proprio: alice, groupe: alice, interpreteur: /bin/sh, contenu: "#!/bin/sh\necho déploiement\n"}
+        - {chemin: /srv/m03/outils, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/outils/deploy.sh, type: f, mode: "0755", proprio: alice, groupe: alice, interpreteur: /bin/sh, contenu: "#!/bin/sh\necho déploiement\n"}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+    champs:
+      - {id: lance-tmp, libelle: "alice lance /srv/m03/tmp/deploy.sh : errno, ou ok", question: errno, entree: {acteur: alice, op: executer, chemin: /srv/m03/tmp/deploy.sh}, saisie: errno}
+      - {id: sh-tmp, libelle: "alice tape sh /srv/m03/tmp/deploy.sh : le script tourne-t-il ?", question: acces, entree: {acteur: alice, op: interpreter, chemin: /srv/m03/tmp/deploy.sh}, saisie: ouinon}
+      - {id: lance-outils, libelle: "alice lance /srv/m03/outils/deploy.sh : errno, ou ok", question: errno, entree: {acteur: alice, op: executer, chemin: /srv/m03/outils/deploy.sh}, saisie: errno}
+    indices:
+      - "Les deux scripts ont le même mode et le même propriétaire : regarde ce qui diffère, le système de fichiers où chacun se trouve."
+      - "Une option de montage se contrôle avant les bits du fichier ; elle vise l'exécution directe, pas la lecture."
+      - "Pour la ligne surlignée, quel programme est réellement exécuté, et depuis quel montage vient-il ?"
+    solution: {lance-tmp: "EACCES", sh-tmp: "oui", lance-outils: "ok"}
+    erreurs_typiques:
+      - {nom: "les bits x suffisent", reponse: {lance-tmp: "ok", sh-tmp: "oui", lance-outils: "ok"}, code: FS_MONTAGE_NOEXEC, ou: {id: lance-tmp}}
+      - {nom: "noexec pris pour un refus d'opération", reponse: {lance-tmp: "EPERM", sh-tmp: "oui", lance-outils: "ok"}, code: FS_MONTAGE_NOEXEC, ou: {id: lance-tmp}}
+      - {nom: "noexec bloque aussi sh", reponse: {lance-tmp: "EACCES", sh-tmp: "non", lance-outils: "ok"}, code: FS_ACCES_ACCORDE, ou: {id: sh-tmp}}
+      - {nom: "le script lui-même est en cause", reponse: {lance-tmp: "EACCES", sh-tmp: "oui", lance-outils: "EACCES"}, code: FS_ACCES_ACCORDE, ou: {id: lance-outils}}
+
+  - id: setuid-inutile
+    titre: "Setuid inutile"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [setuid-script, montage-nosuid, setuid-binaire]
+    concept: |
+      Le bit setuid d'un exécutable fait tourner le programme avec l'UID effectif de son propriétaire : un binaire 4755 de root lancé par alice tourne en root (euid 0), comme passwd. Linux l'applique dans execve, à deux exceptions près.
+
+      Sur un script, le bit est ignoré : le noyau lance l'interpréteur, et l'identité reste celle de l'appelant. Sur un système de fichiers monté nosuid, setuid et setgid sont ignorés pour tous les fichiers. Dans les deux cas, ls -l montre toujours le s, ce qui trompe.
+    consigne: "Trois fichiers 4755 appartenant à root ; alice (UID 1001) lance chacun. Donne l'UID effectif du processus obtenu (nombre ou nom)."
+    systeme:
+      montages:
+        - {point: /srv/m03/usb, fs: ext4, options: [rw, nosuid]}
+      arbre:
+        - {chemin: /srv/m03, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/bin, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/bin/sauvegarde.sh, type: f, mode: "4755", proprio: root, groupe: root, interpreteur: /bin/sh, contenu: "#!/bin/sh\nid -u\n"}
+        - {chemin: /srv/m03/bin/changer-mdp, type: f, mode: "4755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/usb/changer-mdp, type: f, mode: "4755", proprio: root, groupe: root}
+    acteurs:
+      - {id: alice, utilisateur: alice}
+    champs:
+      - {id: euid-script, libelle: "UID effectif de /srv/m03/bin/sauvegarde.sh (script)", question: uid-exec, entree: {acteur: alice, chemin: /srv/m03/bin/sauvegarde.sh, quoi: effectif}, saisie: nombre}
+      - {id: euid-binaire, libelle: "UID effectif de /srv/m03/bin/changer-mdp (binaire, sur /)", question: uid-exec, entree: {acteur: alice, chemin: /srv/m03/bin/changer-mdp, quoi: effectif}, saisie: nombre}
+      - {id: euid-nosuid, libelle: "UID effectif de /srv/m03/usb/changer-mdp (binaire, montage nosuid)", question: uid-exec, entree: {acteur: alice, chemin: /srv/m03/usb/changer-mdp, quoi: effectif}, saisie: nombre}
+    indices:
+      - "Pour chaque fichier, regarde deux choses : est-ce un script, et sur quel montage se trouve-t-il ?"
+      - "Le bit setuid ne joue que dans execve d'un binaire, sur un montage qui l'autorise ; sinon l'identité de l'appelant ne change pas."
+      - "Pour la ligne surlignée, execve applique-t-il le bit, et à qui appartient alors l'UID effectif ?"
+    solution: {euid-script: "1001", euid-binaire: "0", euid-nosuid: "1001"}
+    erreurs_typiques:
+      - {nom: "setuid cru actif sur un script", reponse: {euid-script: "0", euid-binaire: "0", euid-nosuid: "1001"}, code: FS_SETUID_SCRIPT, ou: {id: euid-script}}
+      - {nom: "nosuid oublié", reponse: {euid-script: "1001", euid-binaire: "0", euid-nosuid: "0"}, code: FS_MONTAGE_NOSUID, ou: {id: euid-nosuid}}
+      - {nom: "setuid jamais appliqué", reponse: {euid-script: "1001", euid-binaire: "1001", euid-nosuid: "1001"}, code: FS_SETUID_BINAIRE, ou: {id: euid-binaire}}
+      - {nom: "root écrit en toutes lettres sur le script", reponse: {euid-script: "root", euid-binaire: "0", euid-nosuid: "1001"}, code: FS_SETUID_SCRIPT, ou: {id: euid-script}}
+
+  - id: plus-d-inodes
+    titre: "Plus de place, mais df dit non"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [inodes-epuises]
+    concept: |
+      Un système de fichiers ext4 reçoit un nombre fixe d'inodes à sa création, un par fichier, répertoire ou lien. Quand ils sont tous pris, créer quoi que ce soit échoue en ENOSPC (« No space left on device ») alors que df -h montre de la place : c'est df -i qu'il faut lire.
+
+      On récupère des inodes en supprimant des noms, pas des octets : effacer un gros fichier rend un seul inode, effacer un répertoire de milliers de petits fichiers en rend des milliers.
+    consigne: "Le cache /srv/m03/cache (ext4 de 64 inodes) refuse toute création. Libère au moins 20 inodes depuis la console, sans toucher à index.db ni à config.ini."
+    systeme:
+      montages:
+        - {point: /srv/m03/cache, fs: ext4, options: [rw], inodes: 64, taille: 1G}
+      arbre:
+        - {chemin: /srv/m03, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /srv/m03/cache/index.db, type: f, mode: "0644", proprio: root, groupe: root, taille: 2M}
+        - {chemin: /srv/m03/cache/config.ini, type: f, mode: "0644", proprio: root, groupe: root, contenu: "[cache]\n"}
+        - {chemin: /srv/m03/cache/vieux.log, type: f, mode: "0644", proprio: root, groupe: root, taille: 400M}
+        - {chemin: /srv/m03/cache/sessions, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: "/srv/m03/cache/sessions/s{n}", type: f, mode: "0600", proprio: root, groupe: root, nombre: 59}
+    modifiable:
+      - {commandes: [rm]}
+    objectifs:
+      - {id: inodes-libres, libelle: "au moins 20 inodes libres sur /srv/m03/cache", type: inodes, point: /srv/m03/cache, libres_min: 20}
+      - {id: garder, libelle: "index.db et config.ini restent tels quels", type: inchange, chemins: [/srv/m03/cache/index.db, /srv/m03/cache/config.ini]}
+    indices:
+      - "Compare ce que df montre en octets et en inodes pour /srv/m03/cache."
+      - "Chaque nom coûte un inode, quelle que soit sa taille ; supprimer un gros fichier ne rend qu'un inode."
+      - "Où se trouvent la plupart des noms de ce système de fichiers, et peut-on s'en passer ?"
+    solution:
+      commandes: ["rm -r /srv/m03/cache/sessions"]
+    erreurs_typiques:
+      - {nom: "supprimer le plus gros fichier", reponse: {commandes: ["rm /srv/m03/cache/vieux.log"]}, code: FS_INODES_EPUISES, objectif: inodes-libres}
+      - {nom: "supprimer quelques fichiers au hasard", reponse: {commandes: ["rm /srv/m03/cache/vieux.log /srv/m03/cache/sessions/s1 /srv/m03/cache/sessions/s2"]}, code: FS_INODES_EPUISES, objectif: inodes-libres}
+      - {nom: "supprimer aussi l'index", reponse: {commandes: ["rm -r /srv/m03/cache/sessions", "rm /srv/m03/cache/index.db"]}, code: FS_INCHANGE, objectif: garder}
+
+  - id: espace-qui-ne-revient-pas
+    titre: "L'espace qui ne revient pas"
+    type: arbre-fs
+    oracle: true
+    types_erreur: [fichier-supprime-ouvert]
+    concept: |
+      Supprimer un fichier retire son nom, pas ses données : tant qu'un processus le garde ouvert, l'inode reste vivant, sans nom, et ses blocs restent comptés par df. du, qui additionne les fichiers nommés, ne les voit plus : df et du ne sont plus d'accord. lsof +L1 liste ces fichiers (compteur de liens 0, mention « (deleted) »).
+
+      L'espace revient quand le dernier descripteur se ferme. Sans arrêter le processus, on peut vider le fichier à travers son descripteur, visible dans /proc/PID/fd : : > /proc/PID/fd/N le tronque à zéro, et les blocs sont rendus tout de suite.
+    consigne: "/var est presque plein alors que du ne trouve presque rien : le processus 2001 (app, critique) écrit encore dans un journal supprimé. Depuis la console root, rends au moins 2 Gio libres sur /var sans arrêter 2001 ni toucher à base.db."
+    systeme:
+      montages:
+        - {point: /var, fs: ext4, options: [rw], taille: 4G}
+      arbre:
+        - {chemin: /var/log, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /var/lib/app, type: d, mode: "0755", proprio: root, groupe: root}
+        - {chemin: /var/lib/app/base.db, type: f, mode: "0640", proprio: root, groupe: root, taille: 900M}
+      processus:
+        - {pid: 2001, comm: app, utilisateur: root, fds: [{fd: 3, chemin: /var/log/app.log, supprime: true, taille: 3G}]}
+    modifiable:
+      - {commandes: [rm, kill, truncate]}
+    objectifs:
+      - {id: espace-libre, libelle: "au moins 2 Gio libres sur /var", type: espace, point: /var, libre_min: 2G}
+      - {id: app-vivant, libelle: "le processus 2001 tourne toujours", type: vivant, pid: 2001}
+      - {id: base-intacte, libelle: "base.db reste telle quelle", type: inchange, chemin: /var/lib/app/base.db}
+    indices:
+      - "Cherche ce qui occupe /var sans avoir de nom : regarde les descripteurs du processus 2001."
+      - "Un fichier supprimé mais ouvert garde ses blocs jusqu'à la fermeture du dernier descripteur ; on peut aussi le vider à travers ce descripteur."
+      - "Par quel chemin de /proc atteint-on le descripteur 3 du processus 2001, et quelle commande vide un fichier sans le fermer ?"
+    solution:
+      commandes: [": > /proc/2001/fd/3"]
+    erreurs_typiques:
+      - {nom: "supprimer à nouveau le journal", reponse: {commandes: ["rm /var/log/app.log"]}, code: FS_SUPPRIME_OUVERT, objectif: espace-libre, ou: {pid: 2001, fd: 3}}
+      - {nom: "arrêter le processus", reponse: {commandes: ["kill 2001"]}, code: PROC_SURVIE, objectif: app-vivant}
+      - {nom: "supprimer la base, plus visible", reponse: {commandes: ["rm /var/lib/app/base.db"]}, code: FS_SUPPRIME_OUVERT, objectif: espace-libre}
+      - {nom: "vider le nom au lieu du descripteur", reponse: {commandes: ["truncate -s 0 /var/log/app.log"]}, code: FS_SUPPRIME_OUVERT, objectif: espace-libre}

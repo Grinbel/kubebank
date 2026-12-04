@@ -1,18 +1,72 @@
-# Domaine annoncé : une seule page qui présente son programme.
 id: linux
 onglet: Linux
-etat: a-venir
-accent: '#c2410c'
-accent_sombre: '#fb923c'
+etat: actif
+accent: "#c2410c"
+accent_sombre: "#fb923c"
 icone: "$_"
+# Pages possibles, dans l'ordre de la sous-navigation. Une page sans contenu (aucune
+# question, aucun entretien, aucune chaîne, aucun module de labo) n'apparaît pas.
+pages: [questions, labo, chaines, entretiens, simulateur, glossaire, methode, sources]
+# Simulateur de la page « labo » : moteur Linux (theme/sim/linux/), voir PLAN-linux §1.
+labo_moteur: linux
+labo_libelle: "Simulateur Linux"
+commande_table: "ls content/linux/"
 titre: Linux
-description: 'Le système sur lequel tout tourne : processus, mémoire, systemd, permissions, noyau
-  et diagnostic de performance.'
-programme:
-- Processus, signaux et cycle de vie (fork, exec, états, zombies)
-- 'Mémoire : mémoire virtuelle, cache de pages, OOM killer, swap'
-- 'systemd : unités, dépendances, journald, cgroups'
-- Permissions, utilisateurs, capabilities et namespaces
-- 'Système de fichiers : inodes, montages, descripteurs ouverts'
-- 'Diagnostic de performance : load average, USE, strace, perf'
-- 'Démarrage du système et noyau : modules, sysctl, dmesg'
+sujet: Linux
+recherche: "OOM, systemd, inodes"
+description: >-
+  Le système sur lequel tout tourne, des processus et des signaux jusqu'à la mémoire, systemd,
+  les permissions, le démarrage, les cgroups et le diagnostic de production, avec un simulateur
+  qui montre où l'on se trompe.
+accroche: >-
+  Chaque notion se voit sur un schéma, se manipule dans le simulateur et se vérifie dans une
+  vraie machine virtuelle Debian. Le simulateur désigne l'endroit de l'erreur, du composant de
+  chemin à la directive systemd, sans jamais donner la réponse.
+
+sources_admises:
+  - man7.org
+  - kernel.org
+  - docs.kernel.org
+  - systemd.io
+  - freedesktop.org
+  - www.freedesktop.org
+  - debian.org
+  - gnu.org
+  - sourceware.org
+  - sudo.ws
+  - man.openbsd.org
+  - openssh.com
+  - docs.cloud-init.io
+  - github.com
+  - opencontainers.org
+  - brendangregg.com
+  - netflixtechblog.com
+  - sre.google
+  - kubernetes.io
+  - docs.aws.amazon.com
+  - cloud.google.com
+
+# Les chapitres prévus. Un chapitre listé sans dossier ou sans question est annoncé
+# « en préparation » avec le titre donné dans « prevu ».
+parties:
+  - titre: Fondations
+    chapitres: [01-processus-signaux, 02-descripteurs-tubes-es, 03-fichiers-inodes-montages, 04-permissions-identites]
+  - titre: Mémoire et système
+    chapitres: [05-memoire, 06-systemd-journald, 07-demarrage-noyau]
+  - titre: Isolation et performance
+    chapitres: [08-cgroups-namespaces, 09-performance, 10-disques-es]
+  - titre: Outils et production
+    chapitres: [11-shell-outils, 12-depannage-linux]
+prevu:
+  01-processus-signaux: "Processus et signaux : fork, exec, états, zombies"
+  02-descripteurs-tubes-es: "Descripteurs, tubes et entrées-sorties"
+  03-fichiers-inodes-montages: "Système de fichiers : inodes, liens et montages"
+  04-permissions-identites: "Permissions, utilisateurs, sudo et capabilities"
+  05-memoire: "Mémoire : mémoire virtuelle, cache, swap et OOM"
+  06-systemd-journald: "systemd et journald : unités, dépendances, journaux"
+  07-demarrage-noyau: "Démarrage et noyau : chargeur, initramfs, modules, sysctl, dmesg"
+  08-cgroups-namespaces: "cgroups v2 et namespaces : ce qu'est un conteneur"
+  09-performance: "Ordonnancement et performance : load average, USE, outils"
+  10-disques-es: "Disques et entrées-sorties vus du système"
+  11-shell-outils: "Shell et outils du quotidien"
+  12-depannage-linux: "Dépannage Linux en production"

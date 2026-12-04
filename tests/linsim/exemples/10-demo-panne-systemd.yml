@@ -1,0 +1,68 @@
+# Module d'exemple du moteur Linux (tests/linsim) : un exercice « panne » sur une machine systemd. Pas un contenu publié.
+id: demo-panne-systemd
+numero: 10
+titre: "Exemple : le service qui ne démarre pas"
+resume: "Exemple de référence d'une panne systemd : terminal simulé, diagnostic, correction."
+exercices:
+  - id: service-en-echec
+    titre: "app.service en échec"
+    type: panne
+    types_erreur: [utilisateur-inconnu]
+    concept: |
+      systemctl status montre l'état et la fin du journal d'une unité ; le statut de sortie que systemd note dit à quelle étape le lancement a échoué, avant même le programme.
+    consigne: "app.service est en échec depuis la dernière mise à jour. Trouve la cause avec les outils du terminal, corrige le fichier d'unité, puis redémarre le service."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}, {nom: bob, groupes: []}]
+        arbre:
+          - chemin: /etc/systemd/system/app.service
+            type: f
+            mode: "0644"
+            contenu: |
+              [Unit]
+              Description=Application de démonstration
+
+              [Service]
+              User=alcie
+              ExecStart=/srv/demo/app
+
+              [Install]
+              WantedBy=multi-user.target
+      systemd:
+        programmes:
+          /srv/demo/app: {}
+        etat: {actives: [app.service]}
+    outils: [systemctl-status, systemctl-cat, journalctl, systemctl-restart, systemctl-daemon-reload]
+    modifiable:
+      - {cible: /etc/systemd/system/app.service, champs: [contenu]}
+    diagnostic:
+      objets: ["app.service:User", "app.service:ExecStart", "app.service:Install"]
+      causes:
+        - {id: compte-inconnu, libelle: "Le compte demandé n'existe pas"}
+        - {id: programme-absent, libelle: "Le programme est introuvable"}
+        - {id: non-active, libelle: "L'unité n'est pas activée"}
+      piste: {outil: systemctl-status}
+    objectifs:
+      - {id: app-active, type: etat-unite, unite: app.service, attendu: active}
+    indices:
+      - "Lis l'état de app.service et la fin de son journal."
+      - "Le statut de sortie que systemd note dit à quelle étape le lancement a échoué."
+      - "Quelle directive de app.service nomme quelque chose qui n'existe pas sur la machine ?"
+    solution:
+      diagnostic: {objet: "app.service:User", cause: compte-inconnu}
+      modifications:
+        /etc/systemd/system/app.service:
+          contenu: |
+            [Unit]
+            Description=Application de démonstration
+
+            [Service]
+            User=alice
+            ExecStart=/srv/demo/app
+
+            [Install]
+            WantedBy=multi-user.target
+      commandes: ["systemctl daemon-reload", "systemctl restart app"]
+    erreurs_typiques:
+      - {nom: "mauvais diagnostic", reponse: {diagnostic: {objet: "app.service:ExecStart", cause: programme-absent}}, code: PANNE_DIAGNOSTIC, ou: {outil: systemctl-status}}
+      - {nom: "diagnostic juste, rien corrigé", reponse: {diagnostic: {objet: "app.service:User", cause: compte-inconnu}, commandes: ["systemctl restart app"]}, code: SD_UTILISATEUR, ou: {unite: app.service, directive: User}, objectif: app-active}

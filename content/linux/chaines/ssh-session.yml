@@ -1,0 +1,219 @@
+id: ssh-session
+titre: "Une connexion SSH : sshd, clé, PAM, logind, cgroup de session"
+resume: "sshd accepte la connexion et lance un sshd-session pour elle. La clé offerte est cherchée dans authorized_keys, après contrôle des droits du répertoire (StrictModes). PAM vérifie le compte (pam_nologin…), puis ouvre la session : pam_systemd demande à systemd-logind de créer la session, son scope dans user-UID.slice et le gestionnaire user@UID.service. sshd alloue un pseudo-terminal, change d'identité et exécute le shell de connexion. Le trajet réseau du paquet est dans la chaîne Réseau connexion-tcp."
+verifie: "2026-12-04 dans un clone jetable de la VM de labo (Debian 13, OpenSSH 10.0p2, systemd 257) : compte lch2-carol (UID 1003) avec une clé ed25519, connexions vers localhost ; ps --forest, loginctl, systemd-cgls, /etc/pam.d/sshd, sshd -T et journalctl -u ssh recopiés ; pannes provoquées (droits du répertoire, shell absent, /run/nologin, TasksMax de la tranche) ; man sshd (LOGIN PROCESS), sshd_config (StrictModes), pam_systemd(8), pam_nologin(8), user@.service(5)."
+colonnes:
+  - {id: client, titre: "Client", sous_titre: "celui qui se connecte"}
+  - {id: sshd, titre: "sshd", sous_titre: "un processus par connexion"}
+  - {id: auth, titre: "Authentification", sous_titre: "clé et droits des fichiers"}
+  - {id: pam, titre: "PAM et logind", sous_titre: "compte, puis session"}
+  - {id: cgroups, titre: "cgroups", sous_titre: "où vivent les processus"}
+  - {id: shell, titre: "Shell", sous_titre: "le terminal de l'utilisateur"}
+noeuds:
+  - id: client
+    col: client
+    type: externe
+    titre: "ssh lch2-carol@labo"
+    sous: "offre la clé ed25519"
+    lignes:
+      - {k: "-tt", v: "demande un pseudo-terminal même avec une commande"}
+      - {k: "réseau", v: "TCP vers le port 22 (chaîne Réseau connexion-tcp)"}
+    voir: "ssh -i /srv/lch2/cle lch2-carol@localhost id"
+    voir_options:
+      - {o: "-i /srv/lch2/cle", d: "la clé privée à offrir"}
+      - {o: "id", d: "commande à exécuter à la place du shell interactif : « uid=1003(lch2-carol) gid=1004(lch2-carol) »"}
+  - id: ecoute
+    col: sshd
+    type: acteur
+    titre: "sshd en écoute"
+    sous: "/usr/sbin/sshd -D [listener], unité ssh.service sur Debian"
+    lignes:
+      - {k: "port", v: "0.0.0.0:22 et [::]:22"}
+      - {k: "MaxStartups", v: "10:30:100 : « 0 of 10-100 startups » dans le titre du processus"}
+    voir: "sudo ss -ltnp 'sport = :22'"
+    voir_options:
+      - {o: "-ltnp", d: "sockets TCP en écoute, ports en chiffres, avec le processus : users:((\"sshd\",pid=714,fd=6))"}
+  - id: sshd-session
+    col: sshd
+    type: acteur
+    titre: "sshd-session"
+    sous: "un par connexion, lancé par le listener"
+    lignes:
+      - {k: "[priv]", v: "partie root : PAM, logind, pseudo-terminal"}
+      - {k: "user@pts/0", v: "partie à l'identité de l'utilisateur, parent du shell"}
+      - {k: "OpenSSH 10", v: "sshd-auth traite l'authentification avant connexion"}
+    voir: "ps -eo pid,ppid,user,tty,cmd --forest | grep -E 'sshd|sleep'"
+    voir_options:
+      - {o: "--forest", d: "l'arbre : sshd [listener] → sshd-session: lch2-carol [priv] → sshd-session: lch2-carol@pts/0 → la commande"}
+  - id: cle
+    col: auth
+    type: config
+    titre: "~/.ssh/authorized_keys"
+    sous: "AuthorizedKeysFile .ssh/authorized_keys .ssh/authorized_keys2"
+    lignes:
+      - {k: "contenu", v: "une clé publique par ligne, options possibles devant"}
+      - {k: "journal", v: "« Accepted publickey for lch2-carol from ::1 port 42172 ssh2: ED25519 SHA256:… »"}
+    voir: "ls -ld ~lch2-carol ~lch2-carol/.ssh ~lch2-carol/.ssh/authorized_keys"
+    voir_options:
+      - {o: "ls -ld", d: "propriétaire et droits du répertoire personnel, de .ssh (700) et du fichier (600) : ce que StrictModes contrôle"}
+  - id: strictmodes
+    col: auth
+    type: config
+    titre: "StrictModes yes"
+    sous: "contrôle des droits avant d'accepter une clé"
+    lignes:
+      - {k: "refuse", v: "répertoire ou fichier modifiable par d'autres que l'utilisateur"}
+      - {k: "Debian", v: "tolère l'écriture par le groupe si c'est le groupe privé de l'utilisateur (constaté)"}
+    voir: "sudo sshd -T | grep -E '^(strictmodes|pubkeyauthentication|usepam) '"
+    voir_options:
+      - {o: "sshd -T", d: "affiche la configuration effective de sshd, valeurs par défaut comprises"}
+      - {o: "grep -E …", d: "« strictmodes yes », « pubkeyauthentication yes », « usepam yes »"}
+  - id: pam-account
+    col: pam
+    type: config
+    titre: "PAM account (sshd)"
+    sous: "le compte a-t-il le droit d'entrer maintenant ?"
+    lignes:
+      - {k: "pam_nologin", v: "refuse tout sauf root si /etc/nologin ou /run/nologin existe"}
+      - {k: "common-account", v: "pam_unix : compte expiré, verrouillé…"}
+    voir: "grep -E '^(account|@include common-account)' /etc/pam.d/sshd"
+    voir_options:
+      - {o: "/etc/pam.d/sshd", d: "la pile PAM du service sshd ; « account required pam_nologin.so » puis « @include common-account »"}
+  - id: pam-session
+    col: pam
+    type: config
+    titre: "PAM session (sshd)"
+    sous: "ce qui se met en place à l'ouverture"
+    lignes:
+      - {k: "pam_loginuid", v: "fixe l'identifiant d'audit de la session"}
+      - {k: "pam_limits", v: "applique /etc/security/limits.conf (ulimit)"}
+      - {k: "pam_systemd", v: "dans common-session : enregistre la session auprès de logind"}
+    voir: "grep -E '^session|^@include common-session' /etc/pam.d/sshd\ngrep pam_systemd /etc/pam.d/common-session"
+    voir_options:
+      - {o: "^session", d: "les modules de session dans l'ordre : pam_loginuid, pam_keyinit, common-session, pam_motd, pam_limits, pam_env…"}
+      - {o: "common-session", d: "« session optional pam_systemd.so »"}
+  - id: logind
+    col: pam
+    type: acteur
+    titre: "systemd-logind"
+    sous: "crée et suit les sessions"
+    lignes:
+      - {k: "session 23", v: "UID 1003, classe user, LEADER 1230 (sshd-session [priv])"}
+      - {k: "session 17", v: "classe manager : le gestionnaire user@1003"}
+      - {k: "aussi", v: "/run/user/1003, variable XDG_SESSION_ID"}
+    voir: "loginctl list-sessions"
+    voir_options:
+      - {o: "list-sessions", d: "une ligne par session : numéro, UID, utilisateur, processus chef (LEADER), classe user ou manager"}
+  - id: slice
+    col: cgroups
+    type: objet
+    titre: "user-1003.slice"
+    sous: "créée à la première session de l'utilisateur"
+    lignes:
+      - {k: "TasksMax", v: "33 % (user-.slice.d/10-defaults.conf) : 2478 ici"}
+      - {k: "contient", v: "toutes les sessions et le gestionnaire de cet UID"}
+    voir: "systemctl show -p TasksMax,TasksCurrent user-1003.slice\nsystemctl cat user-1003.slice"
+    voir_options:
+      - {o: "-p TasksMax,TasksCurrent", d: "plafond de tâches de la tranche et nombre actuel"}
+      - {o: "cat", d: "/usr/lib/systemd/system/user-.slice.d/10-defaults.conf : « TasksMax=33% »"}
+  - id: scope
+    col: cgroups
+    type: objet
+    titre: "session-23.scope"
+    sous: "le cgroup de cette connexion"
+    lignes:
+      - {k: "processus", v: "sshd-session [priv], sshd-session @pts/0, la commande"}
+      - {k: "/proc/self/cgroup", v: "0::/user.slice/user-1003.slice/session-23.scope"}
+    voir: "systemd-cgls --no-pager -u user-1003.slice"
+    voir_options:
+      - {o: "-u user-1003.slice", d: "l'arbre des cgroups de la tranche : user@1003.service et session-23.scope avec leurs processus"}
+  - id: user-manager
+    col: cgroups
+    type: acteur
+    titre: "user@1003.service"
+    sous: "systemd --user et (sd-pam)"
+    lignes:
+      - {k: "rôle", v: "gestionnaire des unités de l'utilisateur (systemctl --user)"}
+      - {k: "durée", v: "arrêté avec la dernière session, sauf « linger »"}
+    voir: "systemctl status user@1003.service"
+    voir_options:
+      - {o: "user@1003.service", d: "l'instance pour l'UID 1003 du modèle user@.service, lancée par logind"}
+  - id: pts
+    col: shell
+    type: objet
+    titre: "Pseudo-terminal /dev/pts/0"
+    sous: "alloué par sshd si un terminal est demandé"
+    lignes:
+      - {k: "titre", v: "« sshd-session: lch2-carol@pts/0 »"}
+      - {k: "sans -t", v: "pas de terminal : tty affiche « not a tty »"}
+    voir: "tty"
+    voir_options:
+      - {o: "tty", d: "dans la session : « /dev/pts/0 » avec un terminal, « not a tty » sans"}
+  - id: shell
+    col: shell
+    type: acteur
+    titre: "Shell de connexion"
+    sous: "7e champ de /etc/passwd"
+    lignes:
+      - {k: "lch2-carol", v: "/bin/bash"}
+      - {k: "sshd", v: "passe à l'UID de l'utilisateur, prépare l'environnement, exécute le shell"}
+    voir: "getent passwd lch2-carol\ngrep -x /bin/bash /etc/shells"
+    voir_options:
+      - {o: "getent passwd", d: "« lch2-carol:x:1003:1004::/home/lch2-carol:/bin/bash » : le dernier champ est le shell"}
+      - {o: "grep -x … /etc/shells", d: "la liste des shells de connexion déclarés"}
+liens:
+  - {de: client, a: ecoute, type: envoie, etape: 1, label: "TCP :22", recit: "Le client ouvre une connexion TCP vers le port 22 ; le trajet du paquet est décrit dans la chaîne Réseau connexion-tcp."}
+  - {de: ecoute, a: sshd-session, type: cree, etape: 2, label: "un sshd-session par connexion", recit: "Le listener de sshd lance un processus sshd-session pour cette connexion : l'échange de clés et le chiffrement se font là, à l'écart du listener."}
+  - {de: sshd-session, a: cle, type: lit, etape: 3, label: "la clé offerte est-elle autorisée ?", recit: "Le client offre sa clé publique ; sshd la cherche dans ~/.ssh/authorized_keys, puis vérifie la signature du client avec elle."}
+  - {de: sshd-session, a: strictmodes, type: lit, etape: 3, label: "droits contrôlés d'abord", recit: "Avant de croire ce fichier, sshd contrôle le propriétaire et les droits du répertoire personnel, de .ssh et du fichier : personne d'autre ne doit pouvoir y écrire."}
+  - {de: sshd-session, a: pam-account, type: lit, etape: 4, label: "PAM account", recit: "Clé acceptée, sshd demande à PAM si le compte peut entrer maintenant : pam_nologin, compte expiré ou verrouillé."}
+  - {de: sshd-session, a: pam-session, type: declenche, etape: 5, label: "PAM session", recit: "sshd ouvre la session PAM : identifiant d'audit, limites de pam_limits, variables d'environnement, et pam_systemd."}
+  - {de: pam-session, a: logind, type: envoie, etape: 5, label: "pam_systemd → logind", recit: "pam_systemd demande à systemd-logind de créer une session pour l'UID 1003 ; logind crée aussi /run/user/1003."}
+  - {de: logind, a: slice, type: cree, etape: 6, label: "user-1003.slice si première session", recit: "Si c'est la première session de l'utilisateur, une tranche user-1003.slice est créée sous user.slice, avec ses limites (TasksMax=33 %)."}
+  - {de: logind, a: scope, type: cree, etape: 6, label: "session-23.scope", recit: "La session reçoit son propre scope dans la tranche : sshd-session et tout ce qu'il lancera y sont rangés."}
+  - {de: logind, a: user-manager, type: declenche, etape: 7, label: "user@1003.service", recit: "logind démarre le gestionnaire de l'utilisateur, user@1003.service (systemd --user), s'il ne tourne pas déjà."}
+  - {de: slice, a: scope, type: configure, etape: 8, label: "limites de la tranche", recit: "Les limites de la tranche valent pour toutes ses sessions ensemble : au-delà de TasksMax, plus aucun fork ne réussit."}
+  - {de: shell, a: pts, type: lit, etape: 9, label: "terminal de contrôle /dev/pts/0", recit: "Si le client a demandé un terminal, sshd a alloué le pseudo-terminal /dev/pts/0 : il devient l'entrée, la sortie et le terminal de contrôle du shell."}
+  - {de: scope, a: shell, type: encapsule, etape: 9, label: "setuid 1003, execve du shell, dans le scope", recit: "Dans session-23.scope, le processus enfant de sshd-session prend l'identité de lch2-carol, prépare l'environnement et exécute son shell de connexion : le shell et tout ce qu'il lancera restent dans ce scope."}
+pannes:
+  - id: droits-trop-larges
+    titre: "Répertoire personnel modifiable par d'autres : la clé est refusée"
+    casse: ["noeud:strictmodes"]
+    aval: ["lien:sshd-session>cle", "lien:sshd-session>pam-account", "lien:sshd-session>pam-session", "lien:pam-session>logind", "lien:logind>slice", "lien:logind>scope", "lien:logind>user-manager", "lien:scope>shell", "lien:shell>pts"]
+    symptome: "Côté client : « lch2-carol@localhost: Permission denied (publickey). » Côté serveur : « Authentication refused: bad ownership or modes for directory /home/lch2-carol », puis « Connection closed by authenticating user lch2-carol ::1 port 33526 [preauth] »."
+    diagnostic: "sudo journalctl -u ssh -n 20\nls -ld ~lch2-carol ~lch2-carol/.ssh ~lch2-carol/.ssh/authorized_keys"
+    diagnostic_options:
+      - {o: "-u ssh", d: "sur Debian, l'unité s'appelle ssh.service ; la cause n'est écrite que côté serveur"}
+      - {o: "ls -ld", d: "« drwx----w- … /home/lch2-carol » : le répertoire est modifiable par tous"}
+    explication: "Si quelqu'un d'autre peut écrire dans le répertoire personnel, il peut remplacer .ssh et y glisser sa clé : StrictModes fait alors refuser toute clé, et le client ne voit qu'un refus générique. On remet chmod 755 (ou 700) sur le répertoire, 700 sur .ssh, 600 sur authorized_keys, propriétaire l'utilisateur. Constaté sur Debian : l'écriture par le groupe est tolérée quand ce groupe est le groupe privé de l'utilisateur."
+  - id: shell-invalide
+    titre: "Le shell du compte n'existe pas"
+    casse: ["noeud:shell"]
+    aval: ["lien:sshd-session>cle", "lien:sshd-session>pam-account", "lien:sshd-session>pam-session", "lien:pam-session>logind", "lien:logind>slice", "lien:logind>scope", "lien:logind>user-manager", "lien:scope>shell", "lien:shell>pts"]
+    symptome: "Côté client : « Permission denied (publickey). », même avec la bonne clé. Côté serveur : « User lch2-carol not allowed because shell /bin/zsh does not exist », puis « Connection closed by invalid user lch2-carol … [preauth] »."
+    diagnostic: "getent passwd lch2-carol\nls -l /bin/zsh\ngrep -x /bin/zsh /etc/shells"
+    diagnostic_options:
+      - {o: "getent passwd", d: "le shell déclaré : « …:/home/lch2-carol:/bin/zsh »"}
+      - {o: "ls -l /bin/zsh", d: "« No such file or directory » : le programme n'est pas installé"}
+      - {o: "grep -x", d: "code 1 : ce shell ne figure pas non plus dans /etc/shells"}
+    explication: "sshd vérifie que le shell du compte existe et est exécutable avant même d'accepter la clé : le compte est traité comme interdit (« invalid user ») et le client reçoit le même refus qu'une mauvaise clé. Arrive après usermod -s vers un shell non installé (usermod avertit : « missing or non-executable shell »). On installe le shell ou on remet usermod -s /bin/bash."
+  - id: nologin
+    titre: "Un fichier nologin bloque les connexions"
+    casse: ["noeud:pam-account"]
+    aval: ["lien:sshd-session>pam-session", "lien:pam-session>logind", "lien:logind>slice", "lien:logind>scope", "lien:logind>user-manager", "lien:scope>shell", "lien:shell>pts"]
+    symptome: "Le client affiche le contenu du fichier, « Maintenance en cours. », puis « Connection closed by ::1 port 22 ». Serveur : « fatal: Access denied for user lch2-carol by PAM account configuration [preauth] »."
+    diagnostic: "ls -l /run/nologin /etc/nologin\ngrep -n nologin /etc/pam.d/sshd\nsudo journalctl -u ssh -n 5"
+    diagnostic_options:
+      - {o: "ls -l", d: "l'un des deux fichiers existe : c'est lui qui bloque"}
+      - {o: "grep -n nologin", d: "« account required pam_nologin.so » dans la pile PAM de sshd"}
+    explication: "pam_nologin refuse tout compte autre que root quand /run/nologin ou /etc/nologin existe, et affiche son contenu. Au démarrage, systemd-tmpfiles crée /run/nologin (« System is booting up. Unprivileged users are not permitted to log in yet… ») et systemd-user-sessions.service le retire une fois le système prêt ; il le recrée avant l'arrêt. Un administrateur peut aussi le poser pour une maintenance. L'authentification par clé a réussi ; c'est l'étape account de PAM qui ferme la porte. On supprime le fichier quand la maintenance est finie."
+  - id: limite-processus
+    titre: "La tranche de l'utilisateur a atteint TasksMax"
+    casse: ["noeud:slice"]
+    aval: ["lien:slice>scope"]
+    symptome: "Avec TasksMax=6 sur user-1003.slice, la session s'ouvre mais bash affiche en boucle « bash: fork: retry: Resource temporarily unavailable » ; avec TasksMax=4, le client reçoit « exec request failed on channel 0 » : le shell ne démarre même pas."
+    diagnostic: "systemctl show -p TasksMax,TasksCurrent user-1003.slice\ncat /sys/fs/cgroup/user.slice/user-1003.slice/pids.events"
+    diagnostic_options:
+      - {o: "-p TasksMax,TasksCurrent", d: "le plafond de la tranche et le nombre de tâches qui l'occupent déjà"}
+      - {o: "pids.events", d: "« max 13 » : nombre de fork refusés par le contrôleur pids"}
+    explication: "Toutes les sessions d'un utilisateur et son gestionnaire user@ partagent la limite de tâches de sa tranche : quelques processus oubliés (une boucle qui forke, des tâches de fond) peuvent empêcher toute nouvelle connexion. La limite par défaut est 33 % du nombre maximal de tâches du système ; elle se règle par un fichier user-<UID>.slice.d ou par systemctl set-property. On cherche d'abord qui consomme : systemd-cgls -u user-1003.slice."

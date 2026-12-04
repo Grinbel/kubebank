@@ -1,0 +1,202 @@
+# Module d'exemple du moteur Linux (tests/linsim) : exercices « demarrage ». Pas un contenu publié.
+id: demo-demarrage
+numero: 8
+titre: "Exemple : le démarrage et ce qui doit survivre au redémarrage"
+resume: "Exemples de référence du type demarrage pour le moteur Linux (famille M12)."
+exercices:
+  - id: fstab-nofail
+    titre: "Le disque de données débranché"
+    type: demarrage
+    types_erreur: [fstab-bloquant]
+    concept: |
+      Chaque ligne de fstab devient une unité mount que local-fs.target requiert ; si le montage échoue, local-fs.target échoue et la machine part en mode d'urgence. L'option nofail rend ce montage facultatif.
+    consigne: "Le disque de /srv/data a été retiré et la machine ne démarre plus qu'en mode d'urgence. Fais en sorte que l'absence de ce disque n'empêche plus le démarrage, sans retirer la ligne."
+    noyau: {}
+    fstab:
+      - "UUID=0b7c-root / ext4 errors=remount-ro 0 1"
+      - "UUID=4d2e-data /srv/data ext4 defaults 0 2"
+    peripheriques: ["UUID=0b7c-root"]
+    modifiable:
+      - {cible: /etc/fstab, champs: [contenu]}
+    objectifs:
+      - {id: demarre, type: atteint, cible: multi-user.target}
+    indices:
+      - "Regarde la ligne de /etc/fstab du disque absent."
+      - "local-fs.target requiert chaque montage de fstab, sauf ceux qu'une option rend facultatifs."
+      - "Quelle option de la quatrième colonne dit que ce montage peut manquer ?"
+    solution:
+      modifications:
+        /etc/fstab:
+          contenu: |
+            UUID=0b7c-root / ext4 errors=remount-ro 0 1
+            UUID=4d2e-data /srv/data ext4 defaults,nofail 0 2
+
+  - id: sysctl-persistant
+    titre: "Un réglage qui s'oublie"
+    type: demarrage
+    types_erreur: [sysctl-non-persistant, sysctl-priorite]
+    concept: |
+      sysctl -w change le noyau jusqu'au prochain démarrage. Au démarrage, systemd-sysctl relit les fichiers de sysctl.d par ordre alphabétique de leur nom : la dernière affectation l'emporte.
+    consigne: "vm.swappiness doit valoir 10 après chaque redémarrage. Un fichier de l'éditeur fixe déjà cette clé ; ne le modifie pas."
+    noyau: {sysctl: {vm.swappiness: "60"}}
+    fichiers:
+      /etc/sysctl.d/90-editeur.conf: |
+        # Réglages de l'éditeur
+        vm.swappiness = 60
+    modifiable:
+      - {cible: /etc/sysctl.d/, champs: [contenu]}
+      - {commandes: [sysctl]}
+    objectifs:
+      - {id: valeur, type: sysctl, cle: vm.swappiness, valeur: "10"}
+    indices:
+      - "Regarde d'où vient la valeur de vm.swappiness au démarrage."
+      - "Une valeur posée à chaud disparaît au redémarrage ; parmi les fichiers lus au démarrage, le dernier dans l'ordre alphabétique gagne."
+      - "Quel nom donner à ton fichier pour qu'il soit lu après celui de l'éditeur ?"
+    solution:
+      modifications:
+        /etc/sysctl.d/99-swap.conf:
+          contenu: |
+            vm.swappiness = 10
+    erreurs_typiques:
+      - nom: "réglé à chaud seulement"
+        reponse: {commandes: ["sysctl -w vm.swappiness=10"]}
+        code: BOOT_SYSCTL_NON_PERSISTANT
+        ou: {cle: vm.swappiness}
+      - nom: "fichier lu avant celui de l'éditeur"
+        reponse:
+          modifications:
+            /etc/sysctl.d/10-swap.conf: {contenu: "vm.swappiness = 10\n"}
+        code: BOOT_SYSCTL_PRIORITE
+        ou: {cle: vm.swappiness, fichier: /etc/sysctl.d/90-editeur.conf}
+
+  - id: module-au-demarrage
+    titre: "Le module qui disparaît"
+    type: demarrage
+    types_erreur: [module-absent]
+    concept: |
+      modprobe charge un module jusqu'au redémarrage. Au démarrage, systemd-modules-load charge les modules nommés dans modules-load.d, sauf ceux qu'une liste noire de modprobe refuse.
+    consigne: "br_netfilter doit être chargé à chaque démarrage. Une ancienne liste noire traîne dans /etc/modprobe.d ; elle n'a plus de raison d'être."
+    noyau: {modules_dispo: [br_netfilter, overlay]}
+    fichiers:
+      /etc/modprobe.d/ancien.conf: |
+        # ancien réglage, à revoir
+        blacklist br_netfilter
+    modifiable:
+      - {cible: /etc/modules-load.d/, champs: [contenu]}
+      - {cible: /etc/modprobe.d/ancien.conf, champs: [contenu, supprime]}
+      - {commandes: [modprobe, lsmod]}
+    objectifs:
+      - {id: charge, type: module-charge, module: br_netfilter}
+    indices:
+      - "Regarde ce qui charge br_netfilter au démarrage, et ce qui pourrait l'en empêcher."
+      - "Un module chargé à la main disparaît au redémarrage ; systemd-modules-load lit un répertoire de configuration et respecte les listes noires."
+      - "Quel fichier nomme le module pour le démarrage, et quelle ligne l'interdit encore ?"
+    solution:
+      modifications:
+        /etc/modules-load.d/k8s.conf: {contenu: "br_netfilter\n"}
+        /etc/modprobe.d/ancien.conf: {supprime: true}
+    erreurs_typiques:
+      - nom: "chargé à la main"
+        reponse: {commandes: ["modprobe br_netfilter"]}
+        code: BOOT_MODULE_ABSENT
+        ou: {module: br_netfilter}
+      - nom: "liste noire oubliée"
+        reponse:
+          modifications:
+            /etc/modules-load.d/k8s.conf: {contenu: "br_netfilter\n"}
+        code: BOOT_MODULE_LISTE_NOIRE
+        ou: {module: br_netfilter, fichier: /etc/modprobe.d/ancien.conf}
+
+  - id: cmdline-durable
+    titre: "Un paramètre du noyau pour de bon"
+    type: demarrage
+    types_erreur: [cmdline]
+    concept: |
+      Le menu de GRUB modifie la ligne de commande pour un seul démarrage. Pour durer, le paramètre va dans /etc/default/grub, puis grub.cfg doit être régénéré.
+    consigne: "Le noyau doit démarrer avec le paramètre audit=1 à chaque démarrage."
+    noyau: {}
+    modifiable:
+      - {cible: /etc/default/grub, champs: [contenu]}
+      - {commandes: [update-grub, menu-grub, reboot]}
+    objectifs:
+      - {id: parametre, type: cmdline-contient, parametre: "audit=1"}
+    indices:
+      - "Regarde la ligne de commande du noyau au dernier démarrage."
+      - "GRUB démarre à partir de grub.cfg, généré depuis /etc/default/grub."
+      - "Où écrire le paramètre pour qu'il soit dans chaque démarrage, et que faut-il faire ensuite ?"
+    solution:
+      modifications:
+        /etc/default/grub:
+          contenu: |
+            GRUB_DEFAULT=0
+            GRUB_TIMEOUT=5
+            GRUB_DISTRIBUTOR=`( . /etc/os-release && echo ${NAME} )`
+            GRUB_CMDLINE_LINUX_DEFAULT="audit=1"
+            GRUB_CMDLINE_LINUX="console=tty0 console=ttyS0,115200 earlyprintk=ttyS0,115200 consoleblank=0"
+      commandes: [update-grub]
+    erreurs_typiques:
+      - nom: "menu de GRUB seulement"
+        reponse: {commandes: ["menu-grub audit=1", "reboot"]}
+        code: BOOT_CMDLINE
+        ou: {etape: chargeur}
+      - nom: "update-grub oublié"
+        reponse:
+          modifications:
+            /etc/default/grub: {contenu: "GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT=\"audit=1\"\nGRUB_CMDLINE_LINUX=\"console=tty0 console=ttyS0,115200 earlyprintk=ttyS0,115200 consoleblank=0\"\n"}
+        code: BOOT_UPDATE_GRUB
+        ou: {etape: chargeur, fichier: /etc/default/grub}
+
+  - id: journal-persistant
+    titre: "Le journal du démarrage d'avant"
+    type: demarrage
+    types_erreur: [journal-volatile]
+    concept: |
+      Avec Storage=auto, journald n'écrit sur le disque que si le répertoire du journal persistant existe ; sinon le journal vit en mémoire et disparaît au redémarrage.
+    consigne: "Après un plantage, journalctl -b -1 ne montre rien. Fais en sorte que le journal survive aux redémarrages, sans changer la configuration de journald."
+    noyau: {}
+    journald: {Storage: auto}
+    modifiable:
+      - {commandes: [mkdir, journalctl, "systemctl restart"]}
+    objectifs:
+      - {id: persistant, type: journal-persistant}
+    indices:
+      - "Regarde la configuration de journald et où il écrit aujourd'hui."
+      - "Storage=auto choisit le disque seulement si un répertoire précis existe."
+      - "Quel répertoire journald cherche-t-il pour écrire sur le disque ?"
+    solution:
+      commandes: ["mkdir -p /var/log/journal"]
+
+  - id: initramfs-perime
+    titre: "Le nouveau contrôleur de disque"
+    type: demarrage
+    types_erreur: [initramfs-perime]
+    concept: |
+      L'initramfs contient les pilotes nécessaires pour trouver la racine. Généré avec MODULES=dep, il ne contient que ceux du matériel de ce moment-là.
+    consigne: "Le disque racine va passer sur un contrôleur virtio-scsi au prochain démarrage. Prépare l'initramfs pour que la machine redémarre sans tomber dans le shell de l'initramfs."
+    noyau: {materiel: {racine: {controleur: virtio_blk}, racine_apres_reboot: {controleur: virtio_scsi}}, initramfs: [virtio_blk]}
+    fichiers:
+      /etc/initramfs-tools/initramfs.conf: |
+        MODULES=dep
+        BUSYBOX=auto
+        COMPRESS=zstd
+    modifiable:
+      - {cible: /etc/initramfs-tools/initramfs.conf, champs: [contenu]}
+      - {cible: /etc/initramfs-tools/modules, champs: [contenu]}
+      - {commandes: [update-initramfs]}
+    objectifs:
+      - {id: demarre, type: atteint, cible: multi-user.target}
+    indices:
+      - "Regarde à quelle étape le démarrage s'arrête, et ce que contient l'initramfs."
+      - "L'image est figée au moment où elle est générée, avec la liste de modules de ce moment-là."
+      - "Que faut-il changer pour que le pilote du nouveau contrôleur entre dans l'image, et que faut-il lancer ensuite ?"
+    solution:
+      modifications:
+        /etc/initramfs-tools/modules: {contenu: "virtio_scsi\n"}
+      commandes: ["update-initramfs -u"]
+    erreurs_typiques:
+      - nom: "liste changée, image non régénérée"
+        reponse:
+          modifications:
+            /etc/initramfs-tools/modules: {contenu: "virtio_scsi\n"}
+        code: BOOT_INITRAMFS
+        ou: {etape: initramfs}

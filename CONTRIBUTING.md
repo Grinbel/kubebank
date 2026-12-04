@@ -57,7 +57,7 @@ verifie: cluster
 | `titre` | La question telle qu'un intervieweur la pose à l'oral, terminée par un point d'interrogation. |
 | `niveau` | De 1 à 5 : 1 Fondamentaux, 2 Mid-level, 3 Mid-level confirmé, 4 Senior, 5 Expert. |
 | `tags` | Une à quatre étiquettes en minuscules. |
-| `verifie` | `cluster` si les commandes et les sorties ont été relevées sur le cluster de laboratoire ; `labo` si elles ont été relevées sur une machine de laboratoire hors Kubernetes (espaces de noms réseau, VM) ; `docs` si la réponse s'appuie seulement sur la documentation officielle. |
+| `verifie` | `cluster` si les commandes et les sorties ont été relevées sur le cluster de laboratoire ; `labo` si elles ont été relevées sur une machine de laboratoire hors Kubernetes (espaces de noms réseau, VM) ; `docs` si la réponse s'appuie seulement sur la documentation officielle. Pour le domaine Linux, `labo` veut dire : relevé dans la VM de labo `lab/linux` (`sb-linux`) ou dans un de ses clones jetables, jamais sur le PC. |
 
 ### Les sections, dans cet ordre
 
@@ -116,6 +116,13 @@ Rien n'entre dans le livre sans preuve. Une affirmation est prouvée de deux fa�
 recopiée telle quelle dans un bloc `console`. On peut raccourcir une sortie longue en
 retirant des lignes ou des colonnes, jamais en inventer ni en corriger une. Les versions
 du laboratoire sont dans `lab/versions.env`.
+
+**Par la VM Linux (domaine Linux).** La commande a été lancée dans la VM de labo `lab/linux`
+(`lab/linux/x.sh -- commande`), ou dans un clone jetable (`lab/linux/clone.sh`) pour tout ce
+qui touche au noyau entier (sysctl global, OOM du système, modules, démarrage). La sortie se
+recopie telle quelle, avec le nom d'hôte `labo` et les comptes `alice` et `bob` ; aucun nom,
+chemin ou adresse du PC. Rien ne se lance sur le PC lui-même. Règles du labo partagé :
+`lab/linux/README.md`.
 
 **Par une source primaire.** La documentation officielle du projet, son dépôt, une
 spécification. Un blog tiers, un forum ou une réponse d'IA n'est pas une source. Les
@@ -305,11 +312,15 @@ Chaque domaine a son dossier `content/<id>/` et un fichier `domaine.yml` :
 | `prevu` | Pour un chapitre listé mais pas encore écrit, le titre à afficher avec la mention « en préparation ». |
 | `sources_admises` | Les domaines web acceptés dans les sections Sources. |
 | `programme` | Pour un domaine `a-venir` : la liste des thèmes annoncés. |
+| `labo_moteur` | Le simulateur de la page `labo` : `reseau` (fichiers de `theme/sim/`) ou `linux` (`theme/sim/linux/`). Facultatif : un domaine qui a des modules dans `labo/` sans ce champ utilise `reseau`. |
+| `labo_libelle` | Le titre de la page `labo` et son libellé dans la sous-navigation. Défaut : « Simulateur réseau » pour `reseau`, « Simulateur Linux » pour `linux`. |
+| `labo_chapeau` | Le paragraphe d'introduction de la page `labo`. Défaut : un texte propre à chaque moteur (`LABO_CHAPEAUX` dans `build.py`). |
 
 Les autres champs (`sujet`, `accroche`, `recherche`, `commande_table`, `intro_chapitres`,
 `versions_env`) habillent la page d'accueil du domaine et sont facultatifs. Les libellés
 des pages suivent le plan : `simulateur` est l'**entretien simulé** (tirage de questions),
-`labo` est le **simulateur réseau**.
+`labo` est le **simulateur du domaine** (`labo_libelle` : « Simulateur réseau », « Simulateur
+Linux »).
 
 ## Une chaîne
 
@@ -359,7 +370,7 @@ La page embarque les données dans `<script type="application/json" class="chain
 suivi d'un `<div class="chain-root">`, tous deux dans une `<section class="chain-view">` ;
 `theme/chain.js` et `theme/chain.css`, copiés dans `docs/assets/`, font le dessin.
 
-## Un module du simulateur réseau
+## Un module de simulateur (réseau, Linux)
 
 Un module est un fichier `content/<domaine>/labo/NN-<id>.yml`, lu dans l'ordre des noms de
 fichiers. `build.py` vérifie seulement qu'il s'agit d'un YAML valide avec les champs `id`,
@@ -371,7 +382,22 @@ la valeur attendue.
 
 Tous les modules d'un domaine sont embarqués dans la page `docs/<domaine>/labo.html`, en
 JSON dans `<script type="application/json" id="labo-data">`, avec le conteneur
-`<div id="labo-root">`. La page charge `assets/sim/engine.js`, `assets/sim/ui.js` et
-`assets/sim/sim.css`, copiés depuis `theme/sim/`. Les tests du moteur se lancent avec
-`make test-sim` (`node --test tests/sim/`), et la comparaison avec de vrais espaces de noms
+`<div id="labo-root">` (pour un autre moteur que le réseau : `labo-<moteur>-data` et
+`labo-<moteur>-root`, par exemple `labo-linux-root`). Seule la page `labo` charge un
+simulateur, et seulement celui du domaine (`labo_moteur`) : `assets/sim/core.js` (noyau
+commun des empreintes), puis `assets/sim/engine.js`, `ui.js` et `sim.css` pour le réseau,
+`assets/sim/linux/engine.js`, `ui.js` et `sim.css` pour Linux, copiés depuis `theme/sim/` et
+`theme/sim/linux/`. Tant que le moteur d'un domaine n'existe pas, la page affiche la liste des
+modules prévus. La page unique `dist/sysbank.html` embarque chaque simulateur utilisé une
+seule fois ; le contrat qui évite qu'ils se gênent est dans `theme/sim/MODULES.md`,
+section « Autres moteurs ».
+
+Réseau : les tests du moteur se lancent avec `make test-sim` (`node --test tests/sim/`), le
+contrôle des modules avec `make check-labo`, et la comparaison avec de vrais espaces de noms
 réseau Linux avec `make oracle` (qui demande `sudo`).
+
+Linux : modules dans `content/linux/labo/`, format dans `theme/sim/linux/MODULES.md`, API du
+moteur dans `theme/sim/linux/ENGINE.md`. Tests : `make test-linsim` (`node --test
+tests/linsim/`) ; contrôle des modules : `make check-labo-linux` (`node tools/check_labo.mjs
+--domaine linux`) ; comparaison avec la VM de labo : `make oracle-linux`
+(`tools/oracle_linux.py`, qui écrit `verification/oracle-linux.json`).

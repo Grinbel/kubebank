@@ -1,0 +1,346 @@
+id: fork-exec-wait
+numero: 5
+titre: "fork, exec, wait"
+resume: "Suivre la vie d'un processus : naissance par fork, changement de programme par execve, fin, zombie, récolte par le parent, adoption des orphelins, états et limite de processus."
+exercices:
+  - id: frise-commande
+    titre: "La frise d'une commande"
+    type: ordre
+    types_erreur: [position]
+    concept: |
+      Pour lancer `ls`, le shell ne se transforme pas lui-même : il crée d'abord une copie de lui-même par `fork`. Cette copie, l'enfant, remplace son programme par celui de `ls` grâce à `execve` ; le PID ne change pas, seul le programme change.
+
+      L'enfant travaille, puis se termine par `exit`. Son statut de sortie reste dans la table des processus jusqu'à ce que le parent le récupère par `wait` (on dit qu'il le récolte). Pendant ce temps, le shell attend dans `wait` : c'est pour cela que l'invite ne revient qu'à la fin de la commande.
+    consigne: "Le shell 900 exécute `bash -c ls`. Range les étapes dans l'ordre où elles se produisent."
+    elements:
+      - {id: recolte, libelle: "Le shell récupère le statut de l'enfant"}
+      - {id: ecrit, libelle: "L'enfant écrit la liste des fichiers au terminal"}
+      - {id: fork, libelle: "Le shell crée un enfant"}
+      - {id: fin, libelle: "L'enfant se termine"}
+      - {id: exec, libelle: "L'enfant remplace son programme par ls"}
+    rendu: liste
+    indices:
+      - "Chaque étape a besoin d'un processus qui existe déjà et qui exécute le bon programme."
+      - "C'est le programme ls, et non une copie du shell, qui sait lister les fichiers ; et un statut de sortie n'existe qu'une fois le processus terminé."
+      - "Que doit-il exister avant qu'un processus puisse changer de programme, et que doit-il s'être passé avant qu'un parent puisse lire un statut ?"
+    solution: [fork, exec, ecrit, fin, recolte]
+    preuve_moteur:
+      scenario:
+        depart:
+          pid_base: 1000
+          processus:
+            - {pid: 1, comm: systemd, recolte: true}
+            - {pid: 900, ppid: 1, comm: bash, pgid: 900, sid: 900, tty: pts/0}
+        programme:
+          - {t: 1, pid: 900, action: fork}
+          - {t: 2, pid: 900, action: wait, cible: 1000}
+          - {t: 3, pid: 1000, action: exec, comm: ls}
+          - {t: 4, pid: 1000, action: write, fd: 1, texte: "notes.txt\n"}
+          - {t: 5, pid: 1000, action: exit, code: 0}
+      evenements:
+        fork: {type: fork, enfant: 1000}
+        exec: {type: exec, pid: 1000}
+        ecrit: {type: write, pid: 1000}
+        fin: {type: exit, pid: 1000}
+        recolte: {type: recolte, pid: 1000}
+    erreurs_typiques:
+      - {nom: "exec avant fork : le shell se transformerait lui-même", reponse: [exec, fork, ecrit, fin, recolte], code: ORDRE_FAUX, ou: {rangs: [1, 2]}}
+      - {nom: "récolte avant la fin de l'enfant", reponse: [fork, exec, ecrit, recolte, fin], code: ORDRE_FAUX, ou: {rangs: [4, 5]}}
+      - {nom: "l'enfant écrit avant d'être devenu ls", reponse: [fork, ecrit, exec, fin, recolte], code: ORDRE_FAUX, ou: {rangs: [2, 3]}}
+
+  - id: zombies
+    titre: "Le serveur qui laisse des zombies"
+    type: processus
+    oracle: true
+    types_erreur: [zombie-non-recolte]
+    concept: |
+      Un enfant qui se termine ne disparaît pas tout de suite : le noyau garde son statut de sortie et son PID, et le processus passe à l'état Z (zombie). Il ne consomme plus de mémoire ni de processeur, mais il occupe une place dans la table des processus.
+
+      Il disparaît quand son parent appelle `wait` (ou `waitpid`) : chaque appel récupère le statut d'un enfant terminé. Un parent qui forke sans jamais attendre accumule des zombies, jusqu'à épuiser la limite de processus. L'autre moyen est de déclarer qu'on ne veut pas des statuts : `SIGCHLD` mis explicitement à « ignoré » (wait(2), sigaction(2)).
+    consigne: "Le serveur 900 lance trois tâches qui se terminent, puis continue à tourner. Complète son programme pour qu'il ne reste aucun zombie, sans arrêter le serveur."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: serveur, utilisateur: alice}
+    programme:
+      - {t: 1, pid: 900, action: fork}
+      - {t: 2, pid: 900, action: fork}
+      - {t: 3, pid: 900, action: fork}
+      - {t: 4, pid: 1000, action: exit, code: 0}
+      - {t: 5, pid: 1001, action: exit, code: 0}
+      - {t: 6, pid: 1002, action: exit, code: 1}
+      - {t: 8, pid: 900, action: sommeil}
+    modifiable: {actions: [wait, disposition], ajouts: true}
+    objectifs:
+      - {id: pas-de-zombie, type: aucun-zombie}
+      - {id: serveur-vivant, type: vivant, pid: 900}
+    indices:
+      - "Regarde l'état des trois tâches après leur fin, et qui est leur parent."
+      - "Un enfant terminé reste zombie tant que son parent n'a pas récupéré son statut ; chaque récupération ne concerne qu'un seul enfant."
+      - "Combien de fois le serveur doit-il récupérer un statut, et à partir de quel moment ses enfants sont-ils terminés ?"
+    solution:
+      modifications:
+        ajouts:
+          "900":
+            - {t: 7, action: wait}
+            - {t: 7, action: wait}
+            - {t: 7, action: wait}
+    erreurs_typiques:
+      - nom: "une seule récolte pour trois enfants"
+        reponse: {modifications: {ajouts: {"900": [{t: 7, action: wait}]}}}
+        code: PROC_ZOMBIE
+        ou: {pid: 900}
+        objectif: pas-de-zombie
+      - nom: "wait appelé par les enfants au lieu du parent"
+        reponse: {modifications: {ajouts: {"1000": [{t: 3, action: wait}], "1001": [{t: 4, action: wait}], "1002": [{t: 5, action: wait}]}}}
+        code: PROC_ZOMBIE
+        ou: {pid: 900}
+        objectif: pas-de-zombie
+      - nom: "gestionnaire de SIGCHLD installé, mais qui ne récolte pas"
+        reponse: {modifications: {ajouts: {"900": [{t: 1, action: disposition, signal: CHLD, valeur: gestionnaire}]}}}
+        code: PROC_ZOMBIE
+        ou: {pid: 900}
+        objectif: pas-de-zombie
+      - nom: "récoltes placées avant la fin des enfants"
+        reponse: {modifications: {ajouts: {"900": [{t: 1, action: wait}, {t: 1, action: wait}, {t: 1, action: wait}]}}}
+        code: PROC_ZOMBIE
+        ou: {pid: 900}
+        objectif: pas-de-zombie
+
+  - id: tuer-un-zombie
+    titre: "Tuer un zombie ?"
+    type: processus
+    oracle: true
+    types_erreur: [zombie-non-recolte, signal-non-interceptable]
+    concept: |
+      Un zombie est déjà mort : il n'exécute plus rien et ne peut donc plus réagir à aucun signal, pas même à `SIGKILL`. Ce qui le fait disparaître, c'est la récolte de son statut par son parent.
+
+      Si le parent ne récolte pas, on agit sur le parent : quand il se termine, ses enfants (zombies compris) sont adoptés par le PID 1, qui récolte tous les enfants qu'il reçoit. Envoyer `SIGCHLD` au parent ne sert à rien : l'action par défaut de ce signal est de ne rien faire, et un parent qui ne sait pas récolter ne récoltera pas davantage (signal(7)).
+    consigne: "Le processus 1003 est zombie et son parent 1000 ne le récolte pas. L'administrateur (shell 900) a essayé `kill -9 1003` (ligne 4) puis `kill -CHLD 1000` (ligne 5). Prédis l'effet du premier, puis corrige la ligne 5 pour que le zombie disparaisse."
+    depart:
+      pid_base: 1003
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: bash, utilisateur: root, pgid: 900, sid: 900, tty: pts/0}
+        - {pid: 1000, ppid: 1, comm: parent, utilisateur: alice}
+    programme:
+      - {t: 1, pid: 1000, action: fork}
+      - {t: 2, pid: 1003, action: exit, code: 0}
+      - {t: 3, pid: 1000, action: sommeil}
+      - {t: 4, pid: 900, action: kill, cible: 1003, signal: KILL}
+      - {t: 5, pid: 900, action: kill, cible: 1000, signal: CHLD}
+    modifiable: {programme: [4, 5], actions: [kill]}
+    champs:
+      - {id: effet-kill, libelle: "Effet de SIGKILL sur 1003 à t = 4", question: proc-issue, entree: {pid: 1003, signal: KILL}, saisie: choix, choix: [termine, ignore, gestionnaire, arrete, sans-effet]}
+    objectifs:
+      - {id: plus-de-zombie, type: aucun-zombie, t: 7}
+    indices:
+      - "Regarde qui pourrait encore récolter 1003 : son parent actuel, ou quelqu'un d'autre."
+      - "Un zombie n'exécute plus rien et ne réagit à aucun signal ; seule la récolte de son statut le fait disparaître, et un orphelin est adopté par un processus qui récolte."
+      - "Quel signal envoyé au parent change le parent de 1003 ?"
+    solution:
+      effet-kill: sans-effet
+      modifications:
+        programme:
+          "5": {signal: TERM}
+    erreurs_typiques:
+      - nom: "SIGKILL sur le zombie lui-même"
+        reponse: {effet-kill: sans-effet, modifications: {programme: {"5": {cible: 1003, signal: KILL}}}}
+        code: PROC_ZOMBIE
+        ou: {pid: 1000}
+        objectif: plus-de-zombie
+      - nom: "arrêter le parent au lieu de le terminer"
+        reponse: {effet-kill: sans-effet, modifications: {programme: {"5": {signal: STOP}}}}
+        code: PROC_ZOMBIE
+        ou: {pid: 1000}
+        objectif: plus-de-zombie
+      - nom: "croire que SIGKILL achève le zombie"
+        reponse: {effet-kill: termine, modifications: {programme: {"5": {signal: TERM}}}}
+        code: PROC_ZOMBIE
+        ou: {id: effet-kill}
+
+  - id: orphelin
+    titre: "Qui adopte l'orphelin ?"
+    type: processus
+    oracle: true
+    types_erreur: [orphelin]
+    concept: |
+      Quand un processus se termine avant ses enfants, ceux-ci deviennent orphelins et le noyau leur donne un nouveau parent. Ce n'est pas le grand-parent : c'est l'ancêtre vivant le plus proche qui s'est déclaré « subreaper » (`prctl(PR_SET_CHILD_SUBREAPER)`, ce que font par exemple `systemd --user` ou un gestionnaire de conteneurs), et à défaut le PID 1 de son namespace (prctl(2)).
+
+      Le processus qui s'est terminé, lui, reste zombie chez son propre parent tant que celui-ci ne l'a pas récolté.
+    consigne: "Deux familles vivent sur la machine : 900 → 1000 → 1001, et 950 → 1002 → 1003, où 950 s'est déclaré subreaper. À t = 5, 1000 et 1002 se terminent. Prédis le parent de chaque orphelin à t = 6."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: bash, pgid: 900, sid: 900, tty: pts/0}
+        - {pid: 950, ppid: 1, comm: superviseur}
+    programme:
+      - {t: 1, pid: 950, action: subreaper}
+      - {t: 1, pid: 900, action: fork}
+      - {t: 2, pid: 1000, action: fork}
+      - {t: 3, pid: 950, action: fork}
+      - {t: 4, pid: 1002, action: fork}
+      - {t: 5, pid: 1000, action: exit, code: 0}
+      - {t: 5, pid: 1002, action: exit, code: 0}
+      - {t: 6, pid: 900, action: sommeil}
+    champs:
+      - {id: parent-1001, libelle: "Parent de 1001 à t = 6", question: proc-parent, entree: {pid: 1001, t: 6}, saisie: nombre}
+      - {id: parent-1003, libelle: "Parent de 1003 à t = 6", question: proc-parent, entree: {pid: 1003, t: 6}, saisie: nombre}
+    indices:
+      - "Pour chaque orphelin, remonte ses ancêtres un par un à partir de son parent disparu."
+      - "Le noyau ne confie pas un orphelin à son grand-parent par défaut : il cherche parmi ses propres ancêtres un processus déclaré subreaper, et sinon prend le premier processus du namespace."
+      - "Dans chaque famille, lequel des ancêtres de l'orphelin s'est déclaré subreaper, s'il y en a un ?"
+    solution:
+      parent-1001: "1"
+      parent-1003: "950"
+    erreurs_typiques:
+      - {nom: "le grand-parent adopte", reponse: {parent-1001: "900", parent-1003: "950"}, code: PROC_ORPHELIN, ou: {id: parent-1001}}
+      - {nom: "subreaper oublié", reponse: {parent-1001: "1", parent-1003: "1"}, code: PROC_ORPHELIN, ou: {id: parent-1003}}
+      - {nom: "le subreaper d'une autre famille adopte", reponse: {parent-1001: "950", parent-1003: "950"}, code: PROC_ORPHELIN, ou: {id: parent-1001}}
+      - {nom: "l'orphelin garde son parent mort", reponse: {parent-1001: "1", parent-1003: "1002"}, code: PROC_ORPHELIN, ou: {id: parent-1003}}
+
+  - id: ce-qu-exec-garde
+    titre: "Ce qu'execve garde"
+    type: processus
+    oracle: true
+    types_erreur: [fd-herite, cloexec, gestionnaire-remis-a-zero, signal-ignore]
+    concept: |
+      `execve` remplace le code du processus, pas le processus. Le PID reste, et une partie de l'état traverse (execve(2)) :
+
+      - les descripteurs ouverts restent ouverts, sauf ceux marqués close-on-exec (`O_CLOEXEC` à l'ouverture, ou `FD_CLOEXEC`) ;
+      - un signal mis à « ignoré » le reste : l'ignorer ne demande aucun code ;
+      - un gestionnaire de signal, lui, est une fonction de l'ancien programme, qui n'existe plus : le signal revient à son action par défaut.
+    consigne: "Le lanceur 900 ouvre un journal et un verrou, ignore SIGINT, installe un gestionnaire de SIGTERM, puis exécute `worker` à t = 3. Prédis ce que voit `worker`, puis corrige l'ouverture du verrou pour que `worker` ne le reçoive pas."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: lanceur, utilisateur: alice}
+    programme:
+      - {t: 1, pid: 900, action: open, chemin: /srv/m05/journal, mode: a}
+      - {t: 1, pid: 900, action: open, chemin: /srv/m05/verrou, mode: w}
+      - {t: 2, pid: 900, action: disposition, signal: INT, valeur: ignore}
+      - {t: 2, pid: 900, action: disposition, signal: TERM, valeur: gestionnaire}
+      - {t: 3, pid: 900, action: exec, comm: worker}
+      - {t: 5, pid: 1, action: kill, cible: 900, signal: INT}
+      - {t: 6, pid: 1, action: kill, cible: 900, signal: TERM}
+    modifiable: {programme: [1, 2], actions: [open]}
+    champs:
+      - {id: fd3, libelle: "Descripteur 3 de 900 à t = 4 (un chemin, ou « fermé »)", question: proc-fd, entree: {pid: 900, fd: 3, t: 4}, saisie: texte}
+      - {id: vit-int, libelle: "900 est-il encore là juste après SIGINT (t = 5) ?", question: proc-survit, entree: {pid: 900, t: 5}, saisie: ouinon, code_erreur: SIG_IGNORE}
+      - {id: issue-term, libelle: "Effet de SIGTERM à t = 6", question: proc-issue, entree: {pid: 900, signal: TERM}, saisie: choix, choix: [termine, ignore, gestionnaire, arrete]}
+    objectifs:
+      - {id: verrou-non-herite, type: descripteur, pid: 900, fd: 4, t: 4, cible: fermé}
+    indices:
+      - "Sépare ce qui appartient au processus (sa table de descripteurs, ses dispositions) de ce qui appartient au programme (son code)."
+      - "Le noyau referme à l'execve les descripteurs qui le demandent ; une disposition qui ne demande aucun code survit, une fonction de l'ancien programme ne peut pas survivre."
+      - "Quel drapeau demander à l'ouverture du verrou, et laquelle des deux dispositions désigne une fonction de l'ancien programme ?"
+    solution:
+      fd3: /srv/m05/journal
+      vit-int: oui
+      issue-term: termine
+      modifications:
+        programme:
+          "2": {cloexec: true}
+    erreurs_typiques:
+      - {nom: "execve ferme tous les descripteurs", reponse: {fd3: fermé, vit-int: oui, issue-term: termine, modifications: {programme: {"2": {cloexec: true}}}}, code: FD_CLOEXEC, ou: {id: fd3}}
+      - {nom: "le gestionnaire survit à execve", reponse: {fd3: /srv/m05/journal, vit-int: oui, issue-term: gestionnaire, modifications: {programme: {"2": {cloexec: true}}}}, code: SIG_GESTIONNAIRE_REMIS, ou: {id: issue-term}}
+      - {nom: "execve remet aussi les signaux ignorés au défaut", reponse: {fd3: /srv/m05/journal, vit-int: non, issue-term: termine, modifications: {programme: {"2": {cloexec: true}}}}, code: SIG_IGNORE, ou: {id: vit-int}}
+      - {nom: "close-on-exec posé sur le journal au lieu du verrou", reponse: {fd3: /srv/m05/journal, vit-int: oui, issue-term: termine, modifications: {programme: {"1": {cloexec: true}}}}, code: FD_CLOEXEC, ou: {pid: 900, fd: 4}, objectif: verrou-non-herite}
+
+  - id: etats-et-sigkill
+    titre: "États et SIGKILL"
+    type: processus
+    oracle: true
+    types_erreur: [etat-d, signal-non-interceptable]
+    concept: |
+      La colonne `STAT` de `ps` donne l'état d'un processus : `R` s'il calcule ou attend le processeur, `S` s'il dort en attendant un événement (une donnée, une minuterie), `D` s'il attend le noyau sans pouvoir être interrompu (une entrée-sortie disque en cours, par exemple), `T` s'il est arrêté par `SIGSTOP`, `Z` s'il est terminé mais pas encore récolté.
+
+      L'état change la réaction aux signaux. Un processus en `S` ou en `T` est tué tout de suite par `SIGKILL`. En `D`, le signal attend la fin de l'attente noyau, `SIGKILL` compris : c'est pourquoi un processus bloqué sur un disque NFS injoignable résiste à `kill -9`.
+    consigne: "Quatre processus vivent sous le shell 900. À t = 3, root envoie SIGKILL à 1001, 1002 et 1003. Prédis les états à t = 2, puis qui est encore là à t = 4 et à t = 8."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: bash, pgid: 900, sid: 900, tty: pts/0}
+    programme:
+      - {t: 1, pid: 900, action: fork}
+      - {t: 1, pid: 900, action: fork}
+      - {t: 1, pid: 900, action: fork}
+      - {t: 1, pid: 900, action: fork}
+      - {t: 2, pid: 1000, action: calcul}
+      - {t: 2, pid: 1001, action: sommeil}
+      - {t: 2, pid: 1002, action: attente-noyau, jusqua: 7}
+      - {t: 2, pid: 900, action: stop, cible: 1003}
+      - {t: 3, pid: 1, action: kill, cible: 1001, signal: KILL}
+      - {t: 3, pid: 1, action: kill, cible: 1002, signal: KILL}
+      - {t: 3, pid: 1, action: kill, cible: 1003, signal: KILL}
+      - {t: 3, pid: 900, action: wait}
+      - {t: 3, pid: 900, action: wait}
+      - {t: 3, pid: 900, action: wait}
+    champs:
+      - {id: etat-1000, libelle: "État de 1000 à t = 2", question: proc-etat, entree: {pid: 1000, t: 2}, saisie: choix, choix: [R, S, D, T, Z]}
+      - {id: etat-1001, libelle: "État de 1001 à t = 2", question: proc-etat, entree: {pid: 1001, t: 2}, saisie: choix, choix: [R, S, D, T, Z]}
+      - {id: vit-1001, libelle: "1001 est-il encore là à t = 4 ?", question: proc-survit, entree: {pid: 1001, t: 4}, saisie: ouinon}
+      - {id: vit-1002, libelle: "1002 est-il encore là à t = 4 ?", question: proc-survit, entree: {pid: 1002, t: 4}, saisie: ouinon, code_erreur: PROC_ETAT_D}
+      - {id: vit-1003, libelle: "1003 est-il encore là à t = 4 ?", question: proc-survit, entree: {pid: 1003, t: 4}, saisie: ouinon, code_erreur: SIG_NON_INTERCEPTABLE}
+      - {id: vit-1002-fin, libelle: "1002 est-il encore là à t = 8 ?", question: proc-survit, entree: {pid: 1002, t: 8}, saisie: ouinon, code_erreur: PROC_ETAT_D}
+    indices:
+      - "Pour chaque processus, regarde la dernière action qu'il fait avant l'arrivée du signal."
+      - "Un processus qui dort ou qui est arrêté reçoit SIGKILL tout de suite ; une attente ininterruptible dans le noyau retarde toute livraison jusqu'à sa fin."
+      - "Lequel des trois processus visés attend le noyau, et jusqu'à quel instant ?"
+    solution:
+      etat-1000: R
+      etat-1001: S
+      vit-1001: non
+      vit-1002: oui
+      vit-1003: non
+      vit-1002-fin: non
+    erreurs_typiques:
+      - {nom: "SIGKILL tue tout de suite, même en attente noyau", reponse: {etat-1000: R, etat-1001: S, vit-1001: non, vit-1002: non, vit-1003: non, vit-1002-fin: non}, code: PROC_ETAT_D, ou: {id: vit-1002}}
+      - {nom: "un processus arrêté résiste à SIGKILL", reponse: {etat-1000: R, etat-1001: S, vit-1001: non, vit-1002: oui, vit-1003: oui, vit-1002-fin: non}, code: SIG_NON_INTERCEPTABLE, ou: {id: vit-1003}}
+      - {nom: "le signal différé est perdu", reponse: {etat-1000: R, etat-1001: S, vit-1001: non, vit-1002: oui, vit-1003: non, vit-1002-fin: oui}, code: PROC_ETAT_D, ou: {id: vit-1002-fin}}
+
+  - id: plus-de-fork
+    titre: "Plus de fork"
+    type: ressources
+    oracle: true
+    types_erreur: [pids-max, fork-limite]
+    concept: |
+      Le contrôleur `pids` d'un cgroup v2 borne le nombre de tâches (processus et fils d'exécution) du groupe : au-delà de `pids.max`, `fork` et `clone` échouent avec `EAGAIN` (« Resource temporarily unavailable »), et `pids.events` compte les refus (admin-guide/cgroup-v2, « PID »). Avec systemd, c'est `TasksMax=`.
+
+      Cette limite protège la machine contre une bombe de fork : on la règle juste au-dessus du besoin réel, on ne la supprime pas.
+    consigne: "workers.service lance un maître et cinquante workers, mais des fork échouent. Règle sa limite de tâches pour que tous les workers démarrent, tout en gardant une protection d'au plus cent tâches."
+    machine: {ram: 2G, swap: 0, cpus: 2}
+    cgroups:
+      - {chemin: system.slice/workers.service, pids.max: 32}
+    processus:
+      - {pid: 1501, comm: maitre, cgroup: system.slice/workers.service, charge: {taches: 51}}
+    duree: 30
+    modifiable:
+      - {cible: "cgroup:system.slice/workers.service", champs: [pids.max]}
+    objectifs:
+      - {id: tous-demarrent, type: fork, pid: 1501}
+      - {id: protection, type: valeur, cgroup: system.slice/workers.service, fichier: pids.max, max: 100}
+    indices:
+      - "Regarde pids.max et pids.events de workers.service."
+      - "Chaque tâche du groupe compte, le maître comme ses workers ; la limite doit couvrir toute la charge, mais rester une borne."
+      - "Combien de tâches le service compte-t-il quand tout est démarré, et quelle valeur couvre ce besoin sans dépasser la protection voulue ?"
+    solution:
+      modifications:
+        "cgroup:system.slice/workers.service": {pids.max: 64}
+    erreurs_typiques:
+      - nom: "le maître oublié dans le compte"
+        reponse: {modifications: {"cgroup:system.slice/workers.service": {pids.max: 50}}}
+        code: CG_PIDS_MAX
+        objectif: tous-demarrent
+      - nom: "limite supprimée"
+        reponse: {modifications: {"cgroup:system.slice/workers.service": {pids.max: max}}}
+        objectif: protection
+        code: CG_VALEUR
+      - nom: "limite bien au-delà du besoin"
+        reponse: {modifications: {"cgroup:system.slice/workers.service": {pids.max: 4096}}}
+        objectif: protection
+        code: CG_VALEUR

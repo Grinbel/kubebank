@@ -1,0 +1,226 @@
+id: commande-processus
+titre: "De la commande tapée au programme qui tourne : fork, execve, chargeur dynamique, wait"
+resume: "Quand on tape « ls /srv > out.txt », bash cherche la commande, se duplique avec fork(), l'enfant branche sa sortie sur le fichier puis appelle execve() : le noyau remplace le programme sans changer de PID, lance le chargeur dynamique qui relie les bibliothèques, et main() tourne. À la fin, l'enfant reste un instant zombie jusqu'à ce que bash le récolte avec wait4() et range son code de retour dans $?."
+verifie: "2026-12-04 dans la VM de labo (Debian 13, noyau 6.12, bash 5.2, glibc) : traces strace, sorties de ldd, LD_DEBUG, file et ps recopiées ; les quatre pannes provoquées dans /srv sous le compte admin ; man bash (COMMAND EXECUTION, EXIT STATUS), execve(2), ld.so(8), wait(2)."
+colonnes:
+  - {id: shell, titre: "Terminal et shell", sous_titre: "bash lit et cherche la commande"}
+  - {id: fork, titre: "fork", sous_titre: "le shell se duplique"}
+  - {id: exec, titre: "execve et noyau", sous_titre: "un nouveau programme, même PID"}
+  - {id: ldso, titre: "Chargeur dynamique", sous_titre: "ld-linux-x86-64.so.2"}
+  - {id: prog, titre: "Programme", sous_titre: "le code de ls tourne"}
+  - {id: fin, titre: "Fin et wait", sous_titre: "le parent récolte l'enfant"}
+noeuds:
+  - id: ligne
+    col: shell
+    type: paquet
+    titre: "ls /srv > out.txt"
+    sous: "la ligne tapée, lue par bash"
+    lignes:
+      - {k: "mots", v: "ls, /srv ; redirection > out.txt"}
+      - {k: "après expansion", v: "alias, variables, jokers déjà remplacés"}
+    voir: "bash -xc 'ls /srv > out.txt'"
+    voir_options:
+      - {o: "-x", d: "affiche chaque commande après expansion, précédée de « + » : ici « + ls /srv » ; la redirection n'apparaît pas, bash la traite à part"}
+      - {o: "-c", d: "exécute la chaîne qui suit au lieu de lire le terminal"}
+  - id: bash
+    col: shell
+    type: acteur
+    titre: "bash : où est « ls » ?"
+    sous: "ordre fixé par man bash, COMMAND EXECUTION"
+    lignes:
+      - {k: "1", v: "alias (remplacés dès la lecture de la ligne)"}
+      - {k: "2", v: "fonction du shell, puis commande interne (cd, echo…)"}
+      - {k: "3", v: "table de hachage des chemins déjà trouvés, puis PATH"}
+      - {k: "interne", v: "s'exécute dans bash même, sans fork"}
+    voir: "type -a ls"
+    voir_options:
+      - {o: "type", d: "dit ce que bash ferait de ce nom : alias, fonction, commande interne ou fichier"}
+      - {o: "-a", d: "affiche toutes les correspondances, pas seulement la première : « ls is /usr/bin/ls » puis « ls is /bin/ls »"}
+  - id: path
+    col: shell
+    type: config
+    titre: "$PATH"
+    sous: "liste de répertoires séparés par « : »"
+    lignes:
+      - {k: "labo", v: "/usr/local/bin:/usr/bin:/bin:/usr/games"}
+      - {k: "parcours", v: "de gauche à droite, premier fichier exécutable trouvé"}
+      - {k: "avec un /", v: "./script ou /usr/bin/ls : aucune recherche"}
+    voir: "echo \"$PATH\"; hash"
+    voir_options:
+      - {o: "echo \"$PATH\"", d: "affiche la liste des répertoires où bash cherche les commandes"}
+      - {o: "hash", d: "affiche la table des chemins déjà trouvés et le nombre d'utilisations ; hash -r la vide après un déplacement de programme"}
+  - id: fork
+    col: fork
+    type: geste
+    titre: "fork()"
+    sous: "appel système clone(…, SIGCHLD)"
+    lignes:
+      - {k: "crée", v: "un enfant, copie du shell (PID 1568 dans la trace)"}
+      - {k: "mémoire", v: "partagée en copie sur écriture"}
+      - {k: "renvoie", v: "le PID de l'enfant au parent, 0 à l'enfant"}
+    voir: "strace -f -e trace=clone,execve,wait4 bash -c 'ls /srv > /dev/null; true'"
+    voir_options:
+      - {o: "-f", d: "suit aussi les processus enfants : les lignes de l'enfant sont préfixées par [pid N]"}
+      - {o: "-e trace=clone,execve,wait4", d: "ne montre que ces appels : clone(…flags=…|SIGCHLD) = 1568, puis execve dans l'enfant et wait4 dans le parent"}
+      - {o: "; true", d: "ajoute une seconde commande pour que bash ne remplace pas son propre processus par ls (il le fait pour une commande seule passée à -c)"}
+  - id: enfant
+    col: fork
+    type: acteur
+    titre: "L'enfant prépare ses descripteurs"
+    sous: "avant execve, encore du code de bash"
+    lignes:
+      - {k: "openat", v: "\"out.txt\", O_WRONLY|O_CREAT|O_TRUNC = 3"}
+      - {k: "dup2", v: "(3, 1) : la sortie standard devient le fichier"}
+      - {k: "hérités", v: "les descripteurs passent à execve, sauf ceux marqués O_CLOEXEC"}
+    voir: "strace -f -e trace=openat,dup2,execve bash -c 'ls /srv > out.txt; true' 2>&1 | grep -E 'out.txt|dup2|execve'"
+    voir_options:
+      - {o: "trace=openat,dup2,execve", d: "on voit dans l'enfant l'ouverture de out.txt, la copie du descripteur 3 sur le 1, puis execve(\"/usr/bin/ls\")"}
+      - {o: "grep -E 'out.txt|dup2|execve'", d: "ne garde que les lignes utiles, parmi des dizaines d'ouvertures de fichiers de langue et de bibliothèques"}
+  - id: execve
+    col: exec
+    type: geste
+    titre: "execve(\"/usr/bin/ls\", [\"ls\", \"/srv\"], env)"
+    sous: "remplace le programme du processus"
+    lignes:
+      - {k: "garde", v: "le PID, le parent, les descripteurs ouverts, le répertoire courant"}
+      - {k: "jette", v: "le code et la mémoire de bash"}
+      - {k: "ne revient", v: "qu'en cas d'échec (-1 et errno)"}
+    voir: "strace -f -e trace=execve bash -c 'ls /srv; true'"
+    voir_options:
+      - {o: "trace=execve", d: "deux lignes execve : celle de bash au départ, puis « [pid N] execve(\"/usr/bin/ls\", [\"ls\", \"/srv\"], …) = 0 » dans l'enfant"}
+  - id: noyau
+    col: exec
+    type: acteur
+    titre: "Noyau : lit l'en-tête du fichier"
+    sous: "ELF ou script « #! »"
+    lignes:
+      - {k: "contrôle", v: "droit x, montage sans noexec, fichier ordinaire"}
+      - {k: "ELF dynamique", v: "segment PT_INTERP : /lib64/ld-linux-x86-64.so.2"}
+      - {k: "script", v: "la ligne #! désigne l'interpréteur à lancer"}
+    voir: "file -L /usr/bin/ls"
+    voir_options:
+      - {o: "file", d: "identifie le format : « ELF 64-bit LSB pie executable, x86-64 … dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2 »"}
+      - {o: "-L", d: "suit les liens symboliques et décrit le fichier visé"}
+  - id: ldso
+    col: ldso
+    type: acteur
+    titre: "ld-linux-x86-64.so.2"
+    sous: "le chargeur dynamique, lancé en premier"
+    lignes:
+      - {k: "lit", v: "les dépendances NEEDED du programme"}
+      - {k: "cherche", v: "DT_RPATH du binaire, LD_LIBRARY_PATH, DT_RUNPATH, /etc/ld.so.cache, puis /lib et /usr/lib (ordre de ld.so(8))"}
+      - {k: "relie", v: "les symboles, puis saute au point d'entrée du programme"}
+    voir: "ldd /usr/bin/ls"
+    voir_options:
+      - {o: "ldd", d: "fait résoudre les dépendances par le chargeur sans lancer le programme : libselinux, libcap, libc, libpcre2 et /lib64/ld-linux-x86-64.so.2 ; « not found » signale une bibliothèque manquante"}
+  - id: libs
+    col: ldso
+    type: objet
+    titre: "Bibliothèques partagées"
+    sous: "/lib/x86_64-linux-gnu/*.so.*"
+    lignes:
+      - {k: "ls", v: "libselinux.so.1, libcap.so.2, libc.so.6, libpcre2-8.so.0"}
+      - {k: "en mémoire", v: "projetées par mmap, partagées entre processus"}
+    voir: "LD_DEBUG=libs ls 2>&1 >/dev/null | head -12"
+    voir_options:
+      - {o: "LD_DEBUG=libs", d: "le chargeur raconte sa recherche sur la sortie d'erreur : « find library=libcap.so.2 », « search cache=/etc/ld.so.cache », « trying file=… »"}
+      - {o: "2>&1 >/dev/null", d: "envoie la sortie d'erreur dans le tube et jette la sortie normale de ls"}
+  - id: main
+    col: prog
+    type: acteur
+    titre: "main() de ls"
+    sous: "le programme tourne dans le processus de l'enfant"
+    lignes:
+      - {k: "écrit", v: "sur le descripteur 1, donc dans out.txt"}
+      - {k: "mémoire", v: "code de ls, de la libc et du chargeur projetés"}
+    voir: "sleep 30 & grep -E 'sleep|libc.so|ld-linux' /proc/$!/maps"
+    voir_options:
+      - {o: "sleep 30 &", d: "lance un programme qui dure, en arrière-plan ; $! vaut son PID"}
+      - {o: "/proc/$!/maps", d: "les régions de mémoire du processus : /usr/bin/sleep, libc.so.6 et ld-linux-x86-64.so.2 y sont projetés (r-xp = code exécutable)"}
+  - id: exit
+    col: fin
+    type: geste
+    titre: "exit(0)"
+    sous: "appel système exit_group"
+    lignes:
+      - {k: "libère", v: "mémoire, descripteurs (out.txt est fermé)"}
+      - {k: "prévient", v: "le parent par SIGCHLD"}
+    voir: "strace -f -e trace=exit_group,wait4 -e signal=SIGCHLD bash -c 'ls /srv > /dev/null; true'"
+    voir_options:
+      - {o: "trace=exit_group,wait4", d: "« [pid N] exit_group(0) » dans l'enfant, puis le wait4 du parent qui reprend"}
+      - {o: "-e signal=SIGCHLD", d: "affiche le signal reçu par le parent : « SIGCHLD {… si_code=CLD_EXITED, si_status=0 …} »"}
+  - id: zombie
+    col: fin
+    type: objet
+    titre: "Zombie (état Z)"
+    sous: "l'enfant fini, pas encore récolté"
+    lignes:
+      - {k: "garde", v: "son PID et son code de sortie, rien d'autre"}
+      - {k: "dure", v: "jusqu'au wait() du parent ; si le parent meurt, init l'adopte et le récolte"}
+    voir: "(sleep 0.2 & exec sleep 3) & sleep 1; ps -o pid,ppid,stat,cmd -C sleep"
+    voir_options:
+      - {o: "(sleep 0.2 & exec sleep 3)", d: "un sous-shell lance un enfant puis se remplace par un sleep 3 qui ne fera jamais wait() : l'enfant fini reste zombie"}
+      - {o: "-o pid,ppid,stat,cmd -C sleep", d: "liste les processus nommés sleep avec leur parent et leur état : « Z [sleep] <defunct> »"}
+  - id: wait
+    col: fin
+    type: acteur
+    titre: "wait4() de bash, puis $?"
+    sous: "le parent récolte et range le code"
+    lignes:
+      - {k: "0", v: "succès ; 1 à 125 : erreur propre au programme"}
+      - {k: "126 / 127", v: "trouvé mais pas exécutable / introuvable"}
+      - {k: "128 + N", v: "tué par le signal N (137 = SIGKILL)"}
+    voir: "ls /nulle-part; echo \"$?\""
+    voir_options:
+      - {o: "ls /nulle-part", d: "une commande qui échoue : « ls: cannot access '/nulle-part': No such file or directory »"}
+      - {o: "echo \"$?\"", d: "affiche le code de retour de la dernière commande : 2, le code de ls pour un problème sérieux"}
+liens:
+  - {de: ligne, a: bash, type: declenche, etape: 1, label: "Entrée : analyse et expansion", recit: "bash lit la ligne, remplace les alias et les variables, et la découpe en mots : la commande ls, l'argument /srv, et une redirection vers out.txt qu'il traitera lui-même."}
+  - {de: bash, a: path, type: lit, etape: 2, label: "ni fonction ni interne : PATH", recit: "ls n'est ni une fonction ni une commande interne : bash consulte sa table de hachage, puis parcourt PATH de gauche à droite et trouve /usr/bin/ls."}
+  - {de: bash, a: fork, type: declenche, etape: 3, label: "fork()", recit: "Pour lancer un programme externe, bash se duplique : fork() crée un enfant qui est une copie du shell."}
+  - {de: fork, a: enfant, type: cree, etape: 3, label: "enfant, PID 1568", recit: "Le parent reçoit le PID de l'enfant (1568 dans la trace) ; l'enfant reçoit 0 et sait ainsi qu'il est l'enfant. Le parent, lui, s'endort aussitôt dans wait4() jusqu'à la fin de l'enfant."}
+  - {de: enfant, a: execve, type: declenche, etape: 4, label: "dup2(3, 1) puis execve", recit: "L'enfant ouvre out.txt (descripteur 3), le copie sur la sortie standard avec dup2(3, 1), puis appelle execve() : la redirection est faite avant que ls n'existe."}
+  - {de: execve, a: noyau, type: declenche, etape: 5, label: "même PID, nouveau programme", recit: "Le noyau vérifie le droit d'exécution, jette la mémoire de bash et charge /usr/bin/ls dans le même processus : le PID ne change pas, les descripteurs ouverts restent."}
+  - {de: noyau, a: ldso, type: declenche, etape: 6, label: "PT_INTERP", recit: "ls est un ELF lié dynamiquement : son segment PT_INTERP désigne /lib64/ld-linux-x86-64.so.2, que le noyau charge et lance en premier."}
+  - {de: ldso, a: libs, type: lit, etape: 7, label: "libselinux, libcap, libc, libpcre2", recit: "Le chargeur lit les dépendances de ls, trouve chaque bibliothèque grâce à /etc/ld.so.cache, la projette en mémoire et relie les symboles."}
+  - {de: ldso, a: main, type: declenche, etape: 8, label: "saute au point d'entrée", recit: "Le chargeur passe la main au programme ; l'initialisation de la libc appelle main(), et ls écrit sa liste sur le descripteur 1, c'est-à-dire dans out.txt."}
+  - {de: main, a: exit, type: declenche, etape: 9, label: "exit(0)", recit: "ls a fini : exit() vide les tampons de la libc puis l'appel exit_group libère la mémoire et ferme les descripteurs."}
+  - {de: exit, a: zombie, type: cree, etape: 10, label: "SIGCHLD au parent", recit: "Le processus devient zombie : il ne garde que son PID et son code de sortie, et le noyau envoie SIGCHLD au parent."}
+  - {de: wait, a: zombie, type: lit, etape: 11, label: "récolte : code 0 → $?", recit: "wait4() se réveille et récolte l'enfant : le zombie disparaît, bash range son code de sortie (0) dans $? et réaffiche l'invite."}
+pannes:
+  - id: commande-introuvable
+    titre: "Commande introuvable"
+    casse: ["lien:bash>path"]
+    symptome: "bash: xyz: command not found — et echo $? affiche 127. Aucun fork n'a lieu."
+    diagnostic: "type -a xyz\necho \"$PATH\"\nhash -r"
+    diagnostic_options:
+      - {o: "type -a xyz", d: "« bash: type: xyz: not found » confirme qu'aucun alias, fonction, commande interne ni fichier de PATH ne porte ce nom"}
+      - {o: "echo \"$PATH\"", d: "le répertoire du programme est-il dans la liste ? Un PATH écrasé dans un script ou un service (systemd en fixe un à lui) est une cause fréquente"}
+      - {o: "hash -r", d: "vide la table des chemins mémorisés, utile si le programme a changé de répertoire depuis sa dernière utilisation"}
+    explication: "bash n'a trouvé le nom ni parmi ses fonctions et commandes internes, ni dans un répertoire de PATH : il affiche l'erreur et rend 127 sans rien lancer. Soit le programme n'est pas installé, soit son répertoire manque dans PATH, soit on l'appelle sans « ./ » alors qu'il est dans le répertoire courant (le répertoire courant n'est pas dans PATH)."
+  - id: pas-executable
+    titre: "Le fichier existe mais n'est pas exécutable"
+    casse: ["lien:execve>noyau"]
+    symptome: "bash: ./script: Permission denied — et $? vaut 126. Même message si le système de fichiers est monté noexec."
+    diagnostic: "namei -l ./script\nfindmnt -T ./script -o TARGET,OPTIONS"
+    diagnostic_options:
+      - {o: "namei -l", d: "affiche les droits de chaque composant du chemin ; ici « -rw-rw-r-- admin admin script » : aucun bit x"}
+      - {o: "findmnt -T ./script", d: "trouve le montage qui contient le fichier ; -o TARGET,OPTIONS montre ses options, où noexec interdit toute exécution"}
+    explication: "execve() échoue avec EACCES : il manque le droit x sur le fichier (ou x sur un répertoire du chemin), ou le montage porte l'option noexec. Le noyau refuse avant même de lire l'en-tête. chmod +x règle le premier cas ; pour un montage noexec, on lance l'interpréteur explicitement (sh ./script) ou on déplace le fichier."
+  - id: bibliotheque-absente
+    titre: "Une bibliothèque partagée manque"
+    casse: ["noeud:libs"]
+    symptome: "./monls: error while loading shared libraries: libzzz.so.2: cannot open shared object file: No such file or directory — $? vaut 127."
+    diagnostic: "ldd ./monls"
+    diagnostic_options:
+      - {o: "ldd", d: "liste les dépendances et leur résolution ; la ligne fautive dit « libzzz.so.2 => not found »"}
+    explication: "Le noyau a bien lancé le chargeur, mais celui-ci ne trouve pas une dépendance dans LD_LIBRARY_PATH, /etc/ld.so.cache ni les répertoires par défaut : il s'arrête avant main(). On installe le paquet qui fournit la bibliothèque, ou, pour une bibliothèque posée à la main dans un répertoire non standard, on l'ajoute à /etc/ld.so.conf.d/ puis on lance ldconfig. (Panne reproduite en renommant libcap.so.2 dans une copie de ls.)"
+  - id: interpreteur-absent
+    titre: "L'interpréteur demandé n'existe pas"
+    casse: ["lien:noyau>ldso"]
+    symptome: "bash: ./vieux.py: cannot execute: required file not found — $? vaut 127, alors que ls montre bien le fichier. Même message pour un script aux fins de ligne Windows, et pour un binaire dont l'interpréteur ELF manque."
+    diagnostic: "head -1 ./vieux.py | cat -A\nfile ./ls2"
+    diagnostic_options:
+      - {o: "head -1 | cat -A", d: "affiche la ligne #! avec les caractères invisibles : « #!/usr/bin/python2$ » (interpréteur absent) ou « #!/bin/sh^M$ » (le ^M d'une fin de ligne Windows fait chercher « /bin/sh\\r »)"}
+      - {o: "file", d: "pour un ELF, donne l'interpréteur attendu : « interpreter /lib64/ld-linux-x86-64.so.9 », qui n'existe pas ici"}
+    explication: "execve() renvoie ENOENT alors que le fichier existe : c'est l'interpréteur nommé par la ligne #! ou par le segment PT_INTERP qui manque (man execve : « The file pathname or a script or ELF interpreter does not exist »). bash 5.2 l'affiche « cannot execute: required file not found ». On installe l'interpréteur, on corrige le chemin du #!, ou on convertit les fins de ligne (sed -i 's/\\r$//')."

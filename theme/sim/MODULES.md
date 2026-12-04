@@ -317,6 +317,10 @@ serait donner la réponse. Un diagnostic faux reçoit un indice sur l'endroit o�
 
 ## 9. La solution ne quitte jamais le dépôt
 
+Le calcul des empreintes vit dans `theme/sim/core.js`, commun à tous les simulateurs (section
+12) ; `ui.js` le reprend tel quel sous `core.canon`, `core.empreinte`, `core.feuilles`,
+`core.empreintes` et `core.publier`.
+
 `build.py` (`public_labo`) retire `solution`, `erreurs_typiques` et `preuve_moteur` de chaque exercice avant
 d'écrire la page, et les remplace par `empreintes` : pour chaque feuille de la solution hors
 du sous-arbre `modifications`, l'empreinte FNV-1a de `module/exercice/clé=valeur` (valeur en
@@ -356,6 +360,135 @@ node tools/check_labo.mjs --dossier brouillon/ --verbeux
 - `--dossier brouillon/` : lit les modules de ce dossier au lieu de `content/reseau/labo/`,
   pour essayer un module avant de le poser à sa place ;
 - `--domaine reseau` : le domaine dont on lit `content/<domaine>/labo/` (`reseau` par défaut) ;
+- `--moteur m` : le simulateur à utiliser ; par défaut `labo_moteur` du `domaine.yml`, sinon
+  le moteur qui porte le nom du domaine (`reseau`, `linux`), sinon `reseau` ;
 - `--site chemin` : le dossier qui contient le `docs/` et le `dist/` construits à contrôler
   (la racine du dépôt par défaut) ;
 - `--verbeux` : affiche, pour chaque erreur typique, le diagnostic obtenu (code, nœud, champ).
+
+## 12. Autres moteurs (Linux…)
+
+Le site peut porter plusieurs simulateurs : un par domaine, choisi par `labo_moteur` dans
+`content/<domaine>/domaine.yml` (`reseau` ou `linux` ; liste dans `LABO_MOTEURS` de
+`build.py`). Le simulateur réseau reste dans `theme/sim/` ; un autre moteur a son dossier,
+`theme/sim/<moteur>/`, avec les mêmes trois fichiers `engine.js`, `ui.js` et `sim.css`. Ce
+qui suit est le contrat entre `build.py`, `tools/check_labo.mjs` et un tel moteur. Le format
+des exercices Linux lui-même est dans `theme/sim/linux/MODULES.md`, l'API du moteur dans
+`theme/sim/linux/ENGINE.md`.
+
+### 12.1 Ce que fait `build.py`
+
+- Seule la page `labo` d'un domaine charge un simulateur, et seulement celui de son
+  `labo_moteur`. Les autres pages (chapitres, chaînes, questions) n'en chargent aucun : aucune
+  ne s'en sert. Un domaine sans module de labo n'a pas de page `labo`.
+- Fichiers copiés dans `docs/assets/` : `sim/core.js` (noyau commun), puis `sim/engine.js`,
+  `sim/ui.js`, `sim/sim.css` pour le réseau et `sim/linux/engine.js`, `sim/linux/ui.js`,
+  `sim/linux/sim.css` pour Linux, seulement pour les moteurs qu'un domaine actif utilise.
+  Ordre de chargement dans la page : `core.js`, `engine.js`, `ui.js`, en scripts classiques
+  (en `type="module"` si `engine.js` ou `ui.js` commence une ligne par `import` ou `export`).
+- Tant que `engine.js` ou `ui.js` du moteur manque, la page `labo` n'en charge aucun et
+  affiche « Le moteur du simulateur n'est pas encore installé » avec la liste des modules.
+- Titre de la page et libellé de la sous-navigation : `labo_libelle` du domaine (défaut
+  « Simulateur réseau » ou « Simulateur Linux ») ; chapeau : `labo_chapeau` (défaut propre au
+  moteur).
+- La page unique `dist/sysbank.html` embarque `core.js` une fois, puis chaque moteur utilisé
+  une fois (son `sim.css`, son `engine.js`, son `ui.js`), dans l'ordre de `LABO_MOTEURS`.
+
+### 12.2 Ce que la page donne à l'interface
+
+| Moteur | Données (JSON publié, sans solution) | Conteneur | Route dans l'adresse |
+|---|---|---|---|
+| `reseau` | `<script id="labo-data">` | `<div id="labo-root">` | `#/m/<module>/<exercice>` |
+| autre (`linux`) | `<script id="labo-linux-data">` | `<div id="labo-linux-root">` | `#/linux/<module>/<exercice>` |
+
+Le script de données et le conteneur portent aussi `data-labo-moteur="<moteur>"`, et le
+conteneur `data-labo-route` (`/m/`, `/linux/`). Dans la page unique, `theme/app.js` lit cet
+attribut : une adresse `#/linux/…` garde affichée la section du labo Linux, `#/m/…` celle du
+labo réseau.
+
+### 12.3 Ce que l'interface d'un autre moteur doit respecter
+
+Les deux simulateurs cohabitent dans `dist/sysbank.html`, dans le même document. Pour qu'ils
+ne se gênent pas :
+
+- **Aucune déclaration au niveau global.** `engine.js` et `ui.js` s'enveloppent dans une
+  fonction (forme UMD, comme `theme/sim/engine.js`) : un `const` ou un `function` de premier
+  niveau entrerait en collision avec ceux de l'autre simulateur dans la page unique.
+- **Globals réservés.** Réseau : `NetSim`, `SysbankLabo` ; commun : `SysbankCore`. Linux :
+  `LinuxSim` pour le moteur, `SysbankLaboLinux` pour l'interface.
+- **Éléments.** L'interface Linux ne lit que `#labo-linux-data` et ne dessine que dans
+  `#labo-linux-root` ; elle ne touche jamais `#labo-root` ni `#labo-data`. Les identifiants
+  qu'elle crée dans la page commencent par `lx-` (le réseau utilise `lb-`).
+- **Routes.** L'interface Linux n'écoute que les adresses `#/linux/…` : à un `hashchange` vers
+  une autre adresse, elle ne fait rien (en particulier, pas de `history.replaceState`).
+  L'interface réseau, elle, redessine sa carte quand l'adresse n'est pas une des siennes ;
+  c'est sans effet visible dans la page unique, où sa section est alors cachée.
+- **Styles.** Les règles de `theme/sim/linux/sim.css` portent sur des classes préfixées
+  `lx-` (ou sont limitées à `#labo-linux-root`), animations `@keyframes lx-…` comprises. Le
+  réseau utilise `lb-`.
+- **Stockage.** Progression sous la clé `localStorage` `sysbank:labo-linux:v1` (le réseau :
+  `sysbank:labo:v1`).
+
+### 12.4 Le noyau commun `theme/sim/core.js`
+
+`build.py` calcule les empreintes une seule fois, pour tous les domaines (`labo_canon`,
+`labo_empreinte`, `labo_feuilles`, `public_labo`). Toute interface qui vérifie une réponse
+par empreinte doit donc faire exactement le même calcul. Plutôt que de recopier ce calcul
+dans chaque `ui.js` (deux copies finissent par diverger), il est extrait dans
+`theme/sim/core.js`, qui expose `SysbankCore` dans un navigateur et `module.exports` sous
+Node : `CLES_SECRETES`, `canon`, `empreinte`, `feuilles`, `empreintes`, `publier`.
+
+- `theme/sim/ui.js` (réseau) le reçoit au chargement (`window.SysbankCore`, ou
+  `require('./core.js')` sous Node) et le réexpose sous `core.*` : son comportement est
+  inchangé (vérifié : mêmes sorties qu'avant l'extraction, 224 tests verts, `check-labo`
+  sans défaut).
+- `theme/sim/linux/ui.js` fait de même (`window.SysbankCore`, ou `require('../core.js')`)
+  et exporte sous Node `{ core, LinuxSim }`, où `core.canon` et `core.empreinte` sont ceux de
+  `core.js`. `check_labo --domaine linux` le vérifie.
+- Qui modifie `core.js` modifie aussi les fonctions miroirs de `build.py`, et inversement ;
+  `check_labo` compare les deux pour chaque exercice (parité des empreintes).
+
+### 12.5 Le contrat du moteur Linux, tel que `check_labo` s'en sert
+
+`theme/sim/linux/engine.js` expose `LinuxSim` (navigateur) ou `module.exports` (Node), avec
+au moins :
+
+- `LinuxSim.exercise.evaluate(exercice, reponse, contexte)` : évalue un exercice entier,
+  comme `NetSim.exercise.evaluate`. `exercice` est l'exercice **publié** (sans `solution`,
+  avec `empreintes`) ; `reponse` est ce que l'apprenant a produit, dans la forme que
+  `theme/sim/linux/MODULES.md` fixe pour chaque type, `null` pour l'état de départ ;
+  `contexte = { moduleId, core }`, où `core` est `SysbankCore`, pour comparer une réponse
+  libre à son empreinte. Résultat : `{ ok, objectifs: [{ id, ok, constat, diagnostic }],
+  lint, diagnostic? }`. Le diagnostic principal est `diagnostic`, sinon celui du premier
+  objectif en échec. Un diagnostic a la forme `{ code, ou, constat, indices }` : `code`, le
+  type d'erreur ; `ou`, l'endroit, un dictionnaire non vide (`{ chemin, composant }`,
+  `{ bit }`, `{ pid, fd }`, `{ unite, directive }`, `{ cgroup }`, `{ etape }`…) ; `indices`,
+  trois phrases graduées, sans la valeur attendue.
+- `LinuxSim.lint(etat)` : incohérences d'un état repérées sans rien exécuter, liste de
+  diagnostics avec `gravite` (`erreur` ou `avertissement`), comme `NetSim.lint`.
+- facultatif : `LinuxSim.exercise.verifierModule(module)` : défauts de forme propres aux types
+  d'exercices Linux (liste de textes) ; `check_labo` les ajoute aux siens.
+
+Une erreur typique Linux s'écrit `{ nom, reponse, code, ou?, objectif? }` : `reponse` a la
+forme d'une réponse d'apprenant, `ou` est un sous-ensemble attendu du `ou` du diagnostic.
+
+### 12.6 Ce que contrôle `check_labo --domaine linux`
+
+Sans `theme/sim/linux/engine.js`, ou si `LinuxSim.exercise.evaluate` ou `LinuxSim.lint`
+manque, le programme le dit et sort avec le code 2. Sinon, pour chaque module de
+`content/linux/labo/` : forme minimale (id, titre, type, consigne, indices par trois,
+`code` et `reponse` de chaque erreur typique), plus `LinuxSim.exercise.verifierModule` et
+`core.verifierModule` de l'interface s'ils existent ; nom du fichier ; aucune clé secrète
+publiée ; parité des empreintes ; l'état de départ (`reponse: null`) échoue avec un
+diagnostic qui a un `code` et un `ou` ; la solution réussit, sans erreur de lint ; chaque
+erreur typique donne son `code`, son `ou` et son `objectif` ; aucun indice (du module, du
+départ, des erreurs typiques) ne contient une valeur de la solution : ses feuilles, et dans
+`solution.modifications` les nombres de deux chiffres ou plus et les modes (`750`, `u+x`,
+`rwxr-x---`). Un chemin ou un nom d'unité n'est pas compté comme secret : c'est souvent
+l'endroit désigné. Enfin, `docs/linux/labo.html` et `dist/sysbank.html` ne contiennent aucune
+clé secrète. Si `theme/sim/linux/ui.js` manque, c'est un défaut (code de sortie 1), mais les
+modules sont tout de même contrôlés avec le moteur.
+
+Ce contrôle est une première version, écrite avant le moteur. L'auteur du moteur Linux
+l'étend dans `controleLinux()` de `tools/check_labo.mjs` (figures, ordre, preuves), sans
+toucher à la partie réseau.

@@ -1,0 +1,211 @@
+id: oom-killer
+titre: "Quand la mémoire manque : facturation au cgroup, récupération, OOM killer, SIGKILL"
+resume: "Un service qui alloue sans cesse voit chaque page facturée à son cgroup. Au-delà de memory.high, le noyau le freine et récupère de la mémoire ; à memory.max, s'il ne peut plus rien libérer, l'OOM killer choisit dans le cgroup la tâche au plus gros score et la tue d'un SIGKILL. Le noyau l'écrit dans son journal, les compteurs de memory.events montent, systemd marque l'unité « oom-kill » et le parent voit le code 137."
+verifie: "2026-12-04 dans la VM de labo (Debian 13, noyau 6.12, systemd 257, cgroup v2, sans swap) : services transitoires lch1-* bornés par MemoryMax= et MemoryHigh=, programme Python qui alloue 8 Mio toutes les 100 ms ; messages du noyau, memory.events, memory.pressure, /proc/PID/stack et oom_score recopiés ; docs.kernel.org admin-guide/cgroup-v2 (memory.high, memory.max, memory.events) ; code de mm/oom_kill.c (oom_badness) et fs/proc/base.c (proc_oom_score) en v6.12 ; man systemd.service (OOMPolicy=), systemd.resource-control, proc_pid_oom_score(5)."
+colonnes:
+  - {id: alloc, titre: "Allocation", sous_titre: "le programme demande de la mémoire"}
+  - {id: cgroup, titre: "cgroup", sous_titre: "facturation et limites"}
+  - {id: recup, titre: "Récupération", sous_titre: "libérer avant de tuer"}
+  - {id: decision, titre: "Décision OOM", sous_titre: "qui tuer ?"}
+  - {id: exec, titre: "Exécution", sous_titre: "le signal qui ne se refuse pas"}
+  - {id: traces, titre: "Traces", sous_titre: "où lire ce qui s'est passé"}
+noeuds:
+  - id: alloc
+    col: alloc
+    type: acteur
+    titre: "python3 mange.py"
+    sous: "service lch1-batch : 8 Mio de plus toutes les 100 ms"
+    lignes:
+      - {k: "malloc", v: "réserve de l'espace d'adressage (VSZ)"}
+      - {k: "écriture", v: "chaque page touchée devient de la mémoire réelle (RSS)"}
+    voir: "ps -o pid,rss,vsz,comm -C python3"
+    voir_options:
+      - {o: "-o pid,rss,vsz,comm", d: "colonnes choisies : RSS, mémoire réellement occupée, et VSZ, espace d'adressage réservé, en Kio"}
+      - {o: "-C python3", d: "sélectionne les processus par nom de commande"}
+  - id: factur
+    col: cgroup
+    type: objet
+    titre: "Facturation au cgroup"
+    sous: "/sys/fs/cgroup/system.slice/lch1-batch.service"
+    lignes:
+      - {k: "memory.current", v: "toute la mémoire du groupe : anonyme, cache de fichiers, noyau"}
+      - {k: "memory.stat", v: "le détail : anon 23838720, file 0…"}
+    voir: "cat /sys/fs/cgroup/system.slice/lch1-batch.service/memory.current\ngrep -E '^(anon|file) ' /sys/fs/cgroup/system.slice/lch1-batch.service/memory.stat"
+    voir_options:
+      - {o: "memory.current", d: "consommation totale du cgroup en octets (24002560 pour un programme qui garde 20 Mio)"}
+      - {o: "grep -E '^(anon|file) '", d: "isole la mémoire anonyme (tas, pile : ne se libère que vers le swap) et le cache de fichiers (libérable)"}
+      - {o: "/proc/PID/cgroup", d: "pour trouver le chemin du cgroup d'un processus : « 0::/system.slice/lch1-batch.service »"}
+  - id: high
+    col: cgroup
+    type: config
+    titre: "memory.high (MemoryHigh=48M)"
+    sous: "seuil de freinage"
+    lignes:
+      - {k: "au-delà", v: "les tâches du groupe sont freinées et doivent récupérer elles-mêmes"}
+      - {k: "jamais", v: "d'OOM killer à ce seuil (cgroup-v2)"}
+    voir: "systemctl show -p MemoryHigh lch1-batch"
+    voir_options:
+      - {o: "-p MemoryHigh", d: "la valeur appliquée, en octets : MemoryHigh=50331648 (48 Mio) ; « infinity » si aucun seuil"}
+  - id: memory-max
+    col: cgroup
+    type: config
+    titre: "memory.max (MemoryMax=64M)"
+    sous: "limite dure"
+    lignes:
+      - {k: "à la limite", v: "récupération directe ; si rien ne se libère, OOM dans le cgroup"}
+      - {k: "swap", v: "MemorySwapMax=0 : pas d'échange pour ce groupe"}
+    voir: "systemctl show -p MemoryMax,MemoryHigh,MemorySwapMax lch1-batch"
+    voir_options:
+      - {o: "-p MemoryMax,MemoryHigh,MemorySwapMax", d: "les trois réglages mémoire du service : MemoryMax=67108864, MemoryHigh=50331648, MemorySwapMax=0"}
+  - id: recuperation
+    col: recup
+    type: acteur
+    titre: "Récupération directe"
+    sous: "faite par la tâche qui alloue, à ses frais"
+    lignes:
+      - {k: "libère", v: "le cache de fichiers du groupe"}
+      - {k: "anonyme", v: "seulement vers le swap ; sans swap, impossible"}
+      - {k: "freinage", v: "au-delà de high : la tâche dort, état D"}
+    voir: "sudo cat /proc/PID/stack"
+    voir_options:
+      - {o: "/proc/PID/stack", d: "la pile noyau d'une tâche freinée (root seulement) : « mem_cgroup_handle_over_high », « irqentry_exit_to_user_mode », « asm_exc_page_fault » : la pénalité est payée au retour de la faute de page, juste avant de rendre la main au programme"}
+  - id: pression
+    col: recup
+    type: objet
+    titre: "memory.pressure"
+    sous: "temps perdu à attendre la mémoire (PSI)"
+    lignes:
+      - {k: "some", v: "part du temps où au moins une tâche attend"}
+      - {k: "full", v: "part du temps où toutes les tâches attendent"}
+    voir: "cat /sys/fs/cgroup/system.slice/lch1-lent.service/memory.pressure"
+    voir_options:
+      - {o: "memory.pressure", d: "« some avg10=44.40 » : sur les 10 dernières secondes, 44 % du temps perdu à attendre de la mémoire ; avg60 et avg300 sur 1 et 5 minutes"}
+  - id: oom
+    col: decision
+    type: acteur
+    titre: "OOM du cgroup"
+    sous: "ou OOM du système si toute la RAM manque"
+    lignes:
+      - {k: "déclenché", v: "par l'allocation qui échoue à memory.max"}
+      - {k: "périmètre", v: "constraint=CONSTRAINT_MEMCG : seules les tâches du cgroup sont candidates"}
+    voir: "sudo journalctl -k -g 'invoked oom-killer'"
+    voir_options:
+      - {o: "-k", d: "messages du noyau seulement"}
+      - {o: "-g 'invoked oom-killer'", d: "filtre par motif : « python3 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0 », la tâche dont l'allocation a déclenché l'OOM"}
+  - id: scores
+    col: decision
+    type: objet
+    titre: "Score de chaque tâche"
+    sous: "oom_badness() dans mm/oom_kill.c"
+    lignes:
+      - {k: "base", v: "RSS + swap + tables de pages, en pages"}
+      - {k: "ajustement", v: "oom_score_adj de -1000 (jamais tuée) à +1000"}
+      - {k: "/proc", v: "oom_score : 666 pour une tâche minuscule sans ajustement"}
+    voir: "cat /proc/PID/oom_score /proc/PID/oom_score_adj"
+    voir_options:
+      - {o: "oom_score", d: "score affiché par le noyau, ramené sur une échelle où 666 correspond à une tâche minuscule d'ajustement 0 (fs/proc/base.c) ; plus il est haut, plus la tâche est candidate"}
+      - {o: "oom_score_adj", d: "l'ajustement, réglable par root ou par OOMScoreAdjust= dans une unité systemd"}
+  - id: sigkill
+    col: exec
+    type: paquet
+    titre: "SIGKILL"
+    sous: "signal 9, ni intercepté ni ignoré"
+    lignes:
+      - {k: "victime", v: "python3, PID 10340, anon-rss 65268 kB"}
+      - {k: "effet", v: "fin immédiate ; sa mémoire est rendue"}
+    voir: "sudo journalctl -k -g 'Killed process'"
+    voir_options:
+      - {o: "-g 'Killed process'", d: "« Memory cgroup out of memory: Killed process 10340 (python3) total-vm:80084kB, anon-rss:65268kB, … oom_score_adj:0 »"}
+  - id: msg
+    col: traces
+    type: objet
+    titre: "Message du noyau"
+    sous: "journal du noyau, lisible par journalctl -k"
+    lignes:
+      - {k: "oom-kill:", v: "constraint, oom_memcg, task_memcg, task, pid"}
+      - {k: "puis", v: "état mémoire du cgroup et liste des tâches"}
+    voir: "sudo journalctl -k -g 'Out of memory|oom-kill'"
+    voir_options:
+      - {o: "-g 'Out of memory|oom-kill'", d: "expression régulière : la ligne « oom-kill:constraint=CONSTRAINT_MEMCG,…,oom_memcg=/system.slice/lch1-batch.service,…,task=python3,pid=10340 » et la ligne « Killed process »"}
+  - id: events
+    col: traces
+    type: objet
+    titre: "memory.events"
+    sous: "compteurs cumulés du cgroup"
+    lignes:
+      - {k: "high", v: "fois où le groupe a été freiné"}
+      - {k: "max", v: "fois où la limite a failli être franchie"}
+      - {k: "oom / oom_kill", v: "OOM survenus / tâches tuées"}
+    voir: "cat /sys/fs/cgroup/system.slice/lch1-duo.service/memory.events"
+    voir_options:
+      - {o: "memory.events", d: "« high 0, max 97, oom 4, oom_kill 2 » après deux victimes ; le fichier disparaît avec le cgroup quand l'unité s'arrête"}
+  - id: systemd
+    col: traces
+    type: objet
+    titre: "systemd : Result=oom-kill"
+    sous: "OOMPolicy=stop par défaut"
+    lignes:
+      - {k: "état", v: "failed (Result: oom-kill)"}
+      - {k: "processus", v: "Main PID: 10340 (code=killed, signal=KILL)"}
+      - {k: "OOMPolicy", v: "stop : l'unité est arrêtée ; continue : elle continue"}
+    voir: "systemctl status lch1-batch"
+    voir_options:
+      - {o: "status", d: "« Active: failed (Result: oom-kill) », « Main PID: … (code=killed, signal=KILL) », « Mem peak: 64M » égal à la limite"}
+  - id: code137
+    col: traces
+    type: objet
+    titre: "Code de sortie 137"
+    sous: "128 + 9 : tué par SIGKILL"
+    lignes:
+      - {k: "shell", v: "« Killed », $? = 137"}
+      - {k: "Kubernetes", v: "le kubelet affiche la raison OOMKilled et le code 137"}
+    voir: "sudo systemd-run --scope -p MemoryMax=64M -p MemorySwapMax=0 python3 /srv/lch1/mange.py; echo \"$?\""
+    voir_options:
+      - {o: "--scope", d: "lance la commande au premier plan, dans un scope transitoire qui a son propre cgroup"}
+      - {o: "-p MemoryMax=64M", d: "plafond du scope ; bash affiche « Killed » puis echo donne 137"}
+liens:
+  - {de: alloc, a: factur, type: cree, etape: 1, label: "chaque page touchée est facturée", recit: "Le programme ajoute 8 Mio toutes les 100 ms. Chaque page qu'il écrit devient de la mémoire réelle, facturée au cgroup de son service : memory.current monte."}
+  - {de: factur, a: high, type: lit, etape: 2, label: "au-delà de 48 Mio ?", recit: "À chaque facturation, le noyau compare la consommation du groupe à memory.high, puis à memory.max."}
+  - {de: high, a: recuperation, type: declenche, etape: 3, label: "dépassé : freinage", recit: "Au-delà de memory.high, la tâche qui alloue est freinée : avant de rendre la main au programme, le noyau la fait récupérer de la mémoire et la fait dormir. Aucun OOM à ce seuil."}
+  - {de: recuperation, a: pression, type: cree, etape: 4, label: "temps d'attente mesuré", recit: "Le temps passé à attendre de la mémoire est compté dans memory.pressure : c'est le signe qu'un service est ralenti par sa limite, même s'il n'est jamais tué."}
+  - {de: factur, a: memory-max, type: lit, etape: 5, label: "64 Mio atteints", recit: "Freiné, le programme grossit beaucoup plus lentement : dans le labo, il lui faut environ deux minutes pour passer de 48 à 64 Mio. La consommation finit par atteindre memory.max, et le noyau ne peut pas laisser le groupe dépasser cette limite dure."}
+  - {de: memory-max, a: recuperation, type: declenche, etape: 6, label: "récupération directe", recit: "Il tente encore de libérer : le cache de fichiers du groupe peut l'être, mais la mémoire anonyme du programme ne peut partir que vers le swap, interdit ici (MemorySwapMax=0)."}
+  - {de: recuperation, a: oom, type: declenche, etape: 7, label: "rien à libérer : OOM", recit: "La récupération échoue : l'allocation ne peut pas aboutir. Le noyau déclare l'OOM du cgroup (constraint=CONSTRAINT_MEMCG) ; les autres services de la machine ne sont pas concernés."}
+  - {de: oom, a: scores, type: lit, etape: 8, label: "badness de chaque tâche du groupe", recit: "L'OOM killer calcule un score pour chaque tâche du cgroup : sa mémoire (RSS, swap, tables de pages), plus l'ajustement oom_score_adj. Une tâche à -1000 n'est jamais choisie."}
+  - {de: scores, a: sigkill, type: declenche, etape: 9, label: "victime : le plus haut score", recit: "La tâche au plus haut score est choisie : ici python3 lui-même, seul gros consommateur. Elle reçoit SIGKILL, qu'aucun programme ne peut intercepter."}
+  - {de: oom, a: msg, type: cree, etape: 10, label: "oom-kill:… Killed process", recit: "Le noyau écrit dans son journal la cause, le cgroup, l'état de la mémoire, la liste des tâches et la victime."}
+  - {de: oom, a: events, type: cree, etape: 10, label: "oom +1, oom_kill +1", recit: "Les compteurs du cgroup montent : max à chaque frôlement de la limite, oom à chaque OOM, oom_kill à chaque tâche tuée."}
+  - {de: events, a: systemd, type: lit, etape: 11, label: "oom_kill a monté", recit: "systemd surveille memory.events du cgroup de chaque unité : quand oom_kill monte, il note « A process of this unit has been killed by the OOM killer »."}
+  - {de: sigkill, a: systemd, type: declenche, etape: 11, label: "processus principal tué", recit: "Avec OOMPolicy=stop (le défaut), systemd arrête l'unité et la marque failed avec Result=oom-kill ; ici, son processus principal est déjà mort de SIGKILL."}
+  - {de: sigkill, a: code137, type: cree, etape: 12, label: "statut : tué par le signal 9", recit: "Le parent qui attend le processus reçoit « tué par le signal 9 » ; un shell l'affiche Killed et range 128 + 9 = 137 dans $?. C'est ce code que le kubelet rapporte avec la raison OOMKilled (voir la question sur OOMKilled et les codes de sortie, domaine Kubernetes)."}
+pannes:
+  - id: limite-trop-basse
+    titre: "La limite mémoire est trop basse pour le service"
+    casse: ["noeud:memory-max"]
+    symptome: "× lch1-batch.service … Active: failed (Result: oom-kill) — Main PID: 10340 (code=killed, signal=KILL), Mem peak: 64M. Le service meurt à chaque démarrage, au même niveau de mémoire."
+    diagnostic: "systemctl status lch1-batch\nsudo journalctl -k -g 'Memory cgroup out of memory'\nsystemctl show -p MemoryMax lch1-batch"
+    diagnostic_options:
+      - {o: "status", d: "Result: oom-kill et « Mem peak » égal à la limite : la mort vient de la limite du service, pas d'une panne du programme"}
+      - {o: "-g 'Memory cgroup out of memory'", d: "la ligne « Killed process 10340 (python3) … anon-rss:65268kB » donne la victime et sa mémoire au moment du meurtre"}
+      - {o: "show -p MemoryMax", d: "la limite appliquée, à comparer avec le besoin réel du programme"}
+    explication: "« Memory cgroup out of memory » (et non « Out of memory ») signale un OOM local au cgroup : la machine a de la mémoire, c'est la limite du service qui est atteinte. Avec OOMPolicy=stop, systemd arrête l'unité et son cgroup disparaît : memory.events n'est plus lisible, d'où la lecture du journal. Soit on relève MemoryMax= (mesurer d'abord le pic avec « Mem peak »), soit le programme a une fuite et la limite n'a fait que la révéler."
+  - id: mauvaise-victime
+    titre: "La mauvaise tâche est tuée"
+    casse: ["lien:scores>sigkill"]
+    symptome: "Dans le service lch1-duo (lancé avec OOMPolicy=continue), garde.py (40 Mio, stables) est tué en premier, alors que c'est mange.py qui grossit : « Killed process 10590 (python3) … anon-rss:43668kB … oom_score_adj:1000 »."
+    diagnostic: "for p in $(cat /sys/fs/cgroup/system.slice/lch1-duo.service/cgroup.procs); do\n  echo \"$p $(cat /proc/$p/oom_score) $(cat /proc/$p/oom_score_adj) $(tr '\\0' ' ' < /proc/$p/cmdline)\"\ndone"
+    diagnostic_options:
+      - {o: "cgroup.procs", d: "la liste des PID du cgroup du service"}
+      - {o: "oom_score, oom_score_adj", d: "avant l'OOM : « 10590 1348 1000 python3 /srv/lch1/garde.py 40 » ; 1348 contre 666 pour les autres, à cause de l'ajustement +1000"}
+      - {o: "tr '\\0' ' '", d: "cmdline sépare les arguments par des octets nuls ; tr les remplace par des espaces"}
+    explication: "Le score est la mémoire de la tâche plus oom_score_adj ramené à la même unité : un ajustement de +1000 vaut toute la mémoire disponible et désigne la tâche quoi qu'elle consomme. Ici, la tâche stable a été désignée par erreur ; une fois tuée, mange.py a continué de grossir et a été tué au second OOM (oom_kill 2 dans memory.events). Ce second OOM n'a lieu que parce que l'unité porte OOMPolicy=continue : avec le défaut stop, systemd arrête toute l'unité dès la première victime (relevé dans le labo : « Failed with result 'oom-kill' » 0,3 s après le démarrage, le reste de l'unité arrêté par SIGTERM). On règle oom_score_adj (OOMScoreAdjust= dans l'unité) pour protéger ce qui compte, et on sépare les charges dans des cgroups distincts plutôt que de compter sur le choix de la victime."
+  - id: freinage-permanent
+    titre: "Un service freiné en permanence, sans jamais être tué"
+    casse: ["lien:high>recuperation"]
+    symptome: "Le service ne répond presque plus mais n'est jamais tué : python3 reste en état « Ds », memory.events montre « high 85 » puis « high 119 » cinq secondes plus tard, et « max 0, oom 0 »."
+    diagnostic: "grep high /sys/fs/cgroup/system.slice/lch1-lent.service/memory.events\ncat /sys/fs/cgroup/system.slice/lch1-lent.service/memory.pressure\nsystemctl show -p MemoryHigh,MemoryMax lch1-lent"
+    diagnostic_options:
+      - {o: "grep high … memory.events", d: "le compteur high qui monte à chaque relevé : le groupe est freiné sans cesse"}
+      - {o: "memory.pressure", d: "« some avg10=44.40 … full avg10=44.40 » : près de la moitié du temps perdu à attendre de la mémoire"}
+      - {o: "show -p MemoryHigh,MemoryMax", d: "MemoryHigh=33554432 (32 Mio) et MemoryMax=infinity : un seuil de freinage sous le besoin réel, sans limite dure"}
+    explication: "memory.high ne tue jamais : au-delà, le noyau fait récupérer et dormir la tâche. Si le besoin réel dépasse durablement ce seuil et que la mémoire ne peut pas être libérée (anonyme, sans swap), la tâche reste freinée indéfiniment : un service lent, sans OOM ni trace dans le journal. On relève MemoryHigh= au-dessus du besoin mesuré, ou on le retire, en gardant MemoryMax= comme garde-fou."

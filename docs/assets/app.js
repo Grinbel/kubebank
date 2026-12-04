@@ -236,10 +236,19 @@
   function route() {
     var name = decodeURIComponent((location.hash || "").slice(1)) || "accueil";
     var el = document.getElementById(name);
-    var page = el ? el.closest("main.page") : null;
+    // Route interne d'un simulateur (#/m/… pour le réseau, #/linux/… pour Linux) : la page
+    // reste celle du labo qui la déclare (data-labo-route), le simulateur fait le reste.
+    var labo = null;
+    if (!el && name.charAt(0) === "/") {
+      document.querySelectorAll("[data-labo-route]").forEach(function (r) {
+        if (!labo && name.indexOf(r.getAttribute("data-labo-route")) === 0) labo = r.closest("main.page");
+      });
+    }
+    var page = labo || (el ? el.closest("main.page") : null);
     if (!page) { page = document.getElementById("accueil"); el = page; }
     document.querySelectorAll("main.page").forEach(function (m) { m.hidden = m !== page; });
     markNav(page.getAttribute("data-page"), page.getAttribute("data-domain"));
+    if (labo) return;
     if (el === page) window.scrollTo(0, 0);
     else el.scrollIntoView();
   }

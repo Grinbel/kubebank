@@ -1,0 +1,5756 @@
+{
+ "genere_le": "2026-12-04T14:10:47+00:00",
+ "machine": "clone jetable sb-linux-lorc de la VM de labo (lab/linux), un seul clone pour tous les scénarios",
+ "environnement": [
+  "6.12.118+deb13-cloud-amd64",
+  "systemd 257 (257.13-1~deb13u1)",
+  "ls (GNU coreutils) 9.7",
+  "ps from procps-ng 4.0.4",
+  "GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-gnu)",
+  "Python 3.13.5",
+  "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\""
+ ],
+ "resume": {
+  "scenarios": 46,
+  "sondes": 215,
+  "identiques": 215,
+  "divergentes": 0,
+  "familles": [
+   "cgroups",
+   "descripteurs",
+   "fichiers",
+   "identites",
+   "memoire",
+   "namespaces",
+   "performance",
+   "processus",
+   "shell",
+   "signaux",
+   "systemd"
+  ],
+  "scenarios_en_erreur": [],
+  "restes": []
+ },
+ "scenarios": [
+  {
+   "id": "f01-traversee",
+   "titre": "Droit x sur chaque répertoire du chemin, avant la recherche du nom",
+   "famille": "fichiers",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f01-traversee",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f01/p",
+       "type": "d",
+       "mode": "0700",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f01/p/n",
+       "type": "f",
+       "mode": "0644",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f01/q",
+       "type": "d",
+       "mode": "0711",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f01/q/n",
+       "type": "f",
+       "mode": "0644",
+       "proprio": "root",
+       "groupe": "root"
+      }
+     ]
+    },
+    "acteurs": [],
+    "sondes": [
+     {
+      "id": "alice-lit-p-n",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f01/p/n"
+      }
+     },
+     {
+      "id": "alice-lit-p-absent",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f01/p/absent"
+      }
+     },
+     {
+      "id": "root-lit-p-n",
+      "type": "op",
+      "acteur": "root",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f01/p/n"
+      }
+     },
+     {
+      "id": "alice-lit-q-n",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f01/q/n"
+      }
+     },
+     {
+      "id": "alice-liste-q",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lister",
+      "args": {
+       "chemin": "/srv/lorc/f01/q"
+      }
+     },
+     {
+      "id": "alice-lit-q-absent",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f01/q/absent"
+      }
+     },
+     {
+      "id": "alice-lit-sous-fichier",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f01/q/n/x"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "alice-lit-p-n",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-lit-p-absent",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "root-lit-p-n",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-lit-q-n",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-liste-q",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-lit-q-absent",
+     "reel": "ENOENT",
+     "prediction": "ENOENT",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-lit-sous-fichier",
+     "reel": "ENOTDIR",
+     "prediction": "ENOTDIR",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.8
+  },
+  {
+   "id": "f02-classe",
+   "titre": "Une seule classe s'applique : propriétaire, puis groupe, puis autres",
+   "famille": "fichiers",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f02-classe",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f02/n1",
+       "type": "f",
+       "mode": "0064",
+       "proprio": "alice",
+       "groupe": "dev"
+      },
+      {
+       "chemin": "/srv/lorc/f02/n2",
+       "type": "f",
+       "mode": "0604",
+       "proprio": "alice",
+       "groupe": "dev"
+      },
+      {
+       "chemin": "/srv/lorc/f02/n3",
+       "type": "f",
+       "mode": "0604",
+       "proprio": "root",
+       "groupe": "dev"
+      }
+     ]
+    },
+    "acteurs": [],
+    "sondes": [
+     {
+      "id": "alice-lit-0064",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f02/n1"
+      }
+     },
+     {
+      "id": "bob-lit-0064",
+      "type": "op",
+      "acteur": "bob",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f02/n1"
+      }
+     },
+     {
+      "id": "alice-lit-0604",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f02/n2"
+      }
+     },
+     {
+      "id": "alice-dev-lit-0604",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f02/n3"
+      }
+     },
+     {
+      "id": "bob-lit-0604",
+      "type": "op",
+      "acteur": "bob",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f02/n3"
+      }
+     },
+     {
+      "id": "bob-ecrit-0604",
+      "type": "op",
+      "acteur": "bob",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/f02/n3"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "alice-lit-0064",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "bob-lit-0064",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-lit-0604",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-dev-lit-0604",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "bob-lit-0604",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "bob-ecrit-0604",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.8
+  },
+  {
+   "id": "f03-umask-setgid",
+   "titre": "umask comme masque, groupe et bit hérités d'un répertoire setgid",
+   "famille": "fichiers",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f03-umask-setgid",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f03/w",
+       "type": "d",
+       "mode": "0777",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f03/g",
+       "type": "d",
+       "mode": "2777",
+       "proprio": "root",
+       "groupe": "dev"
+      }
+     ]
+    },
+    "acteurs": [
+     {
+      "id": "a033",
+      "utilisateur": "alice",
+      "umask": "033"
+     },
+     {
+      "id": "a027",
+      "utilisateur": "alice",
+      "umask": "027"
+     },
+     {
+      "id": "a077",
+      "utilisateur": "alice",
+      "umask": "077"
+     },
+     {
+      "id": "a022",
+      "utilisateur": "alice",
+      "umask": "022"
+     },
+     {
+      "id": "b022",
+      "utilisateur": "bob",
+      "umask": "022"
+     }
+    ],
+    "sondes": [
+     {
+      "id": "umask033-fichier",
+      "type": "op",
+      "acteur": "a033",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f03/w/f1"
+      }
+     },
+     {
+      "id": "umask027-repertoire",
+      "type": "op",
+      "acteur": "a027",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f03/w/d1"
+      },
+      "dir": true
+     },
+     {
+      "id": "umask077-fichier",
+      "type": "op",
+      "acteur": "a077",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f03/w/f2"
+      }
+     },
+     {
+      "id": "setgid-fichier",
+      "type": "op",
+      "acteur": "a022",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f03/g/f"
+      }
+     },
+     {
+      "id": "setgid-repertoire",
+      "type": "op",
+      "acteur": "a022",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f03/g/d"
+      },
+      "dir": true
+     },
+     {
+      "id": "setgid-bob-hors-groupe",
+      "type": "op",
+      "acteur": "b022",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f03/g/f3"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "umask033-fichier",
+     "reel": "ok mode=0644 gid=1002",
+     "prediction": "ok mode=0644 gid=1002",
+     "verdict": "identique"
+    },
+    {
+     "id": "umask027-repertoire",
+     "reel": "ok mode=0750 gid=1002",
+     "prediction": "ok mode=0750 gid=1002",
+     "verdict": "identique"
+    },
+    {
+     "id": "umask077-fichier",
+     "reel": "ok mode=0600 gid=1002",
+     "prediction": "ok mode=0600 gid=1002",
+     "verdict": "identique"
+    },
+    {
+     "id": "setgid-fichier",
+     "reel": "ok mode=0644 gid=1000",
+     "prediction": "ok mode=0644 gid=1000",
+     "verdict": "identique"
+    },
+    {
+     "id": "setgid-repertoire",
+     "reel": "ok mode=2755 gid=1000",
+     "prediction": "ok mode=2755 gid=1000",
+     "verdict": "identique"
+    },
+    {
+     "id": "setgid-bob-hors-groupe",
+     "reel": "ok mode=0644 gid=1000",
+     "prediction": "ok mode=0644 gid=1000",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.8
+  },
+  {
+   "id": "f04-sticky-parent",
+   "titre": "Supprimer : w et x sur le parent ; sticky réservé aux propriétaires",
+   "famille": "fichiers",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f04-sticky-parent",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f04/t",
+       "type": "d",
+       "mode": "1777",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f04/t/b",
+       "type": "f",
+       "mode": "0666",
+       "proprio": "bob",
+       "groupe": "bob"
+      },
+      {
+       "chemin": "/srv/lorc/f04/t/a",
+       "type": "f",
+       "mode": "0644",
+       "proprio": "alice",
+       "groupe": "alice"
+      },
+      {
+       "chemin": "/srv/lorc/f04/nw",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f04/nw/f",
+       "type": "f",
+       "mode": "0666",
+       "proprio": "alice",
+       "groupe": "alice"
+      },
+      {
+       "chemin": "/srv/lorc/f04/w",
+       "type": "d",
+       "mode": "0777",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f04/w/ro",
+       "type": "f",
+       "mode": "0444",
+       "proprio": "root",
+       "groupe": "root"
+      }
+     ]
+    },
+    "acteurs": [],
+    "sondes": [
+     {
+      "id": "alice-supprime-sticky-bob",
+      "type": "op",
+      "acteur": "alice",
+      "op": "supprimer",
+      "args": {
+       "chemin": "/srv/lorc/f04/t/b"
+      }
+     },
+     {
+      "id": "alice-renomme-sticky-bob",
+      "type": "op",
+      "acteur": "alice",
+      "op": "renommer",
+      "args": {
+       "chemin": "/srv/lorc/f04/t/b",
+       "vers": "/srv/lorc/f04/t/c"
+      }
+     },
+     {
+      "id": "alice-supprime-sticky-sien",
+      "type": "op",
+      "acteur": "alice",
+      "op": "supprimer",
+      "args": {
+       "chemin": "/srv/lorc/f04/t/a"
+      }
+     },
+     {
+      "id": "bob-supprime-sticky-sien",
+      "type": "op",
+      "acteur": "bob",
+      "op": "supprimer",
+      "args": {
+       "chemin": "/srv/lorc/f04/t/b"
+      }
+     },
+     {
+      "id": "alice-supprime-parent-0755",
+      "type": "op",
+      "acteur": "alice",
+      "op": "supprimer",
+      "args": {
+       "chemin": "/srv/lorc/f04/nw/f"
+      }
+     },
+     {
+      "id": "alice-supprime-0444-parent-0777",
+      "type": "op",
+      "acteur": "alice",
+      "op": "supprimer",
+      "args": {
+       "chemin": "/srv/lorc/f04/w/ro"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "alice-supprime-sticky-bob",
+     "reel": "EPERM",
+     "prediction": "EPERM",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-renomme-sticky-bob",
+     "reel": "EPERM",
+     "prediction": "EPERM",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-supprime-sticky-sien",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "bob-supprime-sticky-sien",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-supprime-parent-0755",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-supprime-0444-parent-0777",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.8
+  },
+  {
+   "id": "f05-setuid",
+   "titre": "setuid appliqué sur un binaire, ignoré sur un script et sous nosuid",
+   "famille": "identites",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f05-setuid",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f05/myid",
+       "type": "f",
+       "mode": "4755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f05/sc",
+       "type": "f",
+       "mode": "4755",
+       "proprio": "root",
+       "groupe": "root",
+       "interpreteur": "/bin/sh"
+      },
+      {
+       "chemin": "/srv/lorc/f05/prive",
+       "type": "f",
+       "mode": "0744",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f05/m/myid",
+       "type": "f",
+       "mode": "4755",
+       "proprio": "root",
+       "groupe": "root"
+      }
+     ],
+     "montages": [
+      {
+       "point": "/",
+       "fs": "ext4",
+       "options": [
+        "rw"
+       ]
+      },
+      {
+       "point": "/srv/lorc/f05/m",
+       "fs": "tmpfs",
+       "options": [
+        "rw",
+        "nosuid"
+       ]
+      }
+     ]
+    },
+    "acteurs": [],
+    "sondes": [
+     {
+      "id": "alice-binaire-setuid",
+      "type": "op",
+      "acteur": "alice",
+      "op": "executer",
+      "args": {
+       "chemin": "/srv/lorc/f05/myid"
+      }
+     },
+     {
+      "id": "bob-binaire-setuid",
+      "type": "op",
+      "acteur": "bob",
+      "op": "executer",
+      "args": {
+       "chemin": "/srv/lorc/f05/myid"
+      }
+     },
+     {
+      "id": "alice-script-setuid",
+      "type": "op",
+      "acteur": "alice",
+      "op": "executer",
+      "args": {
+       "chemin": "/srv/lorc/f05/sc"
+      }
+     },
+     {
+      "id": "alice-binaire-nosuid",
+      "type": "op",
+      "acteur": "alice",
+      "op": "executer",
+      "args": {
+       "chemin": "/srv/lorc/f05/m/myid"
+      }
+     },
+     {
+      "id": "alice-binaire-0744",
+      "type": "op",
+      "acteur": "alice",
+      "op": "executer",
+      "args": {
+       "chemin": "/srv/lorc/f05/prive"
+      }
+     },
+     {
+      "id": "root-binaire-setuid",
+      "type": "op",
+      "acteur": "root",
+      "op": "executer",
+      "args": {
+       "chemin": "/srv/lorc/f05/myid"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "alice-binaire-setuid",
+     "reel": "ok euid=0",
+     "prediction": "ok euid=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "bob-binaire-setuid",
+     "reel": "ok euid=0",
+     "prediction": "ok euid=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-script-setuid",
+     "reel": "ok euid=1001",
+     "prediction": "ok euid=1001",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-binaire-nosuid",
+     "reel": "ok euid=1001",
+     "prediction": "ok euid=1001",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-binaire-0744",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "root-binaire-setuid",
+     "reel": "ok euid=0",
+     "prediction": "ok euid=0",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.8
+  },
+  {
+   "id": "f06-liens",
+   "titre": "Liens durs et compteur, lien symbolique pendant, boucle, lien dur vers un répertoire",
+   "famille": "fichiers",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f06-liens",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f06/d",
+       "type": "d",
+       "mode": "0777",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f06/d/a",
+       "type": "f",
+       "mode": "0644",
+       "proprio": "alice",
+       "groupe": "alice"
+      }
+     ]
+    },
+    "acteurs": [],
+    "sondes": [
+     {
+      "id": "lien-dur-b",
+      "type": "op",
+      "acteur": "root",
+      "op": "lien-dur",
+      "args": {
+       "chemin": "/srv/lorc/f06/d/a",
+       "vers": "/srv/lorc/f06/d/b"
+      }
+     },
+     {
+      "id": "nlink-apres-b",
+      "type": "nlink",
+      "chemin": "/srv/lorc/f06/d/a"
+     },
+     {
+      "id": "lien-dur-c",
+      "type": "op",
+      "acteur": "root",
+      "op": "lien-dur",
+      "args": {
+       "chemin": "/srv/lorc/f06/d/a",
+       "vers": "/srv/lorc/f06/d/c"
+      }
+     },
+     {
+      "id": "lien-symbolique-s",
+      "type": "op",
+      "acteur": "root",
+      "op": "lien-symbolique",
+      "args": {
+       "vers": "/srv/lorc/f06/d/s",
+       "cible": "a"
+      }
+     },
+     {
+      "id": "nlink-apres-c-et-s",
+      "type": "nlink",
+      "chemin": "/srv/lorc/f06/d/a"
+     },
+     {
+      "id": "supprime-b",
+      "type": "op",
+      "acteur": "root",
+      "op": "supprimer",
+      "args": {
+       "chemin": "/srv/lorc/f06/d/b"
+      }
+     },
+     {
+      "id": "nlink-apres-rm-b",
+      "type": "nlink",
+      "chemin": "/srv/lorc/f06/d/c"
+     },
+     {
+      "id": "lit-par-s",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f06/d/s"
+      }
+     },
+     {
+      "id": "supprime-a",
+      "type": "op",
+      "acteur": "root",
+      "op": "supprimer",
+      "args": {
+       "chemin": "/srv/lorc/f06/d/a"
+      }
+     },
+     {
+      "id": "lit-s-pendant",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f06/d/s"
+      }
+     },
+     {
+      "id": "nlink-c-seul",
+      "type": "nlink",
+      "chemin": "/srv/lorc/f06/d/c"
+     },
+     {
+      "id": "boucle-x",
+      "type": "op",
+      "acteur": "root",
+      "op": "lien-symbolique",
+      "args": {
+       "vers": "/srv/lorc/f06/d/x",
+       "cible": "y"
+      }
+     },
+     {
+      "id": "boucle-y",
+      "type": "op",
+      "acteur": "root",
+      "op": "lien-symbolique",
+      "args": {
+       "vers": "/srv/lorc/f06/d/y",
+       "cible": "x"
+      }
+     },
+     {
+      "id": "lit-boucle",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f06/d/x"
+      }
+     },
+     {
+      "id": "lien-dur-repertoire",
+      "type": "op",
+      "acteur": "root",
+      "op": "lien-dur",
+      "args": {
+       "chemin": "/srv/lorc/f06/d",
+       "vers": "/srv/lorc/f06/d2"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "lien-dur-b",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "nlink-apres-b",
+     "reel": "nlink=2",
+     "prediction": "nlink=2",
+     "verdict": "identique"
+    },
+    {
+     "id": "lien-dur-c",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "lien-symbolique-s",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "nlink-apres-c-et-s",
+     "reel": "nlink=3",
+     "prediction": "nlink=3",
+     "verdict": "identique"
+    },
+    {
+     "id": "supprime-b",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "nlink-apres-rm-b",
+     "reel": "nlink=2",
+     "prediction": "nlink=2",
+     "verdict": "identique"
+    },
+    {
+     "id": "lit-par-s",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "supprime-a",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "lit-s-pendant",
+     "reel": "ENOENT",
+     "prediction": "ENOENT",
+     "verdict": "identique"
+    },
+    {
+     "id": "nlink-c-seul",
+     "reel": "nlink=1",
+     "prediction": "nlink=1",
+     "verdict": "identique"
+    },
+    {
+     "id": "boucle-x",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "boucle-y",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "lit-boucle",
+     "reel": "ELOOP",
+     "prediction": "ELOOP",
+     "verdict": "identique"
+    },
+    {
+     "id": "lien-dur-repertoire",
+     "reel": "EPERM",
+     "prediction": "EPERM",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.9
+  },
+  {
+   "id": "f07-liens-fs",
+   "titre": "Lien dur entre deux systèmes de fichiers, protected_hardlinks",
+   "famille": "fichiers",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f07-liens-fs",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f07/n",
+       "type": "f",
+       "mode": "0644",
+       "proprio": "alice",
+       "groupe": "alice"
+      },
+      {
+       "chemin": "/srv/lorc/f07/t",
+       "type": "d",
+       "mode": "1777",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f07/t/a",
+       "type": "f",
+       "mode": "0600",
+       "proprio": "alice",
+       "groupe": "alice"
+      }
+     ],
+     "montages": [
+      {
+       "point": "/",
+       "fs": "ext4",
+       "options": [
+        "rw"
+       ]
+      },
+      {
+       "point": "/srv/lorc/f07/m",
+       "fs": "tmpfs",
+       "options": [
+        "rw"
+       ]
+      }
+     ]
+    },
+    "acteurs": [],
+    "sondes": [
+     {
+      "id": "lien-dur-inter-fs",
+      "type": "op",
+      "acteur": "root",
+      "op": "lien-dur",
+      "args": {
+       "chemin": "/srv/lorc/f07/n",
+       "vers": "/srv/lorc/f07/m/n"
+      }
+     },
+     {
+      "id": "bob-lien-dur-fichier-alice",
+      "type": "op",
+      "acteur": "bob",
+      "op": "lien-dur",
+      "args": {
+       "chemin": "/srv/lorc/f07/t/a",
+       "vers": "/srv/lorc/f07/t/b"
+      }
+     },
+     {
+      "id": "alice-lien-dur-son-fichier",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lien-dur",
+      "args": {
+       "chemin": "/srv/lorc/f07/t/a",
+       "vers": "/srv/lorc/f07/t/a2"
+      }
+     },
+     {
+      "id": "lien-symbolique-inter-fs",
+      "type": "op",
+      "acteur": "root",
+      "op": "lien-symbolique",
+      "args": {
+       "vers": "/srv/lorc/f07/m/s",
+       "cible": "/srv/lorc/f07/n"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "lien-dur-inter-fs",
+     "reel": "EXDEV",
+     "prediction": "EXDEV",
+     "verdict": "identique"
+    },
+    {
+     "id": "bob-lien-dur-fichier-alice",
+     "reel": "EPERM",
+     "prediction": "EPERM",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-lien-dur-son-fichier",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "lien-symbolique-inter-fs",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.7
+  },
+  {
+   "id": "f08-montages",
+   "titre": "noexec, lecture seule et attribut immuable passent avant les droits",
+   "famille": "fichiers",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f08-montages",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f08/x/deploy.sh",
+       "type": "f",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root",
+       "interpreteur": "/bin/sh"
+      },
+      {
+       "chemin": "/srv/lorc/f08/ro/f",
+       "type": "f",
+       "mode": "0666",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f08/i",
+       "type": "f",
+       "mode": "0644",
+       "proprio": "root",
+       "groupe": "root",
+       "attributs": [
+        "i"
+       ]
+      }
+     ],
+     "montages": [
+      {
+       "point": "/",
+       "fs": "ext4",
+       "options": [
+        "rw"
+       ]
+      },
+      {
+       "point": "/srv/lorc/f08/x",
+       "fs": "tmpfs",
+       "options": [
+        "rw",
+        "noexec"
+       ]
+      },
+      {
+       "point": "/srv/lorc/f08/ro",
+       "fs": "tmpfs",
+       "options": [
+        "ro"
+       ]
+      }
+     ]
+    },
+    "acteurs": [],
+    "sondes": [
+     {
+      "id": "alice-execute-noexec",
+      "type": "op",
+      "acteur": "alice",
+      "op": "executer",
+      "args": {
+       "chemin": "/srv/lorc/f08/x/deploy.sh"
+      }
+     },
+     {
+      "id": "alice-sh-script-noexec",
+      "type": "op",
+      "acteur": "alice",
+      "op": "interpreter",
+      "args": {
+       "chemin": "/srv/lorc/f08/x/deploy.sh"
+      }
+     },
+     {
+      "id": "alice-ecrit-ro",
+      "type": "op",
+      "acteur": "alice",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/f08/ro/f"
+      }
+     },
+     {
+      "id": "root-ecrit-ro",
+      "type": "op",
+      "acteur": "root",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/f08/ro/f"
+      }
+     },
+     {
+      "id": "root-cree-ro",
+      "type": "op",
+      "acteur": "root",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f08/ro/g"
+      }
+     },
+     {
+      "id": "root-supprime-immuable",
+      "type": "op",
+      "acteur": "root",
+      "op": "supprimer",
+      "args": {
+       "chemin": "/srv/lorc/f08/i"
+      }
+     },
+     {
+      "id": "root-ecrit-immuable",
+      "type": "op",
+      "acteur": "root",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/f08/i"
+      }
+     },
+     {
+      "id": "alice-lit-immuable",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f08/i"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "alice-execute-noexec",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-sh-script-noexec",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-ecrit-ro",
+     "reel": "EROFS",
+     "prediction": "EROFS",
+     "verdict": "identique"
+    },
+    {
+     "id": "root-ecrit-ro",
+     "reel": "EROFS",
+     "prediction": "EROFS",
+     "verdict": "identique"
+    },
+    {
+     "id": "root-cree-ro",
+     "reel": "EROFS",
+     "prediction": "EROFS",
+     "verdict": "identique"
+    },
+    {
+     "id": "root-supprime-immuable",
+     "reel": "EPERM",
+     "prediction": "EPERM",
+     "verdict": "identique"
+    },
+    {
+     "id": "root-ecrit-immuable",
+     "reel": "EPERM",
+     "prediction": "EPERM",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-lit-immuable",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.8
+  },
+  {
+   "id": "f09-inodes",
+   "titre": "Inodes épuisés : ENOSPC alors qu'il reste de la place",
+   "famille": "fichiers",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f09-inodes",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      }
+     ],
+     "montages": [
+      {
+       "point": "/",
+       "fs": "ext4",
+       "options": [
+        "rw"
+       ]
+      },
+      {
+       "point": "/srv/lorc/f09/m",
+       "fs": "tmpfs",
+       "options": [
+        "rw"
+       ],
+       "inodes": 8,
+       "taille": "1M"
+      }
+     ]
+    },
+    "acteurs": [],
+    "sondes": [
+     {
+      "id": "cree-f1",
+      "type": "op",
+      "acteur": "root",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f09/m/f1"
+      }
+     },
+     {
+      "id": "cree-f2",
+      "type": "op",
+      "acteur": "root",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f09/m/f2"
+      }
+     },
+     {
+      "id": "cree-f3",
+      "type": "op",
+      "acteur": "root",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f09/m/f3"
+      }
+     },
+     {
+      "id": "cree-f4",
+      "type": "op",
+      "acteur": "root",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f09/m/f4"
+      }
+     },
+     {
+      "id": "cree-f5",
+      "type": "op",
+      "acteur": "root",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f09/m/f5"
+      }
+     },
+     {
+      "id": "cree-f6",
+      "type": "op",
+      "acteur": "root",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f09/m/f6"
+      }
+     },
+     {
+      "id": "cree-f7",
+      "type": "op",
+      "acteur": "root",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f09/m/f7"
+      }
+     },
+     {
+      "id": "cree-f8",
+      "type": "op",
+      "acteur": "root",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f09/m/f8"
+      }
+     },
+     {
+      "id": "cree-f9",
+      "type": "op",
+      "acteur": "root",
+      "op": "creer",
+      "args": {
+       "chemin": "/srv/lorc/f09/m/f9"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "cree-f1",
+     "reel": "ok mode=0644 gid=0",
+     "prediction": "ok mode=0644 gid=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "cree-f2",
+     "reel": "ok mode=0644 gid=0",
+     "prediction": "ok mode=0644 gid=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "cree-f3",
+     "reel": "ok mode=0644 gid=0",
+     "prediction": "ok mode=0644 gid=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "cree-f4",
+     "reel": "ok mode=0644 gid=0",
+     "prediction": "ok mode=0644 gid=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "cree-f5",
+     "reel": "ok mode=0644 gid=0",
+     "prediction": "ok mode=0644 gid=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "cree-f6",
+     "reel": "ok mode=0644 gid=0",
+     "prediction": "ok mode=0644 gid=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "cree-f7",
+     "reel": "ok mode=0644 gid=0",
+     "prediction": "ok mode=0644 gid=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "cree-f8",
+     "reel": "ENOSPC",
+     "prediction": "ENOSPC",
+     "verdict": "identique"
+    },
+    {
+     "id": "cree-f9",
+     "reel": "ENOSPC",
+     "prediction": "ENOSPC",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.8
+  },
+  {
+   "id": "f10-acl",
+   "titre": "ACL : entrée nommée limitée par le masque, chmod du groupe change le masque",
+   "famille": "fichiers",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f10-acl",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f10/acl",
+       "type": "f",
+       "mode": "0640",
+       "proprio": "alice",
+       "groupe": "dev",
+       "acl": [
+        "user:bob:rw-"
+       ]
+      }
+     ]
+    },
+    "acteurs": [],
+    "sondes": [
+     {
+      "id": "bob-ecrit-acl",
+      "type": "op",
+      "acteur": "bob",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/f10/acl"
+      }
+     },
+     {
+      "id": "alice-chmod-0640",
+      "type": "op",
+      "acteur": "alice",
+      "op": "chmod",
+      "args": {
+       "chemin": "/srv/lorc/f10/acl",
+       "mode": "0640"
+      }
+     },
+     {
+      "id": "bob-ecrit-apres-chmod",
+      "type": "op",
+      "acteur": "bob",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/f10/acl"
+      }
+     },
+     {
+      "id": "bob-lit-apres-chmod",
+      "type": "op",
+      "acteur": "bob",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f10/acl"
+      }
+     },
+     {
+      "id": "alice-chmod-0660",
+      "type": "op",
+      "acteur": "alice",
+      "op": "chmod",
+      "args": {
+       "chemin": "/srv/lorc/f10/acl",
+       "mode": "0660"
+      }
+     },
+     {
+      "id": "bob-ecrit-apres-0660",
+      "type": "op",
+      "acteur": "bob",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/f10/acl"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "bob-ecrit-acl",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-chmod-0640",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "bob-ecrit-apres-chmod",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "bob-lit-apres-chmod",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-chmod-0660",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "bob-ecrit-apres-0660",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.8
+  },
+  {
+   "id": "f11-root-capabilities",
+   "titre": "root : CAP_DAC_OVERRIDE lit et écrit tout, n'exécute que si un bit x existe",
+   "famille": "identites",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/f11-root-capabilities",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f11/zero",
+       "type": "f",
+       "mode": "0000",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f11/nox",
+       "type": "f",
+       "mode": "0644",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/f11/unx",
+       "type": "f",
+       "mode": "0700",
+       "proprio": "alice",
+       "groupe": "alice"
+      }
+     ]
+    },
+    "acteurs": [],
+    "sondes": [
+     {
+      "id": "root-lit-0000",
+      "type": "op",
+      "acteur": "root",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f11/zero"
+      }
+     },
+     {
+      "id": "root-ecrit-0000",
+      "type": "op",
+      "acteur": "root",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/f11/zero"
+      }
+     },
+     {
+      "id": "root-execute-0644",
+      "type": "op",
+      "acteur": "root",
+      "op": "executer",
+      "args": {
+       "chemin": "/srv/lorc/f11/nox"
+      }
+     },
+     {
+      "id": "root-execute-0700-alice",
+      "type": "op",
+      "acteur": "root",
+      "op": "executer",
+      "args": {
+       "chemin": "/srv/lorc/f11/unx"
+      }
+     },
+     {
+      "id": "alice-lit-0000",
+      "type": "op",
+      "acteur": "alice",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/f11/zero"
+      }
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "root-lit-0000",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "root-ecrit-0000",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "root-execute-0644",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "root-execute-0700-alice",
+     "reel": "ok euid=0",
+     "prediction": "ok euid=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "alice-lit-0000",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.7
+  },
+  {
+   "id": "n01-userns",
+   "titre": "User namespace sans privilège : correspondance d'UID, chown, droits de l'hôte",
+   "famille": "namespaces",
+   "genre": "fs",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "fs",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/n01-userns",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/n01/a",
+       "type": "d",
+       "mode": "0755",
+       "proprio": "alice",
+       "groupe": "alice"
+      },
+      {
+       "chemin": "/srv/lorc/n01/a/f",
+       "type": "f",
+       "mode": "0644",
+       "proprio": "root",
+       "groupe": "root"
+      }
+     ]
+    },
+    "acteurs": [
+     {
+      "id": "ur",
+      "utilisateur": "alice",
+      "userns": {
+       "uid_map": [
+        "0 1001 1"
+       ],
+       "gid_map": [
+        "0 1002 1"
+       ]
+      }
+     },
+     {
+      "id": "un",
+      "utilisateur": "alice",
+      "userns": {
+       "uid_map": [],
+       "gid_map": []
+      }
+     }
+    ],
+    "sondes": [
+     {
+      "id": "ns-root-cree",
+      "type": "op",
+      "acteur": "ur",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/n01/a/g",
+       "creer": true
+      }
+     },
+     {
+      "id": "proprio-vu-de-l-hote",
+      "type": "proprio",
+      "chemin": "/srv/lorc/n01/a/g"
+     },
+     {
+      "id": "ns-root-chown-vers-soi",
+      "type": "op",
+      "acteur": "ur",
+      "op": "chown",
+      "args": {
+       "chemin": "/srv/lorc/n01/a/g",
+       "proprio": "0",
+       "groupe": "0"
+      }
+     },
+     {
+      "id": "ns-root-chown-non-projete",
+      "type": "op",
+      "acteur": "ur",
+      "op": "chown",
+      "args": {
+       "chemin": "/srv/lorc/n01/a/g",
+       "proprio": "5"
+      }
+     },
+     {
+      "id": "ns-root-ecrit-fichier-root",
+      "type": "op",
+      "acteur": "ur",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/n01/a/f"
+      }
+     },
+     {
+      "id": "ns-root-lit-fichier-root",
+      "type": "op",
+      "acteur": "ur",
+      "op": "lire",
+      "args": {
+       "chemin": "/srv/lorc/n01/a/f"
+      }
+     },
+     {
+      "id": "ns-sans-map-ecrit",
+      "type": "op",
+      "acteur": "un",
+      "op": "ecrire",
+      "args": {
+       "chemin": "/srv/lorc/n01/a/h",
+       "creer": true
+      }
+     },
+     {
+      "id": "proprio-sans-map-vu-de-l-hote",
+      "type": "proprio",
+      "chemin": "/srv/lorc/n01/a/h"
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "ns-root-cree",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "proprio-vu-de-l-hote",
+     "reel": "proprio=1001:1002",
+     "prediction": "proprio=1001:1002",
+     "verdict": "identique"
+    },
+    {
+     "id": "ns-root-chown-vers-soi",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "ns-root-chown-non-projete",
+     "reel": "EINVAL",
+     "prediction": "EINVAL",
+     "verdict": "identique"
+    },
+    {
+     "id": "ns-root-ecrit-fichier-root",
+     "reel": "EACCES",
+     "prediction": "EACCES",
+     "verdict": "identique"
+    },
+    {
+     "id": "ns-root-lit-fichier-root",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "ns-sans-map-ecrit",
+     "reel": "ok",
+     "prediction": "ok",
+     "verdict": "identique"
+    },
+    {
+     "id": "proprio-sans-map-vu-de-l-hote",
+     "reel": "proprio=1001:1002",
+     "prediction": "proprio=1001:1002",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.8
+  },
+  {
+   "id": "sh1-sigpipe-redirections",
+   "titre": "SIGPIPE et code 141, pipefail, ordre des redirections",
+   "famille": "shell",
+   "genre": "shell",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "shell",
+    "systeme": {
+     "arbre": [
+      {
+       "chemin": "/srv/lorc/sh1",
+       "type": "d",
+       "mode": "0777",
+       "proprio": "root",
+       "groupe": "root"
+      },
+      {
+       "chemin": "/srv/lorc/sh1/root-seul",
+       "type": "f",
+       "mode": "0644",
+       "proprio": "root",
+       "groupe": "root"
+      }
+     ]
+    },
+    "acteur": {
+     "id": "alice",
+     "utilisateur": "alice",
+     "cwd": "/srv/lorc/sh1"
+    },
+    "sondes": [
+     {
+      "id": "yes-head",
+      "ligne": "yes | head -n 1",
+      "quoi": [
+       "statut",
+       "pipestatus",
+       "terminal"
+      ]
+     },
+     {
+      "id": "yes-head-pipefail",
+      "ligne": "yes | head -n 1",
+      "pipefail": true,
+      "quoi": [
+       "statut",
+       "pipestatus"
+      ]
+     },
+     {
+      "id": "printf-head",
+      "ligne": "printf \"a\\nb\\n\" | head -n 1",
+      "quoi": [
+       "statut",
+       "pipestatus",
+       "terminal"
+      ]
+     },
+     {
+      "id": "false-true-pipefail",
+      "ligne": "false | true",
+      "pipefail": true,
+      "quoi": [
+       "statut",
+       "pipestatus"
+      ]
+     },
+     {
+      "id": "false-true",
+      "ligne": "false | true",
+      "quoi": [
+       "statut",
+       "pipestatus"
+      ]
+     },
+     {
+      "id": "stdout-puis-dup",
+      "ligne": "ls absent > out 2>&1",
+      "quoi": [
+       "statut",
+       "terminal",
+       "fichier:out"
+      ]
+     },
+     {
+      "id": "dup-puis-stdout",
+      "ligne": "ls absent 2>&1 > out2",
+      "quoi": [
+       "statut",
+       "terminal",
+       "fichier:out2"
+      ]
+     },
+     {
+      "id": "redir-refusee-stderr-avant",
+      "ligne": "echo x 2>e1 > root-seul",
+      "quoi": [
+       "statut",
+       "terminal",
+       "fichier:e1"
+      ]
+     },
+     {
+      "id": "grep-sans-correspondance",
+      "ligne": "echo a | grep b",
+      "quoi": [
+       "statut",
+       "pipestatus"
+      ]
+     },
+     {
+      "id": "ajout",
+      "ligne": "echo a >> journal",
+      "quoi": [
+       "statut"
+      ]
+     },
+     {
+      "id": "ajout-2",
+      "ligne": "echo b >> journal",
+      "quoi": [
+       "fichier:journal"
+      ]
+     },
+     {
+      "id": "ecrase",
+      "ligne": "echo c > journal",
+      "quoi": [
+       "fichier:journal"
+      ]
+     },
+     {
+      "id": "commande-inconnue",
+      "ligne": "nexistepas",
+      "quoi": [
+       "statut"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "yes-head",
+     "reel": "statut=0\npipestatus=141 0\nterminal=\"y\\n\"",
+     "prediction": "statut=0\npipestatus=141 0\nterminal=\"y\\n\"",
+     "verdict": "identique"
+    },
+    {
+     "id": "yes-head-pipefail",
+     "reel": "statut=141\npipestatus=141 0",
+     "prediction": "statut=141\npipestatus=141 0",
+     "verdict": "identique"
+    },
+    {
+     "id": "printf-head",
+     "reel": "statut=0\npipestatus=0 0\nterminal=\"a\\n\"",
+     "prediction": "statut=0\npipestatus=0 0\nterminal=\"a\\n\"",
+     "verdict": "identique"
+    },
+    {
+     "id": "false-true-pipefail",
+     "reel": "statut=1\npipestatus=1 0",
+     "prediction": "statut=1\npipestatus=1 0",
+     "verdict": "identique"
+    },
+    {
+     "id": "false-true",
+     "reel": "statut=0\npipestatus=1 0",
+     "prediction": "statut=0\npipestatus=1 0",
+     "verdict": "identique"
+    },
+    {
+     "id": "stdout-puis-dup",
+     "reel": "statut=2\nterminal=\"\"\nfichier:out=\"ls: cannot access 'absent': No such file or directory\\n\"",
+     "prediction": "statut=2\nterminal=\"\"\nfichier:out=\"ls: cannot access 'absent': No such file or directory\\n\"",
+     "verdict": "identique"
+    },
+    {
+     "id": "dup-puis-stdout",
+     "reel": "statut=2\nterminal=\"ls: cannot access 'absent': No such file or directory\\n\"\nfichier:out2=\"\"",
+     "prediction": "statut=2\nterminal=\"ls: cannot access 'absent': No such file or directory\\n\"\nfichier:out2=\"\"",
+     "verdict": "identique"
+    },
+    {
+     "id": "redir-refusee-stderr-avant",
+     "reel": "statut=1\nterminal=\"\"\nfichier:e1=\"bash: root-seul: Permission denied\\n\"",
+     "prediction": "statut=1\nterminal=\"\"\nfichier:e1=\"bash: root-seul: Permission denied\\n\"",
+     "verdict": "identique"
+    },
+    {
+     "id": "grep-sans-correspondance",
+     "reel": "statut=1\npipestatus=0 1",
+     "prediction": "statut=1\npipestatus=0 1",
+     "verdict": "identique"
+    },
+    {
+     "id": "ajout",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "ajout-2",
+     "reel": "fichier:journal=\"a\\nb\\n\"",
+     "prediction": "fichier:journal=\"a\\nb\\n\"",
+     "verdict": "identique"
+    },
+    {
+     "id": "ecrase",
+     "reel": "fichier:journal=\"c\\n\"",
+     "prediction": "fichier:journal=\"c\\n\"",
+     "verdict": "identique"
+    },
+    {
+     "id": "commande-inconnue",
+     "reel": "statut=127",
+     "prediction": "statut=127",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 1.0
+  },
+  {
+   "id": "p01-zombie",
+   "titre": "Enfant terminé : zombie jusqu'au wait du parent, statut récolté",
+   "famille": "processus",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "python3"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 2,
+       "pid": 1000,
+       "action": "exit",
+       "code": 3
+      },
+      {
+       "t": 4,
+       "pid": 900,
+       "action": "wait"
+      }
+     ]
+    },
+    "roles": {
+     "900": "parent",
+     "1": "init"
+    },
+    "sondes": [
+     {
+      "id": "etat-avant-wait",
+      "type": "etat",
+      "pid": 1000,
+      "t": 3
+     },
+     {
+      "id": "etat-apres-wait",
+      "type": "etat",
+      "pid": 1000,
+      "t": 5
+     },
+     {
+      "id": "statut-recolte",
+      "type": "fin",
+      "pid": 1000
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "etat-avant-wait",
+     "reel": "etat=Z",
+     "prediction": "etat=Z",
+     "verdict": "identique"
+    },
+    {
+     "id": "etat-apres-wait",
+     "reel": "etat=disparu",
+     "prediction": "etat=disparu",
+     "verdict": "identique"
+    },
+    {
+     "id": "statut-recolte",
+     "reel": "fin=code:3",
+     "prediction": "fin=code:3",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 1.1
+  },
+  {
+   "id": "p02-orphelin",
+   "titre": "Orphelin réadopté par PID 1",
+   "famille": "processus",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "python3"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 2,
+       "pid": 1000,
+       "action": "fork"
+      },
+      {
+       "t": 3,
+       "pid": 1000,
+       "action": "exit",
+       "code": 0
+      },
+      {
+       "t": 4,
+       "pid": 900,
+       "action": "wait"
+      }
+     ]
+    },
+    "roles": {
+     "900": "parent",
+     "1": "init",
+     "1000": "enfant"
+    },
+    "sondes": [
+     {
+      "id": "ppid-petit-enfant-avant",
+      "type": "ppid",
+      "pid": 1001,
+      "t": 2
+     },
+     {
+      "id": "ppid-petit-enfant-apres",
+      "type": "ppid",
+      "pid": 1001,
+      "t": 5
+     },
+     {
+      "id": "enfant-recolte",
+      "type": "etat",
+      "pid": 1000,
+      "t": 5
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "ppid-petit-enfant-avant",
+     "reel": "ppid=enfant",
+     "prediction": "ppid=enfant",
+     "verdict": "identique"
+    },
+    {
+     "id": "ppid-petit-enfant-apres",
+     "reel": "ppid=init",
+     "prediction": "ppid=init",
+     "verdict": "identique"
+    },
+    {
+     "id": "enfant-recolte",
+     "reel": "etat=disparu",
+     "prediction": "etat=disparu",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 2.0
+  },
+  {
+   "id": "p03-subreaper",
+   "titre": "Orphelin réadopté par le subreaper le plus proche (prctl)",
+   "famille": "processus",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "python3"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "subreaper"
+      },
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 2,
+       "pid": 1000,
+       "action": "fork"
+      },
+      {
+       "t": 3,
+       "pid": 1000,
+       "action": "exit",
+       "code": 0
+      }
+     ]
+    },
+    "roles": {
+     "900": "parent",
+     "1": "init",
+     "1000": "enfant"
+    },
+    "sondes": [
+     {
+      "id": "ppid-petit-enfant",
+      "type": "ppid",
+      "pid": 1001,
+      "t": 5
+     },
+     {
+      "id": "enfant-zombie-chez-parent",
+      "type": "etat",
+      "pid": 1000,
+      "t": 5
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "ppid-petit-enfant",
+     "reel": "ppid=parent",
+     "prediction": "ppid=parent",
+     "verdict": "identique"
+    },
+    {
+     "id": "enfant-zombie-chez-parent",
+     "reel": "etat=Z",
+     "prediction": "etat=Z",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 6.4
+  },
+  {
+   "id": "p04-sigchld-ignore",
+   "titre": "SIGCHLD ignoré explicitement : pas de zombie",
+   "famille": "processus",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "python3"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "disposition",
+       "signal": "CHLD",
+       "valeur": "ignore"
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 3,
+       "pid": 1000,
+       "action": "exit",
+       "code": 0
+      },
+      {
+       "t": 4,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 5,
+       "pid": 900,
+       "action": "disposition",
+       "signal": "CHLD",
+       "valeur": "defaut"
+      },
+      {
+       "t": 6,
+       "pid": 1001,
+       "action": "exit",
+       "code": 0
+      }
+     ]
+    },
+    "roles": {
+     "900": "parent",
+     "1": "init"
+    },
+    "sondes": [
+     {
+      "id": "enfant-ignore",
+      "type": "etat",
+      "pid": 1000,
+      "t": 4
+     },
+     {
+      "id": "enfant-defaut",
+      "type": "etat",
+      "pid": 1001,
+      "t": 7
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "enfant-ignore",
+     "reel": "etat=disparu",
+     "prediction": "etat=disparu",
+     "verdict": "identique"
+    },
+    {
+     "id": "enfant-defaut",
+     "reel": "etat=Z",
+     "prediction": "etat=Z",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 2.1
+  },
+  {
+   "id": "p05-signaux",
+   "titre": "Signal intercepté, ignoré, par défaut, masqué ; SIGKILL et SIGSTOP non interceptables",
+   "famille": "signaux",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "python3"
+       },
+       {
+        "pid": 901,
+        "ppid": 1,
+        "comm": "gest",
+        "dispositions": {
+         "TERM": "gestionnaire"
+        }
+       },
+       {
+        "pid": 902,
+        "ppid": 1,
+        "comm": "ign",
+        "dispositions": {
+         "TERM": "ignore"
+        }
+       },
+       {
+        "pid": 903,
+        "ppid": 1,
+        "comm": "defaut"
+       },
+       {
+        "pid": 904,
+        "ppid": 1,
+        "comm": "masque",
+        "masque": [
+         "TERM"
+        ]
+       },
+       {
+        "pid": 905,
+        "ppid": 1,
+        "comm": "kill"
+       },
+       {
+        "pid": 906,
+        "ppid": 1,
+        "comm": "stop"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 905,
+       "action": "disposition",
+       "signal": "KILL",
+       "valeur": "ignore"
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "kill",
+       "cible": 901,
+       "signal": "TERM"
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "kill",
+       "cible": 902,
+       "signal": "TERM"
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "kill",
+       "cible": 903,
+       "signal": "TERM"
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "kill",
+       "cible": 904,
+       "signal": "TERM"
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "kill",
+       "cible": 905,
+       "signal": "KILL"
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "kill",
+       "cible": 906,
+       "signal": "STOP"
+      },
+      {
+       "t": 4,
+       "pid": 904,
+       "action": "masque",
+       "debloquer": [
+        "TERM"
+       ]
+      },
+      {
+       "t": 5,
+       "pid": 900,
+       "action": "kill",
+       "cible": 906,
+       "signal": "KILL"
+      }
+     ]
+    },
+    "roles": {
+     "900": "parent",
+     "1": "init"
+    },
+    "sondes": [
+     {
+      "id": "ignorer-sigkill",
+      "type": "erreur",
+      "pid": 905
+     },
+     {
+      "id": "term-gestionnaire",
+      "type": "etat",
+      "pid": 901,
+      "t": 3
+     },
+     {
+      "id": "term-ignore",
+      "type": "etat",
+      "pid": 902,
+      "t": 3
+     },
+     {
+      "id": "term-defaut",
+      "type": "fin",
+      "pid": 903
+     },
+     {
+      "id": "term-masque-avant",
+      "type": "etat",
+      "pid": 904,
+      "t": 3
+     },
+     {
+      "id": "term-masque-fin",
+      "type": "fin",
+      "pid": 904
+     },
+     {
+      "id": "kill-malgre-tout",
+      "type": "fin",
+      "pid": 905
+     },
+     {
+      "id": "stop-etat",
+      "type": "etat",
+      "pid": 906,
+      "t": 3
+     },
+     {
+      "id": "stop-puis-kill",
+      "type": "fin",
+      "pid": 906
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "ignorer-sigkill",
+     "reel": "erreur=EINVAL",
+     "prediction": "erreur=EINVAL",
+     "verdict": "identique"
+    },
+    {
+     "id": "term-gestionnaire",
+     "reel": "etat=vivant",
+     "prediction": "etat=vivant",
+     "verdict": "identique"
+    },
+    {
+     "id": "term-ignore",
+     "reel": "etat=vivant",
+     "prediction": "etat=vivant",
+     "verdict": "identique"
+    },
+    {
+     "id": "term-defaut",
+     "reel": "fin=signal:SIGTERM",
+     "prediction": "fin=signal:SIGTERM",
+     "verdict": "identique"
+    },
+    {
+     "id": "term-masque-avant",
+     "reel": "etat=vivant",
+     "prediction": "etat=vivant",
+     "verdict": "identique"
+    },
+    {
+     "id": "term-masque-fin",
+     "reel": "fin=signal:SIGTERM",
+     "prediction": "fin=signal:SIGTERM",
+     "verdict": "identique"
+    },
+    {
+     "id": "kill-malgre-tout",
+     "reel": "fin=signal:SIGKILL",
+     "prediction": "fin=signal:SIGKILL",
+     "verdict": "identique"
+    },
+    {
+     "id": "stop-etat",
+     "reel": "etat=T",
+     "prediction": "etat=T",
+     "verdict": "identique"
+    },
+    {
+     "id": "stop-puis-kill",
+     "reel": "fin=signal:SIGKILL",
+     "prediction": "fin=signal:SIGKILL",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 1.6
+  },
+  {
+   "id": "p06-exec-dispositions",
+   "titre": "execve remet les gestionnaires au défaut et garde les signaux ignorés",
+   "famille": "signaux",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "python3"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 2,
+       "pid": 1000,
+       "action": "disposition",
+       "signal": "TERM",
+       "valeur": "gestionnaire"
+      },
+      {
+       "t": 2,
+       "pid": 1000,
+       "action": "disposition",
+       "signal": "HUP",
+       "valeur": "ignore"
+      },
+      {
+       "t": 3,
+       "pid": 1000,
+       "action": "exec",
+       "comm": "sleep"
+      },
+      {
+       "t": 4,
+       "pid": 900,
+       "action": "kill",
+       "cible": 1000,
+       "signal": "HUP"
+      },
+      {
+       "t": 6,
+       "pid": 900,
+       "action": "kill",
+       "cible": 1000,
+       "signal": "TERM"
+      },
+      {
+       "t": 7,
+       "pid": 900,
+       "action": "wait"
+      }
+     ]
+    },
+    "roles": {
+     "900": "parent",
+     "1": "init"
+    },
+    "sondes": [
+     {
+      "id": "hup-apres-exec",
+      "type": "etat",
+      "pid": 1000,
+      "t": 5
+     },
+     {
+      "id": "term-apres-exec",
+      "type": "fin",
+      "pid": 1000
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "hup-apres-exec",
+     "reel": "etat=vivant",
+     "prediction": "etat=vivant",
+     "verdict": "identique"
+    },
+    {
+     "id": "term-apres-exec",
+     "reel": "fin=signal:SIGTERM",
+     "prediction": "fin=signal:SIGTERM",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 1.4
+  },
+  {
+   "id": "p07-fd-cloexec",
+   "titre": "Descripteurs hérités par fork ; O_CLOEXEC fermé par execve",
+   "famille": "descripteurs",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "python3"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "open",
+       "chemin": "/srv/lorc/p07/a",
+       "cloexec": true
+      },
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "open",
+       "chemin": "/srv/lorc/p07/b"
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 4,
+       "pid": 1000,
+       "action": "exec",
+       "comm": "python3"
+      }
+     ]
+    },
+    "roles": {
+     "900": "parent",
+     "1": "init"
+    },
+    "sondes": [
+     {
+      "id": "fds-parent",
+      "type": "fds",
+      "pid": 900,
+      "t": 3
+     },
+     {
+      "id": "fds-enfant-apres-fork",
+      "type": "fds",
+      "pid": 1000,
+      "t": 3
+     },
+     {
+      "id": "fds-enfant-apres-exec",
+      "type": "fds",
+      "pid": 1000,
+      "t": 5
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "fds-parent",
+     "reel": "fds=3,4",
+     "prediction": "fds=3,4",
+     "verdict": "identique"
+    },
+    {
+     "id": "fds-enfant-apres-fork",
+     "reel": "fds=3,4",
+     "prediction": "fds=3,4",
+     "verdict": "identique"
+    },
+    {
+     "id": "fds-enfant-apres-exec",
+     "reel": "fds=4",
+     "prediction": "fds=4",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.7
+  },
+  {
+   "id": "p08-port-herite",
+   "titre": "Socket héritée par un fils lancé par execve : le port reste pris après la mort du serveur",
+   "famille": "descripteurs",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "serveur"
+       },
+       {
+        "pid": 950,
+        "ppid": 1,
+        "comm": "testeur"
+       },
+       {
+        "pid": 951,
+        "ppid": 1,
+        "comm": "testeur"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "ecoute",
+       "port": 18080
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 3,
+       "pid": 1000,
+       "action": "exec",
+       "comm": "sleep"
+      },
+      {
+       "t": 4,
+       "pid": 900,
+       "action": "exit",
+       "code": 0
+      },
+      {
+       "t": 5,
+       "pid": 950,
+       "action": "ecoute",
+       "port": 18080
+      },
+      {
+       "t": 6,
+       "pid": 950,
+       "action": "close",
+       "fd": 3
+      },
+      {
+       "t": 6,
+       "pid": 1,
+       "action": "kill",
+       "cible": 1000,
+       "signal": "KILL"
+      },
+      {
+       "t": 7,
+       "pid": 951,
+       "action": "ecoute",
+       "port": 18080
+      }
+     ]
+    },
+    "roles": {
+     "900": "serveur",
+     "950": "testeur",
+     "951": "testeur2",
+     "1": "init"
+    },
+    "sondes": [
+     {
+      "id": "bind-apres-mort-du-serveur",
+      "type": "erreur",
+      "pid": 950,
+      "rang": 5
+     },
+     {
+      "id": "bind-apres-kill-du-fils",
+      "type": "erreur",
+      "pid": 951,
+      "rang": 8
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "bind-apres-mort-du-serveur",
+     "reel": "erreur=EADDRINUSE",
+     "prediction": "erreur=EADDRINUSE",
+     "verdict": "identique"
+    },
+    {
+     "id": "bind-apres-kill-du-fils",
+     "reel": "erreur=aucune",
+     "prediction": "erreur=aucune",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 1.2
+  },
+  {
+   "id": "p09-port-cloexec",
+   "titre": "Socket en close-on-exec : le fils lancé par execve ne garde pas le port",
+   "famille": "descripteurs",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "serveur"
+       },
+       {
+        "pid": 950,
+        "ppid": 1,
+        "comm": "testeur"
+       },
+       {
+        "pid": 951,
+        "ppid": 1,
+        "comm": "testeur"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "ecoute",
+       "port": 18081,
+       "cloexec": true
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 3,
+       "pid": 1000,
+       "action": "exec",
+       "comm": "sleep"
+      },
+      {
+       "t": 4,
+       "pid": 900,
+       "action": "exit",
+       "code": 0
+      },
+      {
+       "t": 5,
+       "pid": 950,
+       "action": "ecoute",
+       "port": 18081
+      },
+      {
+       "t": 6,
+       "pid": 950,
+       "action": "close",
+       "fd": 3
+      },
+      {
+       "t": 6,
+       "pid": 1,
+       "action": "kill",
+       "cible": 1000,
+       "signal": "KILL"
+      },
+      {
+       "t": 7,
+       "pid": 951,
+       "action": "ecoute",
+       "port": 18081
+      }
+     ]
+    },
+    "roles": {
+     "900": "serveur",
+     "950": "testeur",
+     "951": "testeur2",
+     "1": "init"
+    },
+    "sondes": [
+     {
+      "id": "bind-apres-mort-du-serveur",
+      "type": "erreur",
+      "pid": 950,
+      "rang": 5
+     },
+     {
+      "id": "bind-apres-kill-du-fils",
+      "type": "erreur",
+      "pid": 951,
+      "rang": 8
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "bind-apres-mort-du-serveur",
+     "reel": "erreur=aucune",
+     "prediction": "erreur=aucune",
+     "verdict": "identique"
+    },
+    {
+     "id": "bind-apres-kill-du-fils",
+     "reel": "erreur=aucune",
+     "prediction": "erreur=aucune",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 1.2
+  },
+  {
+   "id": "p10-sigpipe",
+   "titre": "Écrire dans un tube sans lecteur : SIGPIPE (statut 141), ou EPIPE si SIGPIPE est ignoré",
+   "famille": "descripteurs",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "python3"
+       },
+       {
+        "pid": 901,
+        "ppid": 1,
+        "comm": "python3",
+        "dispositions": {
+         "PIPE": "ignore"
+        }
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "pipe"
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "close",
+       "fd": 3
+      },
+      {
+       "t": 3,
+       "pid": 900,
+       "action": "write",
+       "fd": 4,
+       "octets": 10
+      },
+      {
+       "t": 1,
+       "pid": 901,
+       "action": "pipe"
+      },
+      {
+       "t": 2,
+       "pid": 901,
+       "action": "close",
+       "fd": 3
+      },
+      {
+       "t": 3,
+       "pid": 901,
+       "action": "write",
+       "fd": 4,
+       "octets": 10
+      }
+     ]
+    },
+    "roles": {
+     "900": "defaut",
+     "901": "ignore",
+     "1": "init"
+    },
+    "sondes": [
+     {
+      "id": "sigpipe-statut",
+      "type": "statut",
+      "pid": 900
+     },
+     {
+      "id": "sigpipe-ignore-errno",
+      "type": "erreur",
+      "pid": 901,
+      "action": "write"
+     },
+     {
+      "id": "sigpipe-ignore-vivant",
+      "type": "etat",
+      "pid": 901,
+      "t": 4
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "sigpipe-statut",
+     "reel": "statut=141",
+     "prediction": "statut=141",
+     "verdict": "identique"
+    },
+    {
+     "id": "sigpipe-ignore-errno",
+     "reel": "erreur=EPIPE",
+     "prediction": "erreur=EPIPE",
+     "verdict": "identique"
+    },
+    {
+     "id": "sigpipe-ignore-vivant",
+     "reel": "etat=vivant",
+     "prediction": "etat=vivant",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.9
+  },
+  {
+   "id": "p11-limites",
+   "titre": "RLIMIT_NPROC (fork en EAGAIN) et RLIMIT_NOFILE (EMFILE)",
+   "famille": "processus",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "python3",
+        "utilisateur": "alice",
+        "limites": {
+         "nproc": 1
+        }
+       },
+       {
+        "pid": 901,
+        "ppid": 1,
+        "comm": "python3",
+        "utilisateur": "alice",
+        "limites": {
+         "nofile": 4
+        }
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 1,
+       "pid": 901,
+       "action": "open",
+       "chemin": "/etc/hostname"
+      },
+      {
+       "t": 2,
+       "pid": 901,
+       "action": "open",
+       "chemin": "/etc/hostname"
+      }
+     ]
+    },
+    "roles": {
+     "900": "nproc",
+     "901": "nofile",
+     "1": "init"
+    },
+    "sondes": [
+     {
+      "id": "fork-nproc-1",
+      "type": "erreur",
+      "pid": 900,
+      "action": "fork"
+     },
+     {
+      "id": "open-1-nofile-4",
+      "type": "erreur",
+      "pid": 901,
+      "rang": 2
+     },
+     {
+      "id": "open-2-nofile-4",
+      "type": "erreur",
+      "pid": 901,
+      "rang": 3
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "fork-nproc-1",
+     "reel": "erreur=EAGAIN",
+     "prediction": "erreur=EAGAIN",
+     "verdict": "identique"
+    },
+    {
+     "id": "open-1-nofile-4",
+     "reel": "erreur=aucune",
+     "prediction": "erreur=aucune",
+     "verdict": "identique"
+    },
+    {
+     "id": "open-2-nofile-4",
+     "reel": "erreur=EMFILE",
+     "prediction": "erreur=EMFILE",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.6
+  },
+  {
+   "id": "p12-namespace-pid",
+   "titre": "Namespace PID : PID 1 vu de l'intérieur, protégé des signaux sans gestionnaire",
+   "famille": "namespaces",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "unshare"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "unshare-pid"
+      },
+      {
+       "t": 2,
+       "pid": 900,
+       "action": "fork"
+      },
+      {
+       "t": 3,
+       "pid": 1000,
+       "action": "kill",
+       "cible": 1000,
+       "signal": "TERM"
+      },
+      {
+       "t": 4,
+       "pid": 900,
+       "action": "kill",
+       "cible": 1000,
+       "signal": "TERM"
+      },
+      {
+       "t": 6,
+       "pid": 900,
+       "action": "kill",
+       "cible": 1000,
+       "signal": "KILL"
+      }
+     ]
+    },
+    "roles": {
+     "900": "unshare",
+     "1": "init"
+    },
+    "sondes": [
+     {
+      "id": "pid-vu-dedans",
+      "type": "nspid",
+      "pid": 1000,
+      "t": 3,
+      "niveau": 1
+     },
+     {
+      "id": "term-de-lui-meme",
+      "type": "etat",
+      "pid": 1000,
+      "t": 4
+     },
+     {
+      "id": "term-du-parent",
+      "type": "etat",
+      "pid": 1000,
+      "t": 5
+     },
+     {
+      "id": "kill-du-parent",
+      "type": "fin",
+      "pid": 1000
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "pid-vu-dedans",
+     "reel": "nspid=1",
+     "prediction": "nspid=1",
+     "verdict": "identique"
+    },
+    {
+     "id": "term-de-lui-meme",
+     "reel": "etat=vivant",
+     "prediction": "etat=vivant",
+     "verdict": "identique"
+    },
+    {
+     "id": "term-du-parent",
+     "reel": "etat=vivant",
+     "prediction": "etat=vivant",
+     "verdict": "identique"
+    },
+    {
+     "id": "kill-du-parent",
+     "reel": "fin=signal:SIGKILL",
+     "prediction": "fin=signal:SIGKILL",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 1.2
+  },
+  {
+   "id": "p13-etat-d",
+   "titre": "Sommeil ininterruptible (D) : SIGKILL attend la fin de l'entrée-sortie",
+   "famille": "processus",
+   "genre": "proc",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "proc",
+    "roles": {
+     "900": "dd",
+     "1": "init"
+    },
+    "scenario": {
+     "depart": {
+      "pid_base": 1000,
+      "processus": [
+       {
+        "pid": 1,
+        "comm": "systemd",
+        "recolte": true
+       },
+       {
+        "pid": 900,
+        "ppid": 1,
+        "comm": "dd"
+       }
+      ]
+     },
+     "programme": [
+      {
+       "t": 1,
+       "pid": 900,
+       "action": "attente-noyau",
+       "jusqua": 6
+      },
+      {
+       "t": 3,
+       "pid": 1,
+       "action": "kill",
+       "cible": 900,
+       "signal": "KILL"
+      }
+     ]
+    },
+    "sondes": [
+     {
+      "id": "etat-pendant-io",
+      "type": "etat",
+      "pid": 900,
+      "t": 2
+     },
+     {
+      "id": "etat-apres-kill",
+      "type": "etat",
+      "pid": 900,
+      "t": 4
+     },
+     {
+      "id": "fin-apres-reprise",
+      "type": "fin",
+      "pid": 900
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "etat-pendant-io",
+     "reel": "etat=D",
+     "prediction": "etat=D",
+     "verdict": "identique"
+    },
+    {
+     "id": "etat-apres-kill",
+     "reel": "etat=D",
+     "prediction": "etat=D",
+     "verdict": "identique"
+    },
+    {
+     "id": "fin-apres-reprise",
+     "reel": "fin=signal:SIGKILL",
+     "prediction": "fin=signal:SIGKILL",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "stderr_vm": "bash: line 34:  4523 Killed                  dd if=/dev/mapper/lorc-d of=/dev/null bs=4096 count=1 iflag=direct 2> /dev/null",
+   "duree_s": 3.7
+  },
+  {
+   "id": "sd01-requires",
+   "titre": "Requires= vers une unité qui échoue : le job dépendant échoue en « dependency »",
+   "famille": "systemd",
+   "genre": "systemd",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "systemd",
+    "def": {
+     "fichiers": {
+      "/etc/systemd/system/lorc-web.service": "[Unit]\nRequires=lorc-db.service\nAfter=lorc-db.service\n[Service]\nExecStart=/srv/lorc/sd/web\n",
+      "/etc/systemd/system/lorc-db.service": "[Unit]\n\n[Service]\nType=oneshot\nExecStart=/srv/lorc/sd/db\n"
+     },
+     "programmes": {
+      "/srv/lorc/sd/web": {},
+      "/srv/lorc/sd/db": {
+       "sort": {
+        "apres": "0",
+        "code": 1
+       }
+      }
+     }
+    },
+    "sondes": [
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-web",
+      "id": "start-web"
+     },
+     {
+      "id": "web",
+      "type": "show",
+      "unite": "lorc-web.service",
+      "props": [
+       "ActiveState",
+       "SubState",
+       "Result"
+      ]
+     },
+     {
+      "id": "db",
+      "type": "show",
+      "unite": "lorc-db.service",
+      "props": [
+       "ActiveState",
+       "Result",
+       "ExecMainStatus"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "start-web",
+     "reel": "statut=1",
+     "prediction": "statut=1",
+     "verdict": "identique"
+    },
+    {
+     "id": "web",
+     "reel": "ActiveState=inactive SubState=dead Result=success",
+     "prediction": "ActiveState=inactive SubState=dead Result=success",
+     "verdict": "identique"
+    },
+    {
+     "id": "db",
+     "reel": "ActiveState=failed Result=exit-code ExecMainStatus=1",
+     "prediction": "ActiveState=failed Result=exit-code ExecMainStatus=1",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.9
+  },
+  {
+   "id": "sd02-wants",
+   "titre": "Wants= vers une unité qui échoue : le dépendant démarre quand même",
+   "famille": "systemd",
+   "genre": "systemd",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "systemd",
+    "def": {
+     "fichiers": {
+      "/etc/systemd/system/lorc-web.service": "[Unit]\nWants=lorc-db.service\nAfter=lorc-db.service\n[Service]\nExecStart=/srv/lorc/sd/web\n",
+      "/etc/systemd/system/lorc-db.service": "[Unit]\n\n[Service]\nType=oneshot\nExecStart=/srv/lorc/sd/db\n"
+     },
+     "programmes": {
+      "/srv/lorc/sd/web": {},
+      "/srv/lorc/sd/db": {
+       "sort": {
+        "apres": "0",
+        "code": 1
+       }
+      }
+     }
+    },
+    "sondes": [
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-web",
+      "id": "start-web"
+     },
+     {
+      "id": "web",
+      "type": "show",
+      "unite": "lorc-web.service",
+      "props": [
+       "ActiveState",
+       "SubState",
+       "Result"
+      ]
+     },
+     {
+      "id": "db",
+      "type": "show",
+      "unite": "lorc-db.service",
+      "props": [
+       "ActiveState",
+       "Result"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "start-web",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "web",
+     "reel": "ActiveState=active SubState=running Result=success",
+     "prediction": "ActiveState=active SubState=running Result=success",
+     "verdict": "identique"
+    },
+    {
+     "id": "db",
+     "reel": "ActiveState=failed Result=exit-code",
+     "prediction": "ActiveState=failed Result=exit-code",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.9
+  },
+  {
+   "id": "sd03-ordre",
+   "titre": "After= ordonne ; Requires= seul démarre en parallèle",
+   "famille": "systemd",
+   "genre": "systemd",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "systemd",
+    "def": {
+     "fichiers": {
+      "/etc/systemd/system/lorc-web.service": "[Unit]\nRequires=lorc-db.service\n[Service]\nExecStart=/srv/lorc/sd/web\n",
+      "/etc/systemd/system/lorc-db.service": "[Unit]\n\n[Service]\nType=notify\nExecStart=/srv/lorc/sd/db\n",
+      "/etc/systemd/system/lorc-web2.service": "[Unit]\nRequires=lorc-db2.service\nAfter=lorc-db2.service\n[Service]\nExecStart=/srv/lorc/sd/web\n",
+      "/etc/systemd/system/lorc-db2.service": "[Unit]\n\n[Service]\nType=notify\nExecStart=/srv/lorc/sd/db\n"
+     },
+     "programmes": {
+      "/srv/lorc/sd/web": {},
+      "/srv/lorc/sd/db": {
+       "notify": true,
+       "pret_apres": "2s"
+      }
+     }
+    },
+    "sondes": [
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-web"
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-web2"
+     },
+     {
+      "type": "avancer",
+      "duree": "3s"
+     },
+     {
+      "id": "sans-after",
+      "type": "avant",
+      "a": "lorc-db.service",
+      "b": "lorc-web.service"
+     },
+     {
+      "id": "avec-after",
+      "type": "avant",
+      "a": "lorc-db2.service",
+      "b": "lorc-web2.service"
+     },
+     {
+      "id": "db-pret",
+      "type": "show",
+      "unite": "lorc-db.service",
+      "props": [
+       "ActiveState",
+       "SubState"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "sans-after",
+     "reel": "avant=non",
+     "prediction": "avant=non",
+     "verdict": "identique"
+    },
+    {
+     "id": "avec-after",
+     "reel": "avant=oui",
+     "prediction": "avant=oui",
+     "verdict": "identique"
+    },
+    {
+     "id": "db-pret",
+     "reel": "ActiveState=active SubState=running",
+     "prediction": "ActiveState=active SubState=running",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 6.0
+  },
+  {
+   "id": "sd04-restart-start-limit",
+   "titre": "Restart=always et limite de démarrage ; Restart=on-failure sur une sortie propre",
+   "famille": "systemd",
+   "genre": "systemd",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "systemd",
+    "def": {
+     "fichiers": {
+      "/etc/systemd/system/lorc-flap.service": "[Unit]\n\n[Service]\nExecStart=/srv/lorc/sd/flap\nRestart=always\n",
+      "/etc/systemd/system/lorc-ok.service": "[Unit]\n\n[Service]\nExecStart=/srv/lorc/sd/ok\nRestart=on-failure\n"
+     },
+     "programmes": {
+      "/srv/lorc/sd/flap": {
+       "sort": {
+        "apres": "1s",
+        "code": 1
+       }
+      },
+      "/srv/lorc/sd/ok": {
+       "sort": {
+        "apres": "1s",
+        "code": 0
+       }
+      }
+     }
+    },
+    "sondes": [
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-flap",
+      "id": "start-flap"
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-ok"
+     },
+     {
+      "type": "avancer",
+      "duree": "12s"
+     },
+     {
+      "id": "flap",
+      "type": "show",
+      "unite": "lorc-flap.service",
+      "props": [
+       "ActiveState",
+       "SubState",
+       "Result",
+       "NRestarts"
+      ]
+     },
+     {
+      "id": "ok",
+      "type": "show",
+      "unite": "lorc-ok.service",
+      "props": [
+       "ActiveState",
+       "SubState",
+       "Result",
+       "NRestarts"
+      ]
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-flap",
+      "id": "restart-dans-la-fenetre"
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl reset-failed lorc-flap"
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-flap",
+      "id": "start-apres-reset-failed"
+     },
+     {
+      "id": "flap-apres-reset",
+      "type": "show",
+      "unite": "lorc-flap.service",
+      "props": [
+       "ActiveState",
+       "SubState"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "start-flap",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "flap",
+     "reel": "ActiveState=failed SubState=failed Result=exit-code NRestarts=5",
+     "prediction": "ActiveState=failed SubState=failed Result=exit-code NRestarts=5",
+     "verdict": "identique"
+    },
+    {
+     "id": "ok",
+     "reel": "ActiveState=inactive SubState=dead Result=success NRestarts=0",
+     "prediction": "ActiveState=inactive SubState=dead Result=success NRestarts=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "restart-dans-la-fenetre",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "start-apres-reset-failed",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "flap-apres-reset",
+     "reel": "ActiveState=active SubState=running",
+     "prediction": "ActiveState=active SubState=running",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 12.9
+  },
+  {
+   "id": "sd05-dropin",
+   "titre": "Fichier principal et drop-ins : priorité des répertoires, ordre des noms ; daemon-reload oublié (unité active) ou inutile (unité inactive déchargée)",
+   "famille": "systemd",
+   "genre": "systemd",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "systemd",
+    "def": {
+     "fichiers": {
+      "/usr/lib/systemd/system/lorc-x.service": "[Unit]\nDescription=usr\n[Service]\nExecStart=/srv/lorc/sd/app\nEnvironment=A=usr\n",
+      "/etc/systemd/system/lorc-x.service": "[Unit]\nDescription=etc\n[Service]\nExecStart=/srv/lorc/sd/app\nEnvironment=B=1\n",
+      "/etc/systemd/system/lorc-x.service.d/10-a.conf": "[Service]\nEnvironment=A=dix\n",
+      "/run/systemd/system/lorc-x.service.d/10-a.conf": "[Service]\nEnvironment=A=run\n",
+      "/run/systemd/system/lorc-x.service.d/20-b.conf": "[Service]\nEnvironment=C=3\n",
+      "/usr/lib/systemd/system/lorc-y.service": "[Unit]\nDescription=usr\n[Service]\nExecStart=/srv/lorc/sd/app\n",
+      "/run/systemd/system/lorc-y.service": "[Unit]\nDescription=run\n[Service]\nExecStart=/srv/lorc/sd/app\n"
+     },
+     "programmes": {
+      "/srv/lorc/sd/app": {}
+     }
+    },
+    "sondes": [
+     {
+      "id": "x-chargee",
+      "type": "show",
+      "unite": "lorc-x.service",
+      "props": [
+       "Description",
+       "Environment",
+       "NeedDaemonReload"
+      ]
+     },
+     {
+      "id": "y-chargee",
+      "type": "show",
+      "unite": "lorc-y.service",
+      "props": [
+       "Description"
+      ]
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-x",
+      "id": "start-x"
+     },
+     {
+      "type": "ecrire",
+      "chemin": "/etc/systemd/system/lorc-x.service.d/10-a.conf",
+      "contenu": "[Service]\nEnvironment=A=onze\n"
+     },
+     {
+      "id": "x-active-sans-reload",
+      "type": "show",
+      "unite": "lorc-x.service",
+      "props": [
+       "Environment",
+       "NeedDaemonReload"
+      ]
+     },
+     {
+      "type": "ecrire",
+      "chemin": "/run/systemd/system/lorc-y.service",
+      "contenu": "[Unit]\nDescription=run2\n[Service]\nExecStart=/srv/lorc/sd/app\n"
+     },
+     {
+      "id": "y-inactive-sans-reload",
+      "type": "show",
+      "unite": "lorc-y.service",
+      "props": [
+       "Description",
+       "NeedDaemonReload"
+      ]
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl daemon-reload"
+     },
+     {
+      "id": "x-apres-reload",
+      "type": "show",
+      "unite": "lorc-x.service",
+      "props": [
+       "Environment",
+       "NeedDaemonReload"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "x-chargee",
+     "reel": "Description=etc Environment=B=1 A=dix C=3 NeedDaemonReload=no",
+     "prediction": "Description=etc Environment=B=1 A=dix C=3 NeedDaemonReload=no",
+     "verdict": "identique"
+    },
+    {
+     "id": "y-chargee",
+     "reel": "Description=run",
+     "prediction": "Description=run",
+     "verdict": "identique"
+    },
+    {
+     "id": "start-x",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "x-active-sans-reload",
+     "reel": "Environment=B=1 A=dix C=3 NeedDaemonReload=yes",
+     "prediction": "Environment=B=1 A=dix C=3 NeedDaemonReload=yes",
+     "verdict": "identique"
+    },
+    {
+     "id": "y-inactive-sans-reload",
+     "reel": "Description=run2 NeedDaemonReload=no",
+     "prediction": "Description=run2 NeedDaemonReload=no",
+     "verdict": "identique"
+    },
+    {
+     "id": "x-apres-reload",
+     "reel": "Environment=B=1 A=onze C=3 NeedDaemonReload=no",
+     "prediction": "Environment=B=1 A=onze C=3 NeedDaemonReload=no",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 1.1
+  },
+  {
+   "id": "sd06-socket",
+   "titre": "Activation par socket : le service démarre à la première connexion",
+   "famille": "systemd",
+   "genre": "systemd",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "systemd",
+    "def": {
+     "fichiers": {
+      "/etc/systemd/system/lorc-echo.socket": "[Socket]\nListenStream=127.0.0.1:18090\n",
+      "/etc/systemd/system/lorc-echo.service": "[Service]\nExecStart=/srv/lorc/sd/echo\n",
+      "/etc/systemd/system/lorc-orph.socket": "[Socket]\nListenStream=127.0.0.1:18091\n"
+     },
+     "programmes": {
+      "/srv/lorc/sd/echo": {
+       "socket": true
+      }
+     }
+    },
+    "sondes": [
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-echo.socket",
+      "id": "start-socket"
+     },
+     {
+      "id": "socket-avant",
+      "type": "show",
+      "unite": "lorc-echo.socket",
+      "props": [
+       "ActiveState",
+       "SubState"
+      ]
+     },
+     {
+      "id": "service-avant",
+      "type": "show",
+      "unite": "lorc-echo.service",
+      "props": [
+       "ActiveState"
+      ]
+     },
+     {
+      "type": "cmd",
+      "ligne": "connexion 18090"
+     },
+     {
+      "type": "avancer",
+      "duree": "1s"
+     },
+     {
+      "id": "service-apres",
+      "type": "show",
+      "unite": "lorc-echo.service",
+      "props": [
+       "ActiveState",
+       "SubState"
+      ]
+     },
+     {
+      "id": "socket-apres",
+      "type": "show",
+      "unite": "lorc-echo.socket",
+      "props": [
+       "ActiveState",
+       "SubState"
+      ]
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-orph.socket",
+      "id": "start-socket-sans-service"
+     },
+     {
+      "id": "socket-sans-service",
+      "type": "show",
+      "unite": "lorc-orph.socket",
+      "props": [
+       "ActiveState",
+       "Result"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "start-socket",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "socket-avant",
+     "reel": "ActiveState=active SubState=listening",
+     "prediction": "ActiveState=active SubState=listening",
+     "verdict": "identique"
+    },
+    {
+     "id": "service-avant",
+     "reel": "ActiveState=inactive",
+     "prediction": "ActiveState=inactive",
+     "verdict": "identique"
+    },
+    {
+     "id": "service-apres",
+     "reel": "ActiveState=active SubState=running",
+     "prediction": "ActiveState=active SubState=running",
+     "verdict": "identique"
+    },
+    {
+     "id": "socket-apres",
+     "reel": "ActiveState=active SubState=running",
+     "prediction": "ActiveState=active SubState=running",
+     "verdict": "identique"
+    },
+    {
+     "id": "start-socket-sans-service",
+     "reel": "statut=1",
+     "prediction": "statut=1",
+     "verdict": "identique"
+    },
+    {
+     "id": "socket-sans-service",
+     "reel": "ActiveState=inactive Result=success",
+     "prediction": "ActiveState=inactive Result=success",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 2.4
+  },
+  {
+   "id": "sd07-type",
+   "titre": "Type= : simple, exec, oneshot, RemainAfterExit ; programme introuvable (203/EXEC)",
+   "famille": "systemd",
+   "genre": "systemd",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "systemd",
+    "def": {
+     "fichiers": {
+      "/etc/systemd/system/lorc-simple.service": "[Service]\nType=simple\nExecStart=/srv/lorc/sd/absent\n",
+      "/etc/systemd/system/lorc-exec.service": "[Service]\nType=exec\nExecStart=/srv/lorc/sd/absent\n",
+      "/etc/systemd/system/lorc-one.service": "[Service]\nType=oneshot\nExecStart=/srv/lorc/sd/court\n",
+      "/etc/systemd/system/lorc-rae.service": "[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/srv/lorc/sd/court\n"
+     },
+     "programmes": {
+      "/srv/lorc/sd/absent": {
+       "existe": false
+      },
+      "/srv/lorc/sd/court": {
+       "sort": {
+        "apres": "0",
+        "code": 0
+       }
+      }
+     }
+    },
+    "sondes": [
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-simple",
+      "id": "start-simple-absent"
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-exec",
+      "id": "start-exec-absent"
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-one",
+      "id": "start-oneshot"
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-rae",
+      "id": "start-remain"
+     },
+     {
+      "type": "avancer",
+      "duree": "1s"
+     },
+     {
+      "id": "simple",
+      "type": "show",
+      "unite": "lorc-simple.service",
+      "props": [
+       "ActiveState",
+       "Result",
+       "ExecMainStatus"
+      ]
+     },
+     {
+      "id": "exec",
+      "type": "show",
+      "unite": "lorc-exec.service",
+      "props": [
+       "ActiveState",
+       "Result",
+       "ExecMainStatus"
+      ]
+     },
+     {
+      "id": "oneshot",
+      "type": "show",
+      "unite": "lorc-one.service",
+      "props": [
+       "ActiveState",
+       "SubState",
+       "Result"
+      ]
+     },
+     {
+      "id": "remain",
+      "type": "show",
+      "unite": "lorc-rae.service",
+      "props": [
+       "ActiveState",
+       "SubState",
+       "Result"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "start-simple-absent",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "start-exec-absent",
+     "reel": "statut=1",
+     "prediction": "statut=1",
+     "verdict": "identique"
+    },
+    {
+     "id": "start-oneshot",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "start-remain",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "simple",
+     "reel": "ActiveState=failed Result=exit-code ExecMainStatus=203",
+     "prediction": "ActiveState=failed Result=exit-code ExecMainStatus=203",
+     "verdict": "identique"
+    },
+    {
+     "id": "exec",
+     "reel": "ActiveState=failed Result=exit-code ExecMainStatus=203",
+     "prediction": "ActiveState=failed Result=exit-code ExecMainStatus=203",
+     "verdict": "identique"
+    },
+    {
+     "id": "oneshot",
+     "reel": "ActiveState=inactive SubState=dead Result=success",
+     "prediction": "ActiveState=inactive SubState=dead Result=success",
+     "verdict": "identique"
+    },
+    {
+     "id": "remain",
+     "reel": "ActiveState=active SubState=exited Result=success",
+     "prediction": "ActiveState=active SubState=exited Result=success",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 2.0
+  },
+  {
+   "id": "sd08-bindsto",
+   "titre": "Chute imprévue : BindsTo= arrête le dépendant, Wants= le laisse tourner",
+   "famille": "systemd",
+   "genre": "systemd",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "systemd",
+    "def": {
+     "fichiers": {
+      "/etc/systemd/system/lorc-db.service": "[Service]\nExecStart=/srv/lorc/sd/app\n",
+      "/etc/systemd/system/lorc-web.service": "[Unit]\nBindsTo=lorc-db.service\nAfter=lorc-db.service\n[Service]\nExecStart=/srv/lorc/sd/app\n",
+      "/etc/systemd/system/lorc-web2.service": "[Unit]\nWants=lorc-db.service\nAfter=lorc-db.service\n[Service]\nExecStart=/srv/lorc/sd/app\n",
+      "/etc/systemd/system/lorc-web3.service": "[Unit]\nRequires=lorc-db.service\nAfter=lorc-db.service\n[Service]\nExecStart=/srv/lorc/sd/app\n"
+     },
+     "programmes": {
+      "/srv/lorc/sd/app": {}
+     }
+    },
+    "sondes": [
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-web lorc-web2 lorc-web3"
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl kill -s KILL lorc-db"
+     },
+     {
+      "type": "avancer",
+      "duree": "1s"
+     },
+     {
+      "id": "db",
+      "type": "show",
+      "unite": "lorc-db.service",
+      "props": [
+       "ActiveState",
+       "SubState",
+       "Result"
+      ]
+     },
+     {
+      "id": "web-bindsto",
+      "type": "show",
+      "unite": "lorc-web.service",
+      "props": [
+       "ActiveState"
+      ]
+     },
+     {
+      "id": "web2-wants",
+      "type": "show",
+      "unite": "lorc-web2.service",
+      "props": [
+       "ActiveState"
+      ]
+     },
+     {
+      "id": "web3-requires",
+      "type": "show",
+      "unite": "lorc-web3.service",
+      "props": [
+       "ActiveState"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "db",
+     "reel": "ActiveState=failed SubState=failed Result=signal",
+     "prediction": "ActiveState=failed SubState=failed Result=signal",
+     "verdict": "identique"
+    },
+    {
+     "id": "web-bindsto",
+     "reel": "ActiveState=inactive",
+     "prediction": "ActiveState=inactive",
+     "verdict": "identique"
+    },
+    {
+     "id": "web2-wants",
+     "reel": "ActiveState=active",
+     "prediction": "ActiveState=active",
+     "verdict": "identique"
+    },
+    {
+     "id": "web3-requires",
+     "reel": "ActiveState=active",
+     "prediction": "ActiveState=active",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 2.0
+  },
+  {
+   "id": "sd09-timeout",
+   "titre": "TimeoutStartSec= : un service notify jamais prêt passe en échec « timeout »",
+   "famille": "systemd",
+   "genre": "systemd",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "systemd",
+    "def": {
+     "fichiers": {
+      "/etc/systemd/system/lorc-lent.service": "[Service]\nType=notify\nTimeoutStartSec=2s\nExecStart=/srv/lorc/sd/lent\n"
+     },
+     "programmes": {
+      "/srv/lorc/sd/lent": {}
+     }
+    },
+    "sondes": [
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-lent",
+      "id": "start-lent"
+     },
+     {
+      "id": "lent",
+      "type": "show",
+      "unite": "lorc-lent.service",
+      "props": [
+       "ActiveState",
+       "SubState",
+       "Result"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "start-lent",
+     "reel": "statut=1",
+     "prediction": "statut=1",
+     "verdict": "identique"
+    },
+    {
+     "id": "lent",
+     "reel": "ActiveState=failed SubState=failed Result=timeout",
+     "prediction": "ActiveState=failed SubState=failed Result=timeout",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 2.9
+  },
+  {
+   "id": "sd10-stop-propagation",
+   "titre": "Arrêt et redémarrage propagés par Requires= et PartOf=",
+   "famille": "systemd",
+   "genre": "systemd",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "systemd",
+    "def": {
+     "fichiers": {
+      "/etc/systemd/system/lorc-db.service": "[Service]\nExecStart=/srv/lorc/sd/app\n",
+      "/etc/systemd/system/lorc-web.service": "[Unit]\nRequires=lorc-db.service\nAfter=lorc-db.service\n[Service]\nExecStart=/srv/lorc/sd/app\n",
+      "/etc/systemd/system/lorc-part.service": "[Unit]\nPartOf=lorc-db.service\nAfter=lorc-db.service\n[Service]\nExecStart=/srv/lorc/sd/app\n",
+      "/etc/systemd/system/lorc-libre.service": "[Unit]\nWants=lorc-db.service\nAfter=lorc-db.service\n[Service]\nExecStart=/srv/lorc/sd/app\n"
+     },
+     "programmes": {
+      "/srv/lorc/sd/app": {}
+     }
+    },
+    "sondes": [
+     {
+      "type": "cmd",
+      "ligne": "systemctl start lorc-web lorc-part lorc-libre"
+     },
+     {
+      "type": "cmd",
+      "ligne": "systemctl stop lorc-db",
+      "id": "stop-db"
+     },
+     {
+      "id": "web",
+      "type": "show",
+      "unite": "lorc-web.service",
+      "props": [
+       "ActiveState"
+      ]
+     },
+     {
+      "id": "part",
+      "type": "show",
+      "unite": "lorc-part.service",
+      "props": [
+       "ActiveState"
+      ]
+     },
+     {
+      "id": "libre",
+      "type": "show",
+      "unite": "lorc-libre.service",
+      "props": [
+       "ActiveState"
+      ]
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "stop-db",
+     "reel": "statut=0",
+     "prediction": "statut=0",
+     "verdict": "identique"
+    },
+    {
+     "id": "web",
+     "reel": "ActiveState=inactive",
+     "prediction": "ActiveState=inactive",
+     "verdict": "identique"
+    },
+    {
+     "id": "part",
+     "reel": "ActiveState=inactive",
+     "prediction": "ActiveState=inactive",
+     "verdict": "identique"
+    },
+    {
+     "id": "libre",
+     "reel": "ActiveState=active",
+     "prediction": "ActiveState=active",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.9
+  },
+  {
+   "id": "r01-oom-cgroup",
+   "titre": "OOM local au cgroup : la plus grosse tâche est tuée, puis systemd arrête l'unité (OOMPolicy=stop)",
+   "famille": "memoire",
+   "genre": "ressources",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "ressources",
+    "defs": {
+     "principal": {
+      "machine": {
+       "ram": "1G"
+      },
+      "cgroups": [
+       {
+        "chemin": "system.slice/lorc-r01.service",
+        "memory.max": "150M",
+        "memory.swap.max": "0"
+       }
+      ],
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "gros",
+        "cgroup": "system.slice/lorc-r01.service",
+        "charge": {
+         "anon": "100M"
+        }
+       },
+       {
+        "pid": 11,
+        "comm": "petit",
+        "cgroup": "system.slice/lorc-r01.service",
+        "depart": 1,
+        "charge": {
+         "anon": [
+          0,
+          "+10M/s",
+          "200M"
+         ]
+        }
+       }
+      ],
+      "duree": 12
+     }
+    },
+    "sondes": [
+     {
+      "id": "victime",
+      "type": "victime"
+     },
+     {
+      "id": "portee",
+      "type": "portee"
+     },
+     {
+      "id": "petit-apres",
+      "type": "survit",
+      "pid": 11
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "victime",
+     "reel": "victime=gros",
+     "prediction": "victime=gros",
+     "verdict": "identique"
+    },
+    {
+     "id": "portee",
+     "reel": "portee=locale",
+     "prediction": "portee=locale",
+     "verdict": "identique"
+    },
+    {
+     "id": "petit-apres",
+     "reel": "petit=mort",
+     "prediction": "petit=mort",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 12.6
+  },
+  {
+   "id": "r02-oom-events",
+   "titre": "OOMPolicy=continue : memory.events (oom, oom_kill), le reste de l'unité survit",
+   "famille": "cgroups",
+   "genre": "ressources",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "ressources",
+    "defs": {
+     "principal": {
+      "machine": {
+       "ram": "1G"
+      },
+      "cgroups": [
+       {
+        "chemin": "system.slice/lorc-r02.service",
+        "memory.max": "150M",
+        "memory.swap.max": "0",
+        "oom_policy": "continue"
+       }
+      ],
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "gros",
+        "cgroup": "system.slice/lorc-r02.service",
+        "charge": {
+         "anon": "100M"
+        }
+       },
+       {
+        "pid": 11,
+        "comm": "petit",
+        "cgroup": "system.slice/lorc-r02.service",
+        "depart": 1,
+        "charge": {
+         "anon": [
+          0,
+          "+10M/s",
+          "80M"
+         ]
+        }
+       },
+       {
+        "pid": 12,
+        "comm": "veille",
+        "cgroup": "system.slice/lorc-r02.service",
+        "charge": {
+         "anon": "1M"
+        }
+       }
+      ],
+      "duree": 12
+     }
+    },
+    "sondes": [
+     {
+      "id": "victime",
+      "type": "victime"
+     },
+     {
+      "id": "petit",
+      "type": "survit",
+      "pid": 11
+     },
+     {
+      "id": "events-oom",
+      "type": "evenement",
+      "cgroup": "system.slice/lorc-r02.service",
+      "fichier": "memory.events",
+      "cle": "oom"
+     },
+     {
+      "id": "events-oom-kill",
+      "type": "evenement",
+      "cgroup": "system.slice/lorc-r02.service",
+      "fichier": "memory.events",
+      "cle": "oom_kill",
+      "exact": true
+     },
+     {
+      "id": "events-max",
+      "type": "evenement",
+      "cgroup": "system.slice/lorc-r02.service",
+      "fichier": "memory.events",
+      "cle": "max"
+     },
+     {
+      "id": "events-high",
+      "type": "evenement",
+      "cgroup": "system.slice/lorc-r02.service",
+      "fichier": "memory.events",
+      "cle": "high"
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "victime",
+     "reel": "victime=gros",
+     "prediction": "victime=gros",
+     "verdict": "identique"
+    },
+    {
+     "id": "petit",
+     "reel": "petit=vivant",
+     "prediction": "petit=vivant",
+     "verdict": "identique"
+    },
+    {
+     "id": "events-oom",
+     "reel": "oom>0",
+     "prediction": "oom>0",
+     "verdict": "identique"
+    },
+    {
+     "id": "events-oom-kill",
+     "reel": "oom_kill=1",
+     "prediction": "oom_kill=1",
+     "verdict": "identique"
+    },
+    {
+     "id": "events-max",
+     "reel": "max>0",
+     "prediction": "max>0",
+     "verdict": "identique"
+    },
+    {
+     "id": "events-high",
+     "reel": "high=0",
+     "prediction": "high=0",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 12.7
+  },
+  {
+   "id": "r03-oom-score-adj",
+   "titre": "oom_score_adj=1000 désigne la victime à la place de la plus grosse tâche",
+   "famille": "memoire",
+   "genre": "ressources",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "ressources",
+    "defs": {
+     "principal": {
+      "machine": {
+       "ram": "1G"
+      },
+      "cgroups": [
+       {
+        "chemin": "system.slice/lorc-r03.service",
+        "memory.max": "150M",
+        "memory.swap.max": "0",
+        "oom_policy": "continue"
+       }
+      ],
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "gros",
+        "cgroup": "system.slice/lorc-r03.service",
+        "charge": {
+         "anon": "100M"
+        }
+       },
+       {
+        "pid": 11,
+        "comm": "petit",
+        "cgroup": "system.slice/lorc-r03.service",
+        "depart": 1,
+        "oom_score_adj": 1000,
+        "charge": {
+         "anon": [
+          0,
+          "+10M/s",
+          "200M"
+         ]
+        }
+       }
+      ],
+      "duree": 10
+     }
+    },
+    "sondes": [
+     {
+      "id": "victime",
+      "type": "victime"
+     },
+     {
+      "id": "gros",
+      "type": "survit",
+      "pid": 10
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "victime",
+     "reel": "victime=petit",
+     "prediction": "victime=petit",
+     "verdict": "identique"
+    },
+    {
+     "id": "gros",
+     "reel": "gros=vivant",
+     "prediction": "gros=vivant",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 10.6
+  },
+  {
+   "id": "r04-memory-high",
+   "titre": "memory.high : freinage et compteur high, jamais d'OOM",
+   "famille": "cgroups",
+   "genre": "ressources",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "ressources",
+    "defs": {
+     "principal": {
+      "machine": {
+       "ram": "1G"
+      },
+      "cgroups": [
+       {
+        "chemin": "system.slice/lorc-r04.service",
+        "memory.high": "50M",
+        "memory.swap.max": "0"
+       }
+      ],
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "gourmand",
+        "cgroup": "system.slice/lorc-r04.service",
+        "charge": {
+         "anon": [
+          0,
+          "+10M/s",
+          "100M"
+         ]
+        }
+       }
+      ],
+      "duree": 10
+     }
+    },
+    "sondes": [
+     {
+      "id": "gourmand",
+      "type": "survit",
+      "pid": 10
+     },
+     {
+      "id": "victime",
+      "type": "victime"
+     },
+     {
+      "id": "events-high",
+      "type": "evenement",
+      "cgroup": "system.slice/lorc-r04.service",
+      "fichier": "memory.events",
+      "cle": "high"
+     },
+     {
+      "id": "events-oom-kill",
+      "type": "evenement",
+      "cgroup": "system.slice/lorc-r04.service",
+      "fichier": "memory.events",
+      "cle": "oom_kill",
+      "exact": true
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "gourmand",
+     "reel": "gourmand=vivant",
+     "prediction": "gourmand=vivant",
+     "verdict": "identique"
+    },
+    {
+     "id": "victime",
+     "reel": "victime=aucune",
+     "prediction": "victime=aucune",
+     "verdict": "identique"
+    },
+    {
+     "id": "events-high",
+     "reel": "high>0",
+     "prediction": "high>0",
+     "verdict": "identique"
+    },
+    {
+     "id": "events-oom-kill",
+     "reel": "oom_kill=0",
+     "prediction": "oom_kill=0",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 10.7
+  },
+  {
+   "id": "r05-pids-max",
+   "titre": "pids.max : fork refusé (EAGAIN) au-delà de la limite, pids.events max",
+   "famille": "cgroups",
+   "genre": "ressources",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {
+    "releve-forks": "ok ok ok EAGAIN EAGAIN"
+   },
+   "moteur": {
+    "genre": "ressources",
+    "defs": {
+     "principal": {
+      "cgroups": [
+       {
+        "chemin": "system.slice/lorc-r05.service",
+        "pids.max": 4
+       }
+      ],
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "forker",
+        "cgroup": "system.slice/lorc-r05.service",
+        "charge": {
+         "taches": 6
+        }
+       }
+      ],
+      "duree": 3
+     }
+    },
+    "sondes": [
+     {
+      "id": "forks",
+      "type": "forks",
+      "pid": 10
+     },
+     {
+      "id": "events-max",
+      "type": "evenement",
+      "cgroup": "system.slice/lorc-r05.service",
+      "fichier": "pids.events",
+      "cle": "max"
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "forks",
+     "reel": "taches=4 echecs=oui",
+     "prediction": "taches=4 echecs=oui",
+     "verdict": "identique"
+    },
+    {
+     "id": "events-max",
+     "reel": "max>0",
+     "prediction": "max>0",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 2.6
+  },
+  {
+   "id": "r06-cpu-max",
+   "titre": "cpu.max : une boucle sous quota est bridée (nr_throttled > 0), sans quota jamais",
+   "famille": "cgroups",
+   "genre": "ressources",
+   "clone": true,
+   "etat_global": false,
+   "mesures": {},
+   "moteur": {
+    "genre": "ressources",
+    "defs": {
+     "principal": {
+      "machine": {
+       "cpus": 2
+      },
+      "cgroups": [
+       {
+        "chemin": "system.slice/lorc-r06q.service",
+        "cpu.max": "20000 100000"
+       },
+       {
+        "chemin": "system.slice/lorc-r06l.service"
+       }
+      ],
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "boucle",
+        "cgroup": "system.slice/lorc-r06q.service",
+        "charge": {
+         "cpu": 1
+        }
+       },
+       {
+        "pid": 11,
+        "comm": "libre",
+        "cgroup": "system.slice/lorc-r06l.service",
+        "charge": {
+         "cpu": 1
+        }
+       }
+      ],
+      "duree": 3
+     }
+    },
+    "sondes": [
+     {
+      "id": "bride",
+      "type": "evenement",
+      "cgroup": "system.slice/lorc-r06q.service",
+      "fichier": "cpu.stat",
+      "cle": "nr_throttled"
+     },
+     {
+      "id": "libre",
+      "type": "evenement",
+      "cgroup": "system.slice/lorc-r06l.service",
+      "fichier": "cpu.stat",
+      "cle": "nr_throttled"
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "bride",
+     "reel": "nr_throttled>0",
+     "prediction": "nr_throttled>0",
+     "verdict": "identique"
+    },
+    {
+     "id": "libre",
+     "reel": "nr_throttled=0",
+     "prediction": "nr_throttled=0",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 3.7
+  },
+  {
+   "id": "r07-overcommit",
+   "titre": "Surengagement : mode 0 (heuristique) et mode 2 (CommitLimit)",
+   "famille": "memoire",
+   "genre": "ressources",
+   "clone": true,
+   "etat_global": true,
+   "mesures": {
+    "mesure-ram": "990888",
+    "mesure-engage": "114836",
+    "mesure-commitlimit": "495444",
+    "mesure-petit": "190304",
+    "mesure-grand": "530608"
+   },
+   "moteur": {
+    "genre": "ressources",
+    "defs": {
+     "mode0-petit": {
+      "machine": {
+       "ram": "990888K",
+       "swap": 0
+      },
+      "sysctl": {
+       "vm.overcommit_memory": 0,
+       "vm.overcommit_ratio": 50
+      },
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "python3",
+        "charge": {
+         "reserve": "792710K"
+        }
+       }
+      ],
+      "duree": 1
+     },
+     "mode0-grand": {
+      "machine": {
+       "ram": "990888K",
+       "swap": 0
+      },
+      "sysctl": {
+       "vm.overcommit_memory": 0,
+       "vm.overcommit_ratio": 50
+      },
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "python3",
+        "charge": {
+         "reserve": "1486332K"
+        }
+       }
+      ],
+      "duree": 1
+     },
+     "mode2-petit": {
+      "machine": {
+       "ram": "990888K",
+       "swap": 0,
+       "engage": "114836K"
+      },
+      "sysctl": {
+       "vm.overcommit_memory": 2,
+       "vm.overcommit_ratio": 50
+      },
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "python3",
+        "charge": {
+         "reserve": "190304K"
+        }
+       }
+      ],
+      "duree": 1
+     },
+     "mode2-grand": {
+      "machine": {
+       "ram": "990888K",
+       "swap": 0,
+       "engage": "114836K"
+      },
+      "sysctl": {
+       "vm.overcommit_memory": 2,
+       "vm.overcommit_ratio": 50
+      },
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "python3",
+        "charge": {
+         "reserve": "530608K"
+        }
+       }
+      ],
+      "duree": 1
+     }
+    },
+    "sondes": [
+     {
+      "id": "mode0-petit",
+      "type": "allocation",
+      "pid": 10,
+      "def": "mode0-petit"
+     },
+     {
+      "id": "mode0-grand",
+      "type": "allocation",
+      "pid": 10,
+      "def": "mode0-grand"
+     },
+     {
+      "id": "mode2-petit",
+      "type": "allocation",
+      "pid": 10,
+      "def": "mode2-petit"
+     },
+     {
+      "id": "mode2-grand",
+      "type": "allocation",
+      "pid": 10,
+      "def": "mode2-grand"
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "mode0-petit",
+     "reel": "allocation=reussit",
+     "prediction": "allocation=reussit",
+     "verdict": "identique"
+    },
+    {
+     "id": "mode0-grand",
+     "reel": "allocation=echoue",
+     "prediction": "allocation=echoue",
+     "verdict": "identique"
+    },
+    {
+     "id": "mode2-petit",
+     "reel": "allocation=reussit",
+     "prediction": "allocation=reussit",
+     "verdict": "identique"
+    },
+    {
+     "id": "mode2-grand",
+     "reel": "allocation=echoue",
+     "prediction": "allocation=echoue",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 0.7
+  },
+  {
+   "id": "r08-load-d",
+   "titre": "Load average : quatre tâches en D font monter la charge sans consommer de CPU",
+   "famille": "performance",
+   "genre": "ressources",
+   "clone": true,
+   "etat_global": true,
+   "mesures": {
+    "mesure-load": "0.40 1.82 1.82 0.61 0.22 1/151 7529"
+   },
+   "moteur": {
+    "genre": "ressources",
+    "defs": {
+     "principal": {
+      "machine": {
+       "ram": "1G",
+       "cpus": 2
+      },
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "dd",
+        "charge": {
+         "bloques": 4
+        }
+       }
+      ],
+      "duree": 30
+     }
+    },
+    "sondes": [
+     {
+      "id": "monte-de-1",
+      "type": "load-monte",
+      "seuil": 1
+     },
+     {
+      "id": "monte-de-3",
+      "type": "load-monte",
+      "seuil": 3
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "monte-de-1",
+     "reel": "load1>1=oui",
+     "prediction": "load1>1=oui",
+     "verdict": "identique"
+    },
+    {
+     "id": "monte-de-3",
+     "reel": "load1>3=non",
+     "prediction": "load1>3=non",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 31.7
+  },
+  {
+   "id": "r09-oom-systeme",
+   "titre": "OOM du système : la plus grosse tâche est tuée, même si une autre a demandé la page",
+   "famille": "memoire",
+   "genre": "ressources",
+   "clone": true,
+   "etat_global": true,
+   "mesures": {
+    "mesure-ram": "990888",
+    "mesure-disponible": "761292",
+    "mesure-gros": "482",
+    "mesure-oom": "Out of memory: Killed process 7672 (gros) total-vm:510344kB, anon-rss:498560kB, file-rss:104kB, shmem-rss:0kB, UID:0 pgtables:1036kB oom_score_adj:0"
+   },
+   "moteur": {
+    "genre": "ressources",
+    "defs": {
+     "principal": {
+      "machine": {
+       "ram": "990888K",
+       "swap": 0,
+       "noyau": "229596K"
+      },
+      "cgroups": [
+       {
+        "chemin": "system.slice/lorc-gros.service",
+        "oom_policy": "continue"
+       },
+       {
+        "chemin": "system.slice/lorc-petit.service",
+        "oom_policy": "continue"
+       }
+      ],
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "gros",
+        "cgroup": "system.slice/lorc-gros.service",
+        "oom_policy": "continue",
+        "charge": {
+         "anon": "482M"
+        }
+       },
+       {
+        "pid": 11,
+        "comm": "petit",
+        "cgroup": "system.slice/lorc-petit.service",
+        "depart": 3,
+        "charge": {
+         "anon": [
+          0,
+          "+20M/s",
+          "4000M"
+         ]
+        }
+       }
+      ],
+      "duree": 60
+     }
+    },
+    "sondes": [
+     {
+      "id": "victime",
+      "type": "victime"
+     },
+     {
+      "id": "portee",
+      "type": "portee"
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "victime",
+     "reel": "victime=gros",
+     "prediction": "victime=gros",
+     "verdict": "identique"
+    },
+    {
+     "id": "portee",
+     "reel": "portee=globale",
+     "prediction": "portee=globale",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 20.9
+  },
+  {
+   "id": "r10-oom-systeme-adj",
+   "titre": "OOM du système : oom_score_adj=-1000 exclut la plus grosse tâche",
+   "famille": "memoire",
+   "genre": "ressources",
+   "clone": true,
+   "etat_global": true,
+   "mesures": {
+    "mesure-ram": "990888",
+    "mesure-disponible": "798212",
+    "mesure-gros": "506",
+    "mesure-oom": "Out of memory: Killed process 7932 (petit) total-vm:337640kB, anon-rss:325504kB, file-rss:32kB, shmem-rss:0kB, UID:0 pgtables:696kB oom_score_adj:0"
+   },
+   "moteur": {
+    "genre": "ressources",
+    "defs": {
+     "principal": {
+      "machine": {
+       "ram": "990888K",
+       "swap": 0,
+       "noyau": "192676K"
+      },
+      "cgroups": [
+       {
+        "chemin": "system.slice/lorc-gros.service",
+        "oom_policy": "continue"
+       },
+       {
+        "chemin": "system.slice/lorc-petit.service",
+        "oom_policy": "continue"
+       }
+      ],
+      "processus": [
+       {
+        "pid": 10,
+        "comm": "gros",
+        "cgroup": "system.slice/lorc-gros.service",
+        "oom_policy": "continue",
+        "charge": {
+         "anon": "506M"
+        },
+        "oom_score_adj": -1000
+       },
+       {
+        "pid": 11,
+        "comm": "petit",
+        "cgroup": "system.slice/lorc-petit.service",
+        "depart": 3,
+        "charge": {
+         "anon": [
+          0,
+          "+20M/s",
+          "4000M"
+         ]
+        }
+       }
+      ],
+      "duree": 60
+     }
+    },
+    "sondes": [
+     {
+      "id": "victime",
+      "type": "victime"
+     },
+     {
+      "id": "portee",
+      "type": "portee"
+     }
+    ]
+   },
+   "sondes": [
+    {
+     "id": "victime",
+     "reel": "victime=petit",
+     "prediction": "victime=petit",
+     "verdict": "identique"
+    },
+    {
+     "id": "portee",
+     "reel": "portee=globale",
+     "prediction": "portee=globale",
+     "verdict": "identique"
+    }
+   ],
+   "verdict": "identique",
+   "duree_s": 19.8
+  }
+ ]
+}

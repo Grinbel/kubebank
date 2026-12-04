@@ -1,0 +1,617 @@
+id: systemd-services
+numero: 11
+titre: "systemd : services, drop-ins, sockets, timers, journal"
+resume: "Choisir le bon Type=, régler les redémarrages, surcharger une unité livrée par un drop-in, recharger la configuration, activer par socket, rattraper un timer et garder le journal."
+exercices:
+  - id: bon-type
+    titre: "Quand un service est-il démarré ?"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [type-service]
+    concept: |
+      Type= dit à systemd à quel moment considérer le service comme démarré, donc quand libérer les unités ordonnées après lui. simple : dès le lancement du programme. exec : une fois le programme exécuté. forking : quand le processus lancé se termine en laissant un démon derrière lui. oneshot : quand le programme a fini. notify : quand le programme envoie READY=1.
+
+      Un Type= qui ne correspond pas au programme se voit vite : systemd attend une fin qui ne vient pas (délai de démarrage dépassé), croit le service mort alors que son démon tourne, ou libère trop tôt les unités qui comptaient sur lui.
+    consigne: "Trois programmes démarrent mal : front reste au premier plan, legacy se détache en démon et rend la main, indexeur envoie READY=1 une fois son index chargé (client.service en dépend). Corrige Type= dans les trois services pour que les quatre soient actifs."
+    fichiers:
+      /etc/systemd/system/front.service: |
+        [Unit]
+        Description=Frontal
+
+        [Service]
+        Type=forking
+        ExecStart=/srv/m11/front
+      /etc/systemd/system/legacy.service: |
+        [Unit]
+        Description=Ancien démon
+
+        [Service]
+        Type=simple
+        ExecStart=/srv/m11/legacy
+      /etc/systemd/system/indexeur.service: |
+        [Unit]
+        Description=Indexeur
+
+        [Service]
+        Type=simple
+        ExecStart=/srv/m11/indexeur
+      /etc/systemd/system/client.service: |
+        [Unit]
+        Description=Client de l'index
+        Requires=indexeur.service
+        After=indexeur.service
+
+        [Service]
+        ExecStart=/srv/m11/client
+    programmes:
+      /srv/m11/front: {}
+      /srv/m11/legacy: {fork: true}
+      /srv/m11/indexeur: {notify: true, pret_apres: 4s}
+      /srv/m11/client: {exige_pret: [indexeur.service]}
+    daemon_reload: auto
+    scenario: ["systemctl start --no-block front", "systemctl start --no-block legacy", "systemctl start client"]
+    duree: 2min
+    modifiable:
+      - {cible: /etc/systemd/system/front.service, champs: [contenu]}
+      - {cible: /etc/systemd/system/legacy.service, champs: [contenu]}
+      - {cible: /etc/systemd/system/indexeur.service, champs: [contenu]}
+    objectifs:
+      - {id: front-actif, type: etat-unite, unite: front.service, attendu: active}
+      - {id: legacy-actif, type: etat-unite, unite: legacy.service, attendu: active}
+      - {id: indexeur-actif, type: etat-unite, unite: indexeur.service, attendu: active}
+      - {id: client-actif, type: etat-unite, unite: client.service, attendu: active}
+    indices:
+      - "Regarde, service par service, l'état final et la ligne Type= de son fichier."
+      - "Pour chaque programme, demande-toi à quel moment il est réellement prêt : à son lancement, à la fin du processus lancé, ou quand il le signale."
+      - "Quel Type= décrit un programme qui reste au premier plan, lequel un programme qui se détache, lequel un programme qui prévient systemd ?"
+    solution:
+      modifications:
+        /etc/systemd/system/front.service:
+          contenu: |
+            [Unit]
+            Description=Frontal
+
+            [Service]
+            Type=simple
+            ExecStart=/srv/m11/front
+        /etc/systemd/system/legacy.service:
+          contenu: |
+            [Unit]
+            Description=Ancien démon
+
+            [Service]
+            Type=forking
+            ExecStart=/srv/m11/legacy
+        /etc/systemd/system/indexeur.service:
+          contenu: |
+            [Unit]
+            Description=Indexeur
+
+            [Service]
+            Type=notify
+            ExecStart=/srv/m11/indexeur
+    erreurs_typiques:
+      - nom: "front laissé en forking"
+        reponse:
+          modifications:
+            /etc/systemd/system/legacy.service: {contenu: "[Unit]\nDescription=Ancien démon\n\n[Service]\nType=forking\nExecStart=/srv/m11/legacy\n"}
+            /etc/systemd/system/indexeur.service: {contenu: "[Unit]\nDescription=Indexeur\n\n[Service]\nType=notify\nExecStart=/srv/m11/indexeur\n"}
+        code: SD_TYPE_SERVICE
+        ou: {unite: front.service, directive: Type}
+        objectif: front-actif
+      - nom: "legacy laissé en simple"
+        reponse:
+          modifications:
+            /etc/systemd/system/front.service: {contenu: "[Unit]\nDescription=Frontal\n\n[Service]\nType=simple\nExecStart=/srv/m11/front\n"}
+            /etc/systemd/system/indexeur.service: {contenu: "[Unit]\nDescription=Indexeur\n\n[Service]\nType=notify\nExecStart=/srv/m11/indexeur\n"}
+        code: SD_TYPE_SERVICE
+        ou: {unite: legacy.service, directive: Type}
+        objectif: legacy-actif
+      - nom: "indexeur laissé en simple : client lancé trop tôt"
+        reponse:
+          modifications:
+            /etc/systemd/system/front.service: {contenu: "[Unit]\nDescription=Frontal\n\n[Service]\nType=simple\nExecStart=/srv/m11/front\n"}
+            /etc/systemd/system/legacy.service: {contenu: "[Unit]\nDescription=Ancien démon\n\n[Service]\nType=forking\nExecStart=/srv/m11/legacy\n"}
+        code: SD_TYPE_SERVICE
+        ou: {unite: indexeur.service, directive: Type}
+        objectif: client-actif
+      - nom: "indexeur pris pour un démon qui se détache"
+        reponse:
+          modifications:
+            /etc/systemd/system/front.service: {contenu: "[Unit]\nDescription=Frontal\n\n[Service]\nType=simple\nExecStart=/srv/m11/front\n"}
+            /etc/systemd/system/legacy.service: {contenu: "[Unit]\nDescription=Ancien démon\n\n[Service]\nType=forking\nExecStart=/srv/m11/legacy\n"}
+            /etc/systemd/system/indexeur.service: {contenu: "[Unit]\nDescription=Indexeur\n\n[Service]\nType=forking\nExecStart=/srv/m11/indexeur\n"}
+        code: SD_TYPE_SERVICE
+        ou: {unite: indexeur.service, directive: Type}
+        objectif: indexeur-actif
+
+  - id: boucle-redemarrage
+    titre: "Le service qui abandonne au bout de dix secondes"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [start-limit, restart-boucle]
+    concept: |
+      Restart= relance le programme quand il s'arrête ; RestartSec= fixe le délai avant la relance (100 ms par défaut). Chaque relance est un démarrage, et systemd en limite le nombre : au-delà de StartLimitBurst= démarrages (5 par défaut) dans la fenêtre StartLimitIntervalSec= (10 s par défaut), il abandonne et laisse l'unité en échec.
+
+      Un programme qui plante vite, relancé vite, atteint donc la limite en quelques secondes.
+    consigne: "sync.service plante aussitôt démarré tant que le serveur distant est injoignable. Il doit retenter sans fin, au moins trois fois en cinq minutes, sans jamais être abandonné par systemd. Ne change que le délai entre deux tentatives."
+    fichiers:
+      /etc/systemd/system/sync.service: |
+        [Unit]
+        Description=Synchronisation distante
+
+        [Service]
+        ExecStart=/srv/m11/sync
+        Restart=always
+        RestartSec=100ms
+    programmes:
+      /srv/m11/sync: {sort: {apres: 100ms, code: 1}}
+    daemon_reload: auto
+    scenario: ["systemctl start sync"]
+    duree: 302300ms
+    modifiable:
+      - {cible: /etc/systemd/system/sync.service, champs: [contenu]}
+    objectifs:
+      - {id: plusieurs, type: redemarrages, unite: sync.service, min: 3}
+      - {id: retente, type: etat-unite, unite: sync.service, attendu: activating}
+    indices:
+      - "Regarde combien de fois sync.service démarre pendant les dix premières secondes, et comment il finit."
+      - "Les relances automatiques comptent dans la limite de démarrage, comptée sur une fenêtre de temps glissante."
+      - "Avec quel délai entre deux tentatives la fenêtre ne contient-elle jamais assez de démarrages pour atteindre la limite ?"
+    solution:
+      modifications:
+        /etc/systemd/system/sync.service:
+          contenu: |
+            [Unit]
+            Description=Synchronisation distante
+
+            [Service]
+            ExecStart=/srv/m11/sync
+            Restart=always
+            RestartSec=20s
+    erreurs_typiques:
+      - nom: "délai allongé, mais encore trop court"
+        reponse:
+          modifications:
+            /etc/systemd/system/sync.service: {contenu: "[Unit]\nDescription=Synchronisation distante\n\n[Service]\nExecStart=/srv/m11/sync\nRestart=always\nRestartSec=500ms\n"}
+        code: SD_START_LIMIT
+        ou: {unite: sync.service}
+        objectif: retente
+      - nom: "relance seulement en cas d'échec : même rythme"
+        reponse:
+          modifications:
+            /etc/systemd/system/sync.service: {contenu: "[Unit]\nDescription=Synchronisation distante\n\n[Service]\nExecStart=/srv/m11/sync\nRestart=on-failure\nRestartSec=100ms\n"}
+        code: SD_START_LIMIT
+        ou: {unite: sync.service}
+        objectif: retente
+      - nom: "relance retirée pour éviter la limite"
+        reponse:
+          modifications:
+            /etc/systemd/system/sync.service: {contenu: "[Unit]\nDescription=Synchronisation distante\n\n[Service]\nExecStart=/srv/m11/sync\n"}
+        code: SD_RESTART_BOUCLE
+        ou: {unite: sync.service, directive: Restart}
+        objectif: plusieurs
+      - nom: "délai d'une seconde : encore cinq démarrages en dix secondes"
+        reponse:
+          modifications:
+            /etc/systemd/system/sync.service: {contenu: "[Unit]\nDescription=Synchronisation distante\n\n[Service]\nExecStart=/srv/m11/sync\nRestart=always\nRestartSec=1s\n"}
+        code: SD_START_LIMIT
+        ou: {unite: sync.service, directive: RestartSec}
+        objectif: retente
+
+  - id: surcharger-execstart
+    titre: "Changer la commande d'un service livré"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [liste-non-videe, daemon-reload-oublie]
+    concept: |
+      Un fichier d'unité livré par un paquet vit dans /usr/lib/systemd/system et sera écrasé à la prochaine mise à jour : on ne le modifie pas. On le surcharge par un drop-in, un fichier .conf dans /etc/systemd/system/<unité>.d/, lu après le fichier principal.
+
+      Une directive simple y remplace la valeur. Une directive de liste, comme ExecStart=, s'y ajoute à la liste ; une affectation vide remet la liste à zéro. Un service qui n'est pas un oneshot n'accepte qu'un seul ExecStart= : avec deux, systemd refuse de le charger.
+    consigne: "exporter.service, livré par un paquet, doit écouter sur le port 9200 au lieu du port par défaut (option --port 9200). Sans toucher au fichier livré, fais tourner le service avec cette option, puis redémarre-le."
+    fichiers:
+      /usr/lib/systemd/system/exporter.service: |
+        [Unit]
+        Description=Exportateur de métriques
+
+        [Service]
+        ExecStart=/srv/m11/exporter
+
+        [Install]
+        WantedBy=multi-user.target
+    programmes:
+      /srv/m11/exporter: {}
+    etat: {actives: [exporter.service]}
+    modifiable:
+      - {cible: /etc/systemd/system/exporter.service.d/, champs: [contenu]}
+      - {commandes: ["systemctl daemon-reload", "systemctl restart", "systemctl status", "systemctl cat", "systemctl show"]}
+    objectifs:
+      - {id: une-commande, type: directive-effective, unite: exporter.service, directive: ExecStart, nombre: 1, contient: "--port 9200"}
+      - {id: actif, type: etat-unite, unite: exporter.service, attendu: active}
+      - {id: livre-intact, type: inchange, chemin: /usr/lib/systemd/system/exporter.service}
+    indices:
+      - "Regarde les lignes ExecStart= que systemd a chargées pour exporter.service (systemctl cat, systemctl status)."
+      - "Dans un drop-in, une directive de liste s'ajoute à celles du fichier livré au lieu de les remplacer ; et systemd ne lit un fichier modifié qu'au rechargement de sa configuration."
+      - "Que doit contenir ton drop-in, avant ta propre ligne, pour que la commande livrée disparaisse, et que faut-il lancer avant le redémarrage ?"
+    solution:
+      modifications:
+        /etc/systemd/system/exporter.service.d/port.conf:
+          contenu: |
+            [Service]
+            ExecStart=
+            ExecStart=/srv/m11/exporter --port 9200
+      commandes: ["systemctl daemon-reload", "systemctl restart exporter"]
+    erreurs_typiques:
+      - nom: "liste non vidée : deux ExecStart="
+        reponse:
+          modifications:
+            /etc/systemd/system/exporter.service.d/port.conf: {contenu: "[Service]\nExecStart=/srv/m11/exporter --port 9200\n"}
+          commandes: ["systemctl daemon-reload", "systemctl restart exporter"]
+        code: SD_LISTE_NON_VIDEE
+        ou: {unite: exporter.service, directive: ExecStart, fichier: /etc/systemd/system/exporter.service.d/port.conf}
+      - nom: "daemon-reload oublié"
+        reponse:
+          modifications:
+            /etc/systemd/system/exporter.service.d/port.conf: {contenu: "[Service]\nExecStart=\nExecStart=/srv/m11/exporter --port 9200\n"}
+          commandes: ["systemctl restart exporter"]
+        code: SD_DAEMON_RELOAD
+        ou: {unite: exporter.service}
+      - nom: "drop-in sans l'extension .conf"
+        reponse:
+          modifications:
+            /etc/systemd/system/exporter.service.d/port: {contenu: "[Service]\nExecStart=\nExecStart=/srv/m11/exporter --port 9200\n"}
+          commandes: ["systemctl daemon-reload", "systemctl restart exporter"]
+        code: SD_DROPIN_PRIORITE
+        ou: {unite: exporter.service, directive: ExecStart, fichier: /usr/lib/systemd/system/exporter.service}
+      - nom: "fichier livré modifié"
+        reponse:
+          modifications:
+            /usr/lib/systemd/system/exporter.service: {contenu: "[Unit]\nDescription=Exportateur de métriques\n\n[Service]\nExecStart=/srv/m11/exporter --port 9200\n\n[Install]\nWantedBy=multi-user.target\n"}
+          commandes: ["systemctl daemon-reload", "systemctl restart exporter"]
+        code: OBJ_MODIF_INTERDITE
+        ou: {id: /usr/lib/systemd/system/exporter.service.contenu}
+
+  - id: qui-l-emporte
+    titre: "Trois drop-ins, une seule valeur"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [drop-in-priorite, daemon-reload-oublie]
+    concept: |
+      systemd cherche les drop-ins d'une unité dans /etc/systemd/system, /run/systemd/system et /usr/lib/systemd/system. Deux drop-ins de même nom : celui du répertoire le plus prioritaire (/etc, puis /run, puis /usr/lib) masque l'autre. Les drop-ins de noms différents sont tous lus, quel que soit leur répertoire, dans l'ordre alphabétique de leur nom ; pour une variable affectée plusieurs fois, la dernière affectation l'emporte.
+    consigne: "Prédis la valeur de MODE que voit worker.service, puis fais-lui voir MODE=prod sans modifier ni supprimer aucun des trois drop-ins existants."
+    fichiers:
+      /usr/lib/systemd/system/worker.service: |
+        [Unit]
+        Description=Traitement par lots
+
+        [Service]
+        ExecStart=/srv/m11/worker
+      /etc/systemd/system/worker.service.d/10-a.conf: |
+        [Service]
+        Environment=MODE=etc
+      /usr/lib/systemd/system/worker.service.d/20-b.conf: |
+        [Service]
+        Environment=MODE=paquet
+      /run/systemd/system/worker.service.d/05-c.conf: |
+        [Service]
+        Environment=MODE=run
+    programmes:
+      /srv/m11/worker: {}
+    etat: {actives: [worker.service]}
+    modifiable:
+      - {cible: /etc/systemd/system/worker.service.d/, champs: [contenu]}
+      - {commandes: ["systemctl daemon-reload", "systemctl restart", "systemctl cat", "systemctl show"]}
+    champs:
+      - id: mode-depart
+        libelle: "Valeur de MODE vue par worker.service au départ"
+        question: directive-effective
+        entree: {unite: worker.service, directive: Environment, variable: MODE}
+        saisie: choix
+        choix:
+          - {valeur: etc, libelle: etc}
+          - {valeur: paquet, libelle: paquet}
+          - {valeur: run, libelle: run}
+        code_erreur: SD_DROPIN_PRIORITE
+        indices:
+          - "Regarde les noms des trois drop-ins, pas seulement leurs répertoires."
+          - "La priorité des répertoires ne départage que des drop-ins de même nom ; les autres sont lus dans un ordre qui ne dépend que de leur nom."
+          - "Dans quel ordre les trois noms se lisent-ils, et lequel affecte MODE en dernier ?"
+    objectifs:
+      - {id: mode-prod, type: directive-effective, unite: worker.service, directive: Environment, variable: MODE, valeur: prod}
+      - {id: a-intact, type: inchange, chemin: /etc/systemd/system/worker.service.d/10-a.conf}
+    indices:
+      - "Regarde l'ordre dans lequel systemctl cat affiche les drop-ins de worker.service."
+      - "Le drop-in qui gagne pour une variable est celui qui l'affecte en dernier ; un drop-in ajouté se range parmi les autres selon son nom."
+      - "Quel nom donner à ton drop-in pour qu'il soit lu après tous les autres, et que faut-il faire pour que systemd le lise ?"
+    solution:
+      mode-depart: paquet
+      modifications:
+        /etc/systemd/system/worker.service.d/90-prod.conf:
+          contenu: |
+            [Service]
+            Environment=MODE=prod
+      commandes: ["systemctl daemon-reload"]
+    erreurs_typiques:
+      - nom: "croire que /etc l'emporte toujours"
+        reponse:
+          mode-depart: etc
+          modifications:
+            /etc/systemd/system/worker.service.d/90-prod.conf: {contenu: "[Service]\nEnvironment=MODE=prod\n"}
+          commandes: ["systemctl daemon-reload"]
+        code: SD_DROPIN_PRIORITE
+        ou: {id: mode-depart}
+      - nom: "nouveau drop-in dans /etc, mais lu trop tôt"
+        reponse:
+          mode-depart: paquet
+          modifications:
+            /etc/systemd/system/worker.service.d/15-prod.conf: {contenu: "[Service]\nEnvironment=MODE=prod\n"}
+          commandes: ["systemctl daemon-reload"]
+        code: SD_DROPIN_PRIORITE
+        ou: {unite: worker.service, fichier: /usr/lib/systemd/system/worker.service.d/20-b.conf}
+        objectif: mode-prod
+      - nom: "drop-in bien nommé, daemon-reload oublié"
+        reponse:
+          mode-depart: paquet
+          modifications:
+            /etc/systemd/system/worker.service.d/90-prod.conf: {contenu: "[Service]\nEnvironment=MODE=prod\n"}
+          commandes: ["systemctl restart worker"]
+        code: SD_DAEMON_RELOAD
+        ou: {unite: worker.service}
+        objectif: mode-prod
+      - nom: "drop-in existant modifié"
+        reponse:
+          mode-depart: paquet
+          modifications:
+            /etc/systemd/system/worker.service.d/10-a.conf: {contenu: "[Service]\nEnvironment=MODE=prod\n"}
+          commandes: ["systemctl daemon-reload"]
+        code: SD_DROPIN_PRIORITE
+        ou: {unite: worker.service, fichier: /usr/lib/systemd/system/worker.service.d/20-b.conf}
+        objectif: mode-prod
+
+  - id: daemon-reload
+    titre: "J'ai corrigé le fichier, le service échoue toujours"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [daemon-reload-oublie]
+    concept: |
+      systemd ne relit pas les fichiers d'unité à chaque démarrage d'un service : il travaille sur la configuration qu'il a chargée. Après une modification sur le disque, une unité active ou en échec garde l'ancienne configuration, même à travers systemctl restart, jusqu'au systemctl daemon-reload ; systemctl status et systemctl cat le signalent par un avertissement « changed on disk ».
+
+      Recharger la configuration ne relance aucun programme : un service en échec le reste tant qu'on ne le redémarre pas.
+    consigne: "api.service échouait faute de la variable CONFIG. Un collègue l'a ajoutée dans /etc/systemd/system/api.service, puis a tapé systemctl restart api : le service échoue toujours. Fais-le démarrer avec ce fichier, sans le modifier."
+    fichiers:
+      /etc/systemd/system/api.service: |
+        [Unit]
+        Description=API
+
+        [Service]
+        ExecStart=/srv/m11/api
+      /srv/m11/api.service.corrige: |
+        [Unit]
+        Description=API
+
+        [Service]
+        Environment=CONFIG=/etc/api/api.conf
+        ExecStart=/srv/m11/api
+    programmes:
+      /srv/m11/api: {besoin_env: [CONFIG]}
+    etat:
+      actives: [api.service]
+      commandes: ["mv /srv/m11/api.service.corrige /etc/systemd/system/api.service", "systemctl restart api"]
+    modifiable:
+      - {commandes: ["systemctl daemon-reload", "systemctl restart", "systemctl start", "systemctl status", "systemctl cat", "systemctl show"]}
+    objectifs:
+      - {id: valeur, type: directive-effective, unite: api.service, directive: Environment, variable: CONFIG, valeur: /etc/api/api.conf}
+      - {id: actif, type: etat-unite, unite: api.service, attendu: active}
+    indices:
+      - "Regarde ce que systemctl status api affiche au-dessus de son état, et la valeur de Environment= dans systemctl show."
+      - "Le fichier sur le disque n'est pas la configuration que systemd utilise : il garde celle qu'il a chargée tant qu'on ne lui demande pas de relire ses fichiers."
+      - "Quelle commande fait relire à systemd ses fichiers d'unité, et que faut-il faire ensuite pour que le programme soit relancé ?"
+    solution:
+      commandes: ["systemctl daemon-reload", "systemctl restart api"]
+    erreurs_typiques:
+      - nom: "redémarrer encore une fois"
+        reponse: {commandes: ["systemctl restart api"]}
+        code: SD_DAEMON_RELOAD
+        ou: {unite: api.service}
+        objectif: valeur
+      - nom: "recharger sans relancer le service"
+        reponse: {commandes: ["systemctl daemon-reload"]}
+        code: SD_ENVIRONNEMENT
+        ou: {unite: api.service}
+        objectif: actif
+      - nom: "démarrer à nouveau, sans recharger"
+        reponse: {commandes: ["systemctl start api"]}
+        code: SD_DAEMON_RELOAD
+        ou: {unite: api.service}
+        objectif: valeur
+
+  - id: activation-socket
+    titre: "Le serveur qui démarre avant d'être appelé"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [socket-activation]
+    concept: |
+      Avec l'activation par socket, systemd ouvre le port lui-même et ne démarre le service qu'à la première connexion, en lui passant le descripteur déjà ouvert. Avec Accept=no (le défaut), la socket truc.socket active le service truc.service, ou celui que nomme Service=. Le lien entre les deux vient de la socket elle-même : il n'y a rien à ajouter pour que le service soit trouvé.
+
+      Une dépendance (Wants=, Requires=) de la socket vers son service fait l'inverse de ce qu'on cherche : elle tire le service dans la transaction dès le démarrage de la socket, avant toute connexion.
+    consigne: "Pour économiser la mémoire, echo.service ne doit démarrer qu'à la première connexion sur sa socket, puis la servir. Pour « être sûr qu'il soit trouvé », un collègue a ajouté une ligne à echo.socket : depuis, le service démarre tout de suite. Corrige echo.socket."
+    fichiers:
+      /etc/systemd/system/echo.socket: |
+        [Unit]
+        Description=Socket du serveur echo
+        Requires=echo.service
+
+        [Socket]
+        ListenStream=7777
+
+        [Install]
+        WantedBy=sockets.target
+      /etc/systemd/system/echo.service: |
+        [Unit]
+        Description=Serveur echo
+
+        [Service]
+        ExecStart=/srv/m11/echo
+    programmes:
+      /srv/m11/echo: {socket: true}
+    daemon_reload: auto
+    scenario: ["systemctl start echo.socket", "avancer 5s", "connexion 7777"]
+    modifiable:
+      - {cible: /etc/systemd/system/echo.socket, champs: [contenu]}
+    objectifs:
+      - {id: au-repos, type: etat-unite, unite: echo.service, attendu: inactive, t: 4s, libelle: "echo.service arrêté avant la première connexion"}
+      - {id: servie, type: connexion, port: 7777, attendu: servie}
+      - {id: reveille, type: etat-unite, unite: echo.service, attendu: active, libelle: "echo.service actif après la connexion"}
+    indices:
+      - "Regarde à quel moment echo.service démarre sur la frise, et quelle ligne de echo.socket le fait entrer dans la transaction."
+      - "Une socket trouve son service par son nom, sans dépendance ; une dépendance, elle, démarre le service avec la socket."
+      - "Quelle ligne de la section [Unit] de echo.socket faut-il enlever, et faut-il la remplacer par quelque chose ?"
+    solution:
+      modifications:
+        /etc/systemd/system/echo.socket:
+          contenu: |
+            [Unit]
+            Description=Socket du serveur echo
+
+            [Socket]
+            ListenStream=7777
+
+            [Install]
+            WantedBy=sockets.target
+    erreurs_typiques:
+      - nom: "dépendance affaiblie au lieu d'être retirée"
+        reponse:
+          modifications:
+            /etc/systemd/system/echo.socket: {contenu: "[Unit]\nDescription=Socket du serveur echo\nWants=echo.service\n\n[Socket]\nListenStream=7777\n\n[Install]\nWantedBy=sockets.target\n"}
+        code: SD_ETAT_UNITE
+        ou: {unite: echo.service}
+        objectif: au-repos
+      - nom: "dépendance remplacée par un Service= mal orthographié"
+        reponse:
+          modifications:
+            /etc/systemd/system/echo.socket: {contenu: "[Unit]\nDescription=Socket du serveur echo\n\n[Socket]\nListenStream=7777\nService=echod.service\n\n[Install]\nWantedBy=sockets.target\n"}
+        code: SD_SOCKET
+        ou: {unite: echo.socket}
+        objectif: servie
+      - nom: "dépendance gardée, ordre ajouté"
+        reponse:
+          modifications:
+            /etc/systemd/system/echo.socket: {contenu: "[Unit]\nDescription=Socket du serveur echo\nRequires=echo.service\nBefore=echo.service\n\n[Socket]\nListenStream=7777\n\n[Install]\nWantedBy=sockets.target\n"}
+        code: SD_ETAT_UNITE
+        ou: {unite: echo.service}
+        objectif: au-repos
+
+  - id: timer-rattrapage
+    titre: "La sauvegarde de 3 h n'a pas eu lieu"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [timer-calendrier]
+    concept: |
+      Un timer OnCalendar= déclenche son service aux instants du calendrier. Si la machine est éteinte à ce moment-là, le déclenchement est perdu : au démarrage, le timer calcule simplement le prochain instant. Avec Persistent=true, systemd garde sur le disque la date du dernier déclenchement (dans /var/lib/systemd/timers) et, au démarrage, déclenche aussitôt le service si un instant prévu est passé entre-temps.
+    consigne: "La sauvegarde quotidienne de 3 h n'a pas eu lieu : la machine était éteinte de 2 h à 4 h. Corrige backup.timer pour que, dans ce cas, la sauvegarde parte dès le redémarrage."
+    fichiers:
+      /etc/systemd/system/backup.timer: |
+        [Unit]
+        Description=Sauvegarde quotidienne
+
+        [Timer]
+        OnCalendar=*-*-* 03:00:00
+
+        [Install]
+        WantedBy=timers.target
+      /etc/systemd/system/backup.service: |
+        [Unit]
+        Description=Sauvegarde
+
+        [Service]
+        Type=oneshot
+        ExecStart=/srv/m11/backup
+    programmes:
+      /srv/m11/backup: {duree: 5s}
+    horloge: "2026-12-04 02:00"
+    etat: {activees: [backup.timer], actives: [backup.timer], stamps: {backup.timer: "2026-12-03 03:00"}}
+    scenario: ["eteindre 2h"]
+    modifiable:
+      - {cible: /etc/systemd/system/backup.timer, champs: [contenu]}
+      - {cible: /etc/systemd/system/backup.service, champs: [contenu]}
+      - {commandes: ["systemctl daemon-reload", "systemctl restart", "systemctl list-timers", "systemctl cat"]}
+    objectifs:
+      - {id: rattrapee, type: declenche, unite: backup.service, min: 1, apres: reboot}
+    indices:
+      - "Regarde la section [Timer] de backup.timer et ce que fait le timer au démarrage de 4 h."
+      - "Au démarrage, un timer calcule son prochain instant à partir de maintenant, sauf s'il garde la trace du dernier déclenchement."
+      - "Quelle directive de la section [Timer] fait rattraper au démarrage un instant manqué ?"
+    solution:
+      modifications:
+        /etc/systemd/system/backup.timer:
+          contenu: |
+            [Unit]
+            Description=Sauvegarde quotidienne
+
+            [Timer]
+            OnCalendar=*-*-* 03:00:00
+            Persistent=true
+
+            [Install]
+            WantedBy=timers.target
+      commandes: ["systemctl daemon-reload"]
+    erreurs_typiques:
+      - nom: "directive dans la section [Unit]"
+        reponse:
+          modifications:
+            /etc/systemd/system/backup.timer: {contenu: "[Unit]\nDescription=Sauvegarde quotidienne\nPersistent=true\n\n[Timer]\nOnCalendar=*-*-* 03:00:00\n\n[Install]\nWantedBy=timers.target\n"}
+          commandes: ["systemctl daemon-reload"]
+        code: SD_TIMER
+        ou: {unite: backup.timer}
+      - nom: "délai après le démarrage à la place du rattrapage"
+        reponse:
+          modifications:
+            /etc/systemd/system/backup.timer: {contenu: "[Unit]\nDescription=Sauvegarde quotidienne\n\n[Timer]\nOnCalendar=*-*-* 03:00:00\nOnBootSec=15min\n\n[Install]\nWantedBy=timers.target\n"}
+          commandes: ["systemctl daemon-reload"]
+        code: SD_TIMER
+        ou: {unite: backup.timer}
+      - nom: "directive posée dans le service au lieu du timer"
+        reponse:
+          modifications:
+            /etc/systemd/system/backup.service: {contenu: "[Unit]\nDescription=Sauvegarde\n\n[Service]\nType=oneshot\nPersistent=true\nExecStart=/srv/m11/backup\n"}
+          commandes: ["systemctl daemon-reload"]
+        code: SD_TIMER
+        ou: {unite: backup.timer}
+
+  - id: journal-perdu
+    titre: "Le journal d'avant le plantage a disparu"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [journal-volatile]
+    concept: |
+      journald garde le journal soit en mémoire, dans /run/log/journal, perdu à chaque redémarrage, soit sur le disque, dans /var/log/journal. Avec Storage=auto, la valeur par défaut de systemd 257, il écrit sur le disque seulement si le répertoire /var/log/journal existe ; sinon il reste en mémoire, sans message d'erreur. Storage=persistent crée ce répertoire au besoin.
+
+      Les fichiers *.conf de /etc/systemd/journald.conf.d/ surchargent journald.conf.
+    consigne: "Après un plantage, journalctl -b -1 ne montre rien. Fais en sorte que le journal survive aux redémarrages, au choix par la configuration de journald ou sans y toucher."
+    journald: {Storage: auto}
+    modifiable:
+      - {cible: /etc/systemd/journald.conf.d/, champs: [contenu]}
+      - {commandes: [mkdir, journalctl, "systemctl restart", "systemctl status", "systemd-analyze cat-config"]}
+    objectifs:
+      - {id: persistant, type: journal-persistant}
+    indices:
+      - "Regarde la valeur de Storage= que journald applique, et où il écrit aujourd'hui."
+      - "En mode automatique, journald choisit le disque seulement si un répertoire précis existe déjà."
+      - "Quel répertoire journald cherche-t-il pour écrire sur le disque, ou quelle valeur de Storage= le crée lui-même ?"
+    solution:
+      commandes: ["mkdir -p /var/log/journal"]
+    erreurs_typiques:
+      - nom: "répertoire créé au mauvais endroit"
+        reponse: {commandes: ["mkdir -p /var/journal"]}
+        code: SD_JOURNAL_VOLATILE
+      - nom: "vider le journal en mémoire vers le disque, sans répertoire"
+        reponse: {commandes: ["journalctl --flush"]}
+        code: SD_JOURNAL_VOLATILE
+      - nom: "redémarrer journald sans rien changer"
+        reponse: {commandes: ["systemctl restart systemd-journald"]}
+        code: SD_JOURNAL_VOLATILE
+      - nom: "réglage écrit dans un fichier sans .conf"
+        reponse:
+          modifications:
+            /etc/systemd/journald.conf.d/persistant: {contenu: "[Journal]\nStorage=persistent\n"}
+        code: SD_JOURNAL_VOLATILE

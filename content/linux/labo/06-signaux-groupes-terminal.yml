@@ -1,0 +1,334 @@
+id: signaux-groupes-terminal
+numero: 6
+titre: "Signaux, groupes et terminal"
+resume: "Prévoir l'effet d'un signal selon sa disposition, savoir qui reçoit Ctrl+C et SIGHUP, arrêter proprement un processus ou un service, lire un statut de sortie et comprendre le PID 1 d'un conteneur."
+exercices:
+  - id: dispositions
+    titre: "Les dispositions"
+    type: processus
+    oracle: true
+    types_erreur: [signal-ignore, signal-non-interceptable]
+    concept: |
+      Pour chaque signal, un processus a une disposition (signal(7)) :
+
+      - **défaut** : l'action prévue par le noyau pour ce signal (terminer pour `SIGTERM` et `SIGINT`, arrêter pour `SIGSTOP`, ne rien faire pour `SIGCHLD`) ;
+      - **ignoré** : le signal est jeté à l'arrivée ;
+      - **gestionnaire** : une fonction du programme est appelée, et le programme décide de la suite.
+
+      Deux signaux échappent à cette règle : `SIGKILL` et `SIGSTOP` ne peuvent être ni ignorés, ni interceptés, ni bloqués. C'est ce qui permet à l'administrateur de toujours arrêter ou tuer un processus.
+    consigne: "Le processus 900 ignore SIGTERM et a un gestionnaire pour SIGINT. root lui envoie SIGTERM à t = 2, SIGINT à t = 3, SIGSTOP à t = 4, puis SIGKILL à t = 5. Prédis l'effet de chaque signal."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: app, utilisateur: alice, dispositions: {TERM: ignore, INT: gestionnaire}}
+    programme:
+      - {t: 1, pid: 900, action: sommeil}
+      - {t: 2, pid: 1, action: kill, cible: 900, signal: TERM}
+      - {t: 3, pid: 1, action: kill, cible: 900, signal: INT}
+      - {t: 4, pid: 1, action: kill, cible: 900, signal: STOP}
+      - {t: 5, pid: 1, action: kill, cible: 900, signal: KILL}
+    champs:
+      - {id: vit-term, libelle: "900 est-il encore là après SIGTERM (t = 2) ?", question: proc-survit, entree: {pid: 900, t: 2}, saisie: ouinon, code_erreur: SIG_IGNORE}
+      - {id: issue-int, libelle: "Effet de SIGINT à t = 3", question: proc-issue, entree: {pid: 900, signal: INT}, saisie: choix, choix: [termine, ignore, gestionnaire, arrete]}
+      - {id: issue-stop, libelle: "Effet de SIGSTOP à t = 4", question: proc-issue, entree: {pid: 900, signal: STOP}, saisie: choix, choix: [termine, ignore, gestionnaire, arrete]}
+      - {id: issue-kill, libelle: "Effet de SIGKILL à t = 5", question: proc-issue, entree: {pid: 900, signal: KILL}, saisie: choix, choix: [termine, ignore, gestionnaire, arrete]}
+    indices:
+      - "Pour chaque signal, regarde la disposition que 900 a posée, et si ce signal peut seulement en avoir une."
+      - "Un signal ignoré est jeté, un signal intercepté appelle une fonction du programme ; deux signaux échappent au programme et sont appliqués par le noyau quoi qu'il ait demandé."
+      - "Lesquels des quatre signaux le programme a-t-il le droit de traiter lui-même ?"
+    solution:
+      vit-term: oui
+      issue-int: gestionnaire
+      issue-stop: arrete
+      issue-kill: termine
+    erreurs_typiques:
+      - {nom: "SIGTERM tue malgré la disposition", reponse: {vit-term: non, issue-int: gestionnaire, issue-stop: arrete, issue-kill: termine}, code: SIG_IGNORE, ou: {id: vit-term}}
+      - {nom: "le programme peut ignorer SIGSTOP", reponse: {vit-term: oui, issue-int: gestionnaire, issue-stop: ignore, issue-kill: termine}, code: SIG_NON_INTERCEPTABLE, ou: {id: issue-stop}}
+      - {nom: "le gestionnaire intercepte aussi SIGKILL", reponse: {vit-term: oui, issue-int: gestionnaire, issue-stop: arrete, issue-kill: gestionnaire}, code: SIG_NON_INTERCEPTABLE, ou: {id: issue-kill}}
+
+  - id: ctrl-c-pipeline
+    titre: "Ctrl+C sur un pipeline"
+    type: processus
+    oracle: true
+    types_erreur: [groupe-processus]
+    concept: |
+      Un shell interactif range chaque commande, pipeline compris, dans son propre groupe de processus (une « tâche »). Le terminal a un seul groupe de premier plan : celui de la tâche que le shell attend.
+
+      Ctrl+C ne vise pas un processus : le terminal envoie `SIGINT` à **tout** le groupe de premier plan (termios(3)). Les tâches lancées avec `&` sont dans d'autres groupes et ne reçoivent rien. Le shell, lui, intercepte `SIGINT` et reprend la main ; il note pour la tâche le statut d'un processus tué par ce signal.
+    consigne: "Dans un bash interactif (900), alice lance `sleep 100 &` (PID 1000), puis `sleep 100 | cat` (PID 1001 et 1002), et tape Ctrl+C à t = 3. Prédis qui reçoit SIGINT et ce qu'affiche ensuite `echo $?`."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: bash, utilisateur: alice, pgid: 900, sid: 900, tty: pts/0, interactif: true}
+    programme:
+      - {t: 1, pid: 900, action: lance, commandes: [sleep], arriere_plan: true}
+      - {t: 2, pid: 900, action: lance, commandes: [sleep, cat]}
+    evenements:
+      - {t: 3, terminal: pts/0, touche: ctrl-c}
+    champs:
+      - {id: sig-1000, libelle: "Effet de SIGINT sur 1000 (sleep en arrière-plan)", question: proc-issue, entree: {pid: 1000, signal: INT}, saisie: choix, choix: [termine, ignore, gestionnaire, non-recu], code_erreur: SIG_GROUPE}
+      - {id: sig-1001, libelle: "Effet de SIGINT sur 1001 (sleep du pipeline)", question: proc-issue, entree: {pid: 1001, signal: INT}, saisie: choix, choix: [termine, ignore, gestionnaire, non-recu], code_erreur: SIG_GROUPE}
+      - {id: sig-1002, libelle: "Effet de SIGINT sur 1002 (cat du pipeline)", question: proc-issue, entree: {pid: 1002, signal: INT}, saisie: choix, choix: [termine, ignore, gestionnaire, non-recu], code_erreur: SIG_GROUPE}
+      - {id: statut, libelle: "Valeur de $? dans le shell à t = 4", question: proc-statut, entree: {shell: 900, t: 4}, saisie: nombre}
+    indices:
+      - "Regarde dans quel groupe de processus le shell a rangé chaque commande, et lequel est au premier plan."
+      - "Une touche du terminal vise tout le groupe de premier plan, pas un processus ; une tâche lancée avec & a son propre groupe."
+      - "Quels processus appartiennent à la tâche que le shell attend au moment de la touche, et comment le shell code-t-il la mort par un signal ?"
+    solution:
+      sig-1000: non-recu
+      sig-1001: termine
+      sig-1002: termine
+      statut: "130"
+    erreurs_typiques:
+      - {nom: "la tâche de fond reçoit aussi Ctrl+C", reponse: {sig-1000: termine, sig-1001: termine, sig-1002: termine, statut: "130"}, code: SIG_GROUPE, ou: {id: sig-1000}}
+      - {nom: "seul le dernier étage reçoit le signal", reponse: {sig-1000: non-recu, sig-1001: non-recu, sig-1002: termine, statut: "130"}, code: SIG_GROUPE, ou: {id: sig-1001}}
+      - {nom: "numéro du signal au lieu du statut", reponse: {sig-1000: non-recu, sig-1001: termine, sig-1002: termine, statut: "2"}, code: CALC_STATUT, ou: {id: statut}}
+
+  - id: arriere-plan-script
+    titre: "Arrière-plan d'un script"
+    type: processus
+    oracle: true
+    types_erreur: [signal-herite-ignore]
+    concept: |
+      Un shell **non interactif** (un script, ou `bash -c '…'`) n'a pas de contrôle des tâches. Pour que Ctrl+C sur le terminal n'atteigne pas ses commandes d'arrière-plan, il les lance avec `SIGINT` et `SIGQUIT` ignorés (manuel de bash, « Signals »). Comme une disposition « ignoré » survit à `fork` et à `execve`, le programme lancé ignore ces deux signaux sans l'avoir demandé : `grep SigIgn /proc/PID/status` montre `0000000000000006` (bits 2 et 3).
+
+      Pour l'arrêter proprement, on lui envoie un signal qu'il n'ignore pas et qu'il sait traiter, en général `SIGTERM` ; `SIGKILL` l'arrêterait aussi, mais sans lui laisser finir son travail.
+    consigne: "Un script (950, `bash -c 'worker &'`) a lancé worker (1000) puis s'est terminé. worker sait s'arrêter proprement (statut 0) quand on le lui demande, mais `kill -INT 1000` (ligne 4) n'y fait rien. Prédis l'effet de cette ligne, puis corrige-la."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: bash, utilisateur: alice, pgid: 900, sid: 900, tty: pts/0, interactif: true}
+        - {pid: 950, ppid: 900, comm: bash, utilisateur: alice, shell: true}
+    programme:
+      - {t: 1, pid: 950, action: lance, commandes: [worker], arriere_plan: true}
+      - {t: 2, pid: 1000, action: disposition, signal: TERM, valeur: gestionnaire, puis: exit, code: 0}
+      - {t: 2, pid: 950, action: exit, code: 0}
+      - {t: 3, pid: 900, action: kill, cible: 1000, signal: INT}
+    modifiable: {programme: [4], actions: [kill]}
+    champs:
+      - {id: vit-int, libelle: "worker est-il encore là après SIGINT (t = 3) ?", question: proc-survit, entree: {pid: 1000, t: 3}, saisie: ouinon, code_erreur: SIG_HERITE_IGNORE}
+    objectifs:
+      - {id: arret-propre, type: statut, pid: 1000, attendu: 0}
+    indices:
+      - "Regarde comment worker a été lancé et ce que montre la ligne SigIgn de son /proc/1000/status."
+      - "Un shell sans contrôle des tâches lance ses commandes d'arrière-plan avec deux signaux ignorés, et cette disposition traverse execve ; worker ne traite lui-même qu'un seul signal."
+      - "Quel signal worker n'ignore-t-il pas et sait-il traiter pour finir son travail avant de sortir ?"
+    solution:
+      vit-int: oui
+      modifications:
+        programme:
+          "4": {signal: TERM}
+    erreurs_typiques:
+      - {nom: "croire que SIGINT arrête worker", reponse: {vit-int: non, modifications: {programme: {"4": {signal: TERM}}}}, code: SIG_HERITE_IGNORE, ou: {id: vit-int}}
+      - {nom: "SIGQUIT, ignoré lui aussi", reponse: {vit-int: oui, modifications: {programme: {"4": {signal: QUIT}}}}, code: PROC_STATUT_SORTIE, ou: {pid: 1000}, objectif: arret-propre}
+      - {nom: "SIGKILL : arrêté, mais pas proprement", reponse: {vit-int: oui, modifications: {programme: {"4": {signal: KILL}}}}, code: PROC_STATUT_SORTIE, ou: {pid: 1000}, objectif: arret-propre}
+
+  - id: session-ssh
+    titre: "La session SSH qui se ferme"
+    type: processus
+    oracle: true
+    types_erreur: [sighup-session]
+    concept: |
+      Quand le terminal d'une session disparaît (connexion SSH coupée, fenêtre fermée), le noyau envoie `SIGHUP` au chef de session, ici le shell. Un bash interactif qui reçoit `SIGHUP` le renvoie à toutes ses tâches avant de sortir (bash(1), « SIGNALS ») ; l'action par défaut de `SIGHUP` est de terminer.
+
+      Deux façons de survivre : `nohup cmd &` lance la commande avec `SIGHUP` ignoré ; `setsid cmd` la place dans une nouvelle session, sans terminal, que la fermeture ne concerne plus. Taper `exit` est différent : bash n'envoie alors rien à ses tâches (option `huponexit` désactivée par défaut).
+    consigne: "Dans sa session SSH (bash 900), alice a lancé `cmd &` (1000), `nohup cmd &` (1001) et `setsid cmd` (1002), puis la connexion se coupe à t = 5. Prédis les survivants, puis change le lancement de 1000 pour qu'il survive lui aussi."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: bash, utilisateur: alice, pgid: 900, sid: 900, tty: pts/0, interactif: true}
+    programme:
+      - {t: 1, pid: 900, action: lance, commandes: [cmd], arriere_plan: true}
+      - {t: 2, pid: 900, action: lance, commandes: [cmd], arriere_plan: true, nohup: true}
+      - {t: 3, pid: 900, action: lance, commandes: [cmd], setsid: true}
+    evenements:
+      - {t: 5, terminal: pts/0, touche: fermeture}
+    modifiable: {programme: [1], actions: [lance]}
+    champs:
+      - {id: vit-1000, libelle: "1000 (cmd &) est-il encore là à t = 6 ?", question: proc-survit, entree: {pid: 1000, t: 6}, saisie: ouinon}
+      - {id: vit-1001, libelle: "1001 (nohup cmd &) est-il encore là à t = 6 ?", question: proc-survit, entree: {pid: 1001, t: 6}, saisie: ouinon}
+      - {id: vit-1002, libelle: "1002 (setsid cmd) est-il encore là à t = 6 ?", question: proc-survit, entree: {pid: 1002, t: 6}, saisie: ouinon, code_erreur: SIG_SIGHUP_SESSION}
+    objectifs:
+      - {id: survit, type: vivant, pid: 1000, t: 6}
+    indices:
+      - "Regarde ce que reçoit chaque processus quand la session se ferme, et de qui."
+      - "Le chef de session reçoit SIGHUP et le renvoie à ses tâches ; un processus survit s'il ignore ce signal ou s'il n'appartient plus à la session."
+      - "Laquelle des deux protections peux-tu ajouter au lancement de 1000, sans changer la commande elle-même ?"
+    solution:
+      vit-1000: non
+      vit-1001: oui
+      vit-1002: oui
+      modifications:
+        programme:
+          "1": {nohup: true}
+    erreurs_typiques:
+      - {nom: "une tâche de fond ne reçoit rien", reponse: {vit-1000: oui, vit-1001: oui, vit-1002: oui, modifications: {programme: {"1": {nohup: true}}}}, code: SIG_SIGHUP_SESSION, ou: {id: vit-1000}}
+      - {nom: "nohup ne protège pas une commande en arrière-plan", reponse: {vit-1000: non, vit-1001: non, vit-1002: oui, modifications: {programme: {"1": {nohup: true}}}}, code: SIG_SIGHUP_SESSION, ou: {id: vit-1001}}
+      - {nom: "setsid ne détache pas de la session", reponse: {vit-1000: non, vit-1001: oui, vit-1002: non, modifications: {programme: {"1": {nohup: true}}}}, code: SIG_SIGHUP_SESSION, ou: {id: vit-1002}}
+      - {nom: "lancement laissé tel quel", reponse: {vit-1000: non, vit-1001: oui, vit-1002: oui, modifications: {programme: {"1": {arriere_plan: true}}}}, code: SIG_SIGHUP_SESSION, ou: {pid: 1000}, objectif: survit}
+
+  - id: arret-service-sourd
+    titre: "Le service qui retarde l'arrêt"
+    type: unites-systemd
+    oracle: true
+    types_erreur: [type-service]
+    concept: |
+      Pour arrêter un service, systemd envoie `SIGTERM` à ses processus, puis attend. S'ils ne sont toujours pas sortis au bout de `TimeoutStopSec=` (1 min 30 s par défaut dans la VM), il envoie `SIGKILL` (« State 'stop-sigterm' timed out. Killing. »), et l'unité passe en échec avec le résultat `timeout` (systemd.service(5), systemd.kill(5)).
+
+      Un programme qui ignore `SIGTERM` retarde donc chaque arrêt, et chaque extinction de la machine, de tout ce délai. `TimeoutStopSec=` se règle dans la section `[Service]` ; `TimeoutStartSec=` ne borne que le démarrage.
+    consigne: "file.service ignore SIGTERM : chaque arrêt de la machine attend une minute et demie. Fais en sorte que systemd ne l'attende pas plus de dix secondes, puis prédis le résultat de l'unité une fois l'arrêt fini."
+    fichiers:
+      /etc/systemd/system/file.service: |
+        [Unit]
+        Description=File d'attente
+
+        [Service]
+        ExecStart=/srv/m06/file
+    programmes:
+      /srv/m06/file: {ignore_sigterm: true}
+    daemon_reload: auto
+    scenario: ["systemctl start file", "systemctl stop file"]
+    duree: 2min
+    modifiable:
+      - {cible: /etc/systemd/system/file.service, champs: [contenu]}
+    champs:
+      - {id: resultat, libelle: "Result de file.service une fois l'arrêt fini, sans correction", question: unite-resultat, entree: {unite: file.service}, saisie: choix, choix: [success, exit-code, signal, timeout]}
+    objectifs:
+      - {id: arret-borne, type: etat-unite, unite: file.service, attendu: failed, t: 20s}
+    indices:
+      - "Regarde l'état de file.service pendant l'arrêt : combien de temps reste-t-il en stop-sigterm ?"
+      - "systemd attend la sortie du programme après SIGTERM pendant un délai réglable, puis le tue ; ce délai d'arrêt se règle dans la section du service, et il est distinct du délai de démarrage."
+      - "Quelle directive de [Service] borne l'attente après SIGTERM, et que note systemd quand il doit aller jusqu'à SIGKILL ?"
+    solution:
+      resultat: timeout
+      modifications:
+        /etc/systemd/system/file.service:
+          contenu: |
+            [Unit]
+            Description=File d'attente
+
+            [Service]
+            ExecStart=/srv/m06/file
+            TimeoutStopSec=10s
+    erreurs_typiques:
+      - nom: "délai de démarrage au lieu du délai d'arrêt"
+        reponse:
+          resultat: timeout
+          modifications:
+            /etc/systemd/system/file.service: {contenu: "[Unit]\nDescription=File d'attente\n\n[Service]\nExecStart=/srv/m06/file\nTimeoutStartSec=10s\n"}
+        code: SD_ETAT_UNITE
+        ou: {unite: file.service}
+        objectif: arret-borne
+      - nom: "directive dans la section [Unit]"
+        reponse:
+          resultat: timeout
+          modifications:
+            /etc/systemd/system/file.service: {contenu: "[Unit]\nDescription=File d'attente\nTimeoutStopSec=10s\n\n[Service]\nExecStart=/srv/m06/file\n"}
+        code: SD_ETAT_UNITE
+        ou: {unite: file.service}
+        objectif: arret-borne
+      - nom: "KillMode=process au lieu d'un délai"
+        reponse:
+          resultat: timeout
+          modifications:
+            /etc/systemd/system/file.service: {contenu: "[Unit]\nDescription=File d'attente\n\n[Service]\nExecStart=/srv/m06/file\nKillMode=process\n"}
+        code: SD_ETAT_UNITE
+        ou: {unite: file.service}
+        objectif: arret-borne
+      - nom: "croire que l'arrêt forcé est un succès"
+        reponse:
+          resultat: success
+          modifications:
+            /etc/systemd/system/file.service: {contenu: "[Unit]\nDescription=File d'attente\n\n[Service]\nExecStart=/srv/m06/file\nTimeoutStopSec=10s\n"}
+        code: CALC_FAUX
+        ou: {id: resultat}
+
+  - id: statuts
+    titre: "Statuts de sortie"
+    type: calcul
+    oracle: true
+    types_erreur: [statut-sortie]
+    concept: |
+      Après une commande, `$?` vaut son code de sortie si elle est sortie d'elle-même (`exit 1` donne 1). Si elle a été tuée par un signal, le shell met 128 plus le numéro du signal (manuel de bash, « Exit Status »).
+
+      Les numéros sont ceux de x86-64 (signal(7)) : SIGHUP 1, SIGINT 2, SIGKILL 9, SIGSEGV 11, SIGPIPE 13, SIGTERM 15. Dans la VM, un `sleep` tué par SIGKILL donne 137, un `yes | head -1` donne 141 pour `yes` dans `PIPESTATUS`.
+    consigne: "Donne la valeur de `$?` après chacune de ces six fins."
+    champs:
+      - {id: a, libelle: "a) le programme appelle exit(1)", question: statut-sortie, entree: {fin: {code: 1}}, saisie: nombre}
+      - {id: b, libelle: "b) Ctrl+C (SIGINT)", question: statut-sortie, entree: {fin: {signal: SIGINT}}, saisie: nombre}
+      - {id: c, libelle: "c) kill -9 (SIGKILL)", question: statut-sortie, entree: {fin: {signal: SIGKILL}}, saisie: nombre}
+      - {id: d, libelle: "d) kill sans option (SIGTERM)", question: statut-sortie, entree: {fin: {signal: SIGTERM}}, saisie: nombre}
+      - {id: e, libelle: "e) écriture dans un tube sans lecteur (SIGPIPE)", question: statut-sortie, entree: {fin: {signal: SIGPIPE}}, saisie: nombre}
+      - {id: f, libelle: "f) accès mémoire invalide (SIGSEGV)", question: statut-sortie, entree: {fin: {signal: SIGSEGV}}, saisie: nombre}
+    indices:
+      - "Pour chaque fin, demande-toi d'abord si le programme est sorti de lui-même ou s'il a été tué."
+      - "Un programme sorti de lui-même rend son code ; un programme tué rend cent vingt-huit plus le numéro de son signal."
+      - "Quel est le numéro de chacun de ces signaux sur x86-64 ?"
+    solution: {a: "1", b: "130", c: "137", d: "143", e: "141", f: "139"}
+    erreurs_typiques:
+      - {nom: "numéro du signal seul", reponse: {a: "1", b: "130", c: "9", d: "143", e: "141", f: "139"}, code: CALC_STATUT, ou: {id: c}}
+      - {nom: "128 ajouté à une sortie normale", reponse: {a: "129", b: "130", c: "137", d: "143", e: "141", f: "139"}, code: CALC_STATUT, ou: {id: a}}
+      - {nom: "mauvais numéro pour SIGPIPE", reponse: {a: "1", b: "130", c: "137", d: "143", e: "140", f: "139"}, code: CALC_STATUT, ou: {id: e}}
+      - {nom: "statut d'un processus tué compté sur 256", reponse: {a: "1", b: "130", c: "137", d: "271", e: "141", f: "139"}, code: CALC_STATUT, ou: {id: d}}
+
+  - id: pid1-sourd
+    titre: "Le PID 1 sourd"
+    type: processus
+    oracle: true
+    types_erreur: [pid1-namespace]
+    concept: |
+      Dans un conteneur, le premier programme lancé est le PID 1 de son namespace PID. Le noyau le protège comme l'init de la machine : il ne lui livre que les signaux pour lesquels il a installé un gestionnaire. Un signal sans gestionnaire est jeté, qu'il vienne de l'intérieur ou de l'hôte ; seuls `SIGKILL` et `SIGSTOP` venus d'un namespace ancêtre s'imposent (pid_namespaces(7)).
+
+      D'où le conteneur qui ne s'arrête pas à `docker stop` (SIGTERM) et finit tué au bout du délai. Remèdes : un programme qui installe un gestionnaire de `SIGTERM`, ou un petit init (`tini`, `docker run --init`) qui l'installe et relaie les signaux.
+    consigne: "Le moteur de conteneurs 900 crée un namespace PID et y lance `app` (1000), qui n'installe aucun gestionnaire. Il lui envoie SIGTERM à t = 4, puis SIGKILL à t = 6. Prédis ce qui se passe, puis complète le programme d'app pour que SIGTERM lui parvienne (son gestionnaire saura alors finir proprement)."
+    depart:
+      pid_base: 1000
+      processus:
+        - {pid: 1, comm: systemd, recolte: true}
+        - {pid: 900, ppid: 1, comm: runtime, utilisateur: root}
+    programme:
+      - {t: 1, pid: 900, action: unshare-pid}
+      - {t: 2, pid: 900, action: fork}
+      - {t: 3, pid: 1000, action: exec, comm: app}
+      - {t: 4, pid: 900, action: kill, cible: 1000, signal: TERM}
+      - {t: 6, pid: 900, action: kill, cible: 1000, signal: KILL}
+      - {t: 7, pid: 900, action: wait}
+    modifiable: {actions: [disposition], ajouts: true}
+    champs:
+      - {id: pid-dedans, libelle: "PID de 1000 vu de l'intérieur du namespace", question: proc-pid-ns, entree: {pid: 1000, t: 3, vu: dedans}, saisie: nombre}
+      - {id: issue-term, libelle: "Effet de SIGTERM à t = 4", question: proc-issue, entree: {pid: 1000, signal: TERM}, saisie: choix, choix: [termine, ignore, gestionnaire]}
+      - {id: issue-kill, libelle: "Effet de SIGKILL à t = 6", question: proc-issue, entree: {pid: 1000, signal: KILL}, saisie: choix, choix: [termine, ignore, gestionnaire]}
+    objectifs:
+      - {id: term-recu, libelle: "SIGTERM parvient au gestionnaire d'app", type: issue-signal, pid: 1000, signal: TERM, attendu: gestionnaire}
+    indices:
+      - "Regarde quel numéro porte app dans son propre namespace PID."
+      - "Le premier processus d'un namespace ne reçoit que les signaux pour lesquels il a un gestionnaire ; un gestionnaire installé avant execve disparaît avec l'ancien programme."
+      - "Quelle disposition app doit-il poser pour SIGTERM, et à quel moment par rapport à son execve ?"
+    solution:
+      pid-dedans: "1"
+      issue-term: ignore
+      issue-kill: termine
+      modifications:
+        ajouts:
+          "1000": [{t: 3, action: disposition, signal: TERM, valeur: gestionnaire}]
+    erreurs_typiques:
+      - nom: "SIGTERM tue le PID 1 comme un autre processus"
+        reponse: {pid-dedans: "1", issue-term: termine, issue-kill: termine, modifications: {ajouts: {"1000": [{t: 3, action: disposition, signal: TERM, valeur: gestionnaire}]}}}
+        code: SIG_PID1_NAMESPACE
+        ou: {id: issue-term}
+      - nom: "SIGKILL de l'hôte jeté lui aussi"
+        reponse: {pid-dedans: "1", issue-term: ignore, issue-kill: ignore, modifications: {ajouts: {"1000": [{t: 3, action: disposition, signal: TERM, valeur: gestionnaire}]}}}
+        code: SIG_NON_INTERCEPTABLE
+        ou: {id: issue-kill}
+      - nom: "gestionnaire installé avant execve"
+        reponse: {pid-dedans: "1", issue-term: ignore, issue-kill: termine, modifications: {ajouts: {"1000": [{t: 2, action: disposition, signal: TERM, valeur: gestionnaire}]}}}
+        code: SIG_PID1_NAMESPACE
+        objectif: term-recu
+      - nom: "SIGTERM mis à « ignoré » au lieu d'un gestionnaire"
+        reponse: {pid-dedans: "1", issue-term: ignore, issue-kill: termine, modifications: {ajouts: {"1000": [{t: 3, action: disposition, signal: TERM, valeur: ignore}]}}}
+        code: SIG_PID1_NAMESPACE
+        objectif: term-recu

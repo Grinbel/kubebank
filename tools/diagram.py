@@ -38,9 +38,12 @@ def arrow_head(x, y, dx, dy, cls="dg-arrow", size=7.5):
             f'{bx - px:.1f},{by - py:.1f}"/>')
 
 
-def text_bg(x, y, label, size, anchor="middle", cls="dg-elabel", pad=3.5):
+GLABEL_SPACING = 0.1  # titres de groupe : majuscules et letter-spacing 0.06em (style.css), mesurés à 0,70 em
+
+
+def text_bg(x, y, label, size, anchor="middle", cls="dg-elabel", pad=3.5, spacing=0.0):
     """Texte posé sur un rectangle de la couleur du fond, pour couper le trait dessous."""
-    w = tw(label, size) + 2 * pad
+    w = tw(label, size) + len(str(label)) * size * spacing + 2 * pad
     if anchor == "middle":
         rx = x - w / 2
     elif anchor == "start":
@@ -391,6 +394,15 @@ def render_blocks(spec):
             if cur < need:
                 for k in ks:
                     colw[k] += (need - cur) / n["w"]
+    for g in groups:
+        # Le cadre d'un groupe doit contenir son titre (majuscules espacées, voir GLABEL_SPACING).
+        if g["label"]:
+            need = 14 + tw(g["label"], 11) + len(g["label"]) * 11 * GLABEL_SPACING + 10 - 2 * g["pad"]
+            ks = range(g["c1"] - 1, g["c2"])
+            cur = sum(colw[k] for k in ks) + sum(colgap[k] for k in list(ks)[:-1])
+            if cur < need:
+                for k in ks:
+                    colw[k] += (need - cur) / len(ks)
 
     margin = 14.0 + max_pad + (8 if groups else 0)
     colx = [margin]
@@ -401,6 +413,12 @@ def render_blocks(spec):
         rowy.append(rowy[-1] + NODE_H + rowgap[k])
     width = colx[-1] + colw[-1] + margin
     height = rowy[-1] + NODE_H + margin
+    for g in groups:
+        # Le titre d'un groupe part du bord gauche du cadre : il ne doit pas sortir du SVG.
+        if g["label"]:
+            gx1 = colx[g["c1"] - 1] - g["pad"]
+            need = gx1 + 14 + tw(g["label"], 11) + len(g["label"]) * 11 * GLABEL_SPACING + 10
+            width = max(width, need)
 
     for n in nodes.values():
         n["x"] = colx[n["col"] - 1]
@@ -457,7 +475,8 @@ def render_blocks(spec):
         out.append(f'<rect class="{cls}" x="{x1:.1f}" y="{y1:.1f}" width="{x2 - x1:.1f}" '
                    f'height="{y2 - y1:.1f}" rx="10"/>')
         if g["label"]:
-            out.append(text_bg(x1 + 14, y1 + 3.5, g["label"], 11, anchor="start", cls="dg-glabel", pad=5))
+            out.append(text_bg(x1 + 14, y1 + 3.5, g["label"], 11, anchor="start", cls="dg-glabel", pad=5,
+                               spacing=GLABEL_SPACING))
 
     labels_svg = []
     for e in edges:
@@ -488,6 +507,12 @@ def render_blocks(spec):
             out.append(arrow_head(qx, qy, qx - px, qy - py, acls))
         if e["label"]:
             labels_svg.append(text_bg(lx, ly, e["label"], 12, anchor=anchor))
+            if anchor == "start":
+                # Libellé d'un lien vertical, posé à droite du trait : le SVG s'élargit s'il en sort.
+                right = lx + tw(e["label"], 12) + 3.5 + 8
+                if right > width:
+                    width = right
+                    out[0] = svg_open(width, height, spec.get("caption", ""), "blocks")
 
     for nid in order:
         n = nodes[nid]

@@ -1,0 +1,712 @@
+# Glossaire du domaine Linux. Chaque terme est défini en deux phrases au plus et renvoie, par
+# « voir », à la question du livre qui le traite à fond. « aussi » liste les autres formes
+# du terme à reconnaître dans le texte (pluriel, sigle). « source » donne la page de
+# référence (man7.org, docs.kernel.org, freedesktop.org) qui fonde une définition précise.
+# Les mots courants du français (processus, signal, tube, unité, cible, session) ne sont
+# pas des termes : ils seraient reliés à tort. Le concept passe par une forme qualifiée.
+
+# Processus et signaux
+- terme: PID
+  aussi: [PIDs, PPID]
+  definition: Le numéro qui identifie un processus, le PPID étant celui de son parent. Dans un conteneur, le même processus porte un PID par namespace PID, celui de l'hôte et celui qu'il voit lui-même.
+  voir: [proc-quoi, proc-orphelin, iso-pid-namespace]
+- terme: PID 1
+  definition: Le premier processus d'un namespace PID, systemd sur la machine, souvent l'application dans un conteneur. Il adopte les orphelins et doit les récolter avec wait, et le noyau ne lui remet que les signaux pour lesquels il a un gestionnaire.
+  voir: [proc-pid1, iso-pid-namespace]
+  source: https://man7.org/linux/man-pages/man7/pid_namespaces.7.html
+- terme: thread
+  aussi: [threads]
+  definition: Une tâche qui partage l'espace mémoire, les descripteurs et les gestionnaires de signaux de son processus. Pour le noyau, processus et threads sont tous des tâches créées par clone, qui diffèrent par ce qu'elles partagent.
+  voir: proc-threads
+  source: https://man7.org/linux/man-pages/man2/clone.2.html
+- terme: fork
+  aussi: [fork()]
+  definition: L'appel système qui crée un processus enfant presque identique au parent, avec une copie de sa mémoire et de sa table des descripteurs, mais un nouveau PID.
+  voir: [proc-fork-exec, fd-heritage-fork]
+  source: https://man7.org/linux/man-pages/man2/fork.2.html
+- terme: execve
+  aussi: [execve()]
+  definition: L'appel système qui remplace le programme d'un processus en gardant le processus. Le PID, les descripteurs sans close-on-exec et les signaux ignorés restent, la mémoire et les gestionnaires de signaux disparaissent.
+  voir: [proc-exec-et-signaux, proc-fork-exec]
+  source: https://man7.org/linux/man-pages/man2/execve.2.html
+- terme: wait
+  aussi: [waitpid, wait()]
+  definition: L'appel par lequel un parent attend la fin d'un enfant et lit son statut de sortie. C'est lui qui libère l'entrée du processus terminé, sinon elle reste en zombie.
+  voir: [proc-zombie, proc-fork-exec]
+  source: https://man7.org/linux/man-pages/man2/wait.2.html
+- terme: zombie
+  aussi: [zombies, defunct]
+  definition: Un processus terminé dont le parent n'a pas encore appelé wait. Il n'a plus ni mémoire ni fichiers, seulement une entrée avec son PID et son statut, et kill -9 n'y peut rien.
+  voir: [proc-zombie, proc-kill-ne-tue-pas]
+  source: https://man7.org/linux/man-pages/man2/wait.2.html
+- terme: processus orphelin
+  aussi: [processus orphelins, subreaper]
+  definition: Un processus dont le parent est mort. Le noyau le rattache au plus proche ancêtre déclaré subreaper, à défaut au PID 1 de son namespace, qui le récoltera à sa mort.
+  voir: proc-orphelin
+- terme: état D
+  aussi: [sommeil ininterruptible]
+  definition: L'état d'une tâche qui attend dans le noyau, typiquement une entrée-sortie disque, et que les signaux ne réveillent pas. Ces tâches comptent dans le load average.
+  voir: [proc-etats, diag-charge-sans-cpu]
+- terme: gestionnaire de signal
+  aussi: [gestionnaires de signaux, gestionnaire de signaux]
+  definition: La fonction qu'un programme installe pour traiter un signal au lieu de l'action par défaut. Elle disparaît à execve, et SIGKILL et SIGSTOP n'en acceptent jamais.
+  voir: [proc-signaux-bases, proc-exec-et-signaux]
+  source: https://man7.org/linux/man-pages/man7/signal.7.html
+- terme: SIGTERM
+  definition: Le signal 15, la demande polie de s'arrêter. Un programme peut l'intercepter pour finir son travail, et c'est ce que systemd envoie d'abord à l'arrêt d'un service.
+  voir: [proc-signaux-bases, proc-arret-propre]
+  source: https://man7.org/linux/man-pages/man7/signal.7.html
+- terme: SIGKILL
+  definition: Le signal 9, qui ne peut être ni intercepté, ni bloqué, ni ignoré. Le noyau termine le processus sans lui laisser de chance de nettoyer.
+  voir: [proc-signaux-bases, proc-kill-ne-tue-pas]
+  source: https://man7.org/linux/man-pages/man7/signal.7.html
+- terme: SIGHUP
+  definition: Le signal 1, envoyé au processus de contrôle quand son terminal disparaît, par exemple à la fermeture d'une session SSH. Son action par défaut est de terminer.
+  voir: proc-sighup-nohup
+  source: https://man7.org/linux/man-pages/man7/signal.7.html
+- terme: SIGINT
+  definition: Le signal que la discipline de ligne envoie au groupe de premier plan quand on tape Ctrl+C. Un processus qu'il a tué rend le code 130 au shell.
+  voir: [proc-ctrl-c-groupes, sh-code-retour]
+- terme: SIGPIPE
+  definition: Le signal 13, reçu par un processus qui écrit dans un tube dont tous les lecteurs ont fermé. Il termine l'écrivain par défaut, d'où le code 141 de yes | head -1.
+  voir: fd-tubes
+  source: https://man7.org/linux/man-pages/man7/pipe.7.html
+- terme: groupe de processus
+  aussi: [groupes de processus, groupe de premier plan]
+  definition: Un ensemble de processus qui reçoivent ensemble les signaux du terminal. Un pipeline lancé par un shell interactif forme un groupe, et Ctrl+C atteint tout le groupe de premier plan.
+  voir: proc-ctrl-c-groupes
+- terme: chef de session
+  aussi: [processus de contrôle]
+  definition: Le processus qui a créé une session et la rattache à son terminal de contrôle, en général le shell de connexion. C'est lui qui reçoit SIGHUP quand le terminal disparaît.
+  voir: [proc-sighup-nohup, proc-ctrl-c-groupes]
+  source: https://man7.org/linux/man-pages/man2/setsid.2.html
+- terme: valeur de nice
+  aussi: [nice]
+  definition: Un nombre de -20 à 19 qui fixe le poids d'une tâche dans l'ordonnanceur équitable. Il ne joue que lorsque plusieurs tâches veulent le même CPU.
+  voir: proc-priorites
+  source: https://man7.org/linux/man-pages/man7/sched.7.html
+
+# Descripteurs, tubes, entrées-sorties
+- terme: descripteur de fichier
+  aussi: [descripteurs de fichiers, descripteur, descripteurs, fd]
+  definition: Un petit entier propre à un processus, qui indexe sa table des descripteurs. Chaque case mène à une description de fichier ouverte, puis à l'objet réel, fichier, socket, tube ou terminal.
+  voir: fd-quoi
+  source: https://man7.org/linux/man-pages/man2/open.2.html
+- terme: description de fichier ouverte
+  aussi: [descriptions de fichier ouvertes, description de fichier]
+  definition: L'objet du noyau qui garde la position courante et les drapeaux d'ouverture d'un fichier. Après un fork, parent et enfant partagent la même description, donc la même position.
+  voir: [fd-quoi, fd-heritage-fork]
+  source: https://man7.org/linux/man-pages/man2/open.2.html
+- terme: sortie standard
+  aussi: [entrée standard, sortie d'erreur, stdin, stdout, stderr]
+  definition: Par convention, les descripteurs 0, 1 et 2 sont l'entrée standard, la sortie standard et la sortie d'erreur. Le shell les branche avant execve, et le programme les trouve déjà ouverts.
+  voir: [fd-quoi, fd-redirections]
+- terme: close-on-exec
+  aussi: [O_CLOEXEC, FD_CLOEXEC, SOCK_CLOEXEC]
+  definition: Le drapeau qui fait fermer un descripteur à l'execve. Sans lui, un programme lancé hérite des descripteurs du parent, socket d'écoute comprise.
+  voir: fd-cloexec
+  source: https://man7.org/linux/man-pages/man2/open.2.html
+- terme: O_APPEND
+  definition: Le mode d'ouverture en ajout, celui de >>. Chaque write place ses données en fin de fichier en une seule étape atomique, ce qui évite que deux écrivains s'écrasent sur un système de fichiers local.
+  voir: [fd-ecriture-atomique, fd-heritage-fork]
+  source: https://man7.org/linux/man-pages/man2/open.2.html
+- terme: pipeline
+  aussi: [pipelines]
+  definition: Une suite de commandes reliées par des tubes, la sortie de l'une devenant l'entrée de la suivante. Son code de retour est celui de la dernière commande, sauf avec pipefail.
+  voir: [fd-tubes, sh-pipeline-statuts]
+  source: https://man7.org/linux/man-pages/man7/pipe.7.html
+- terme: epoll
+  aussi: [epoll_wait, epoll_ctl]
+  definition: L'interface de multiplexage de Linux. La liste des descripteurs surveillés reste dans le noyau, et epoll_wait ne rend que ceux qui sont prêts, là où select et poll reçoivent toute la liste à chaque appel.
+  voir: fd-epoll
+  source: https://man7.org/linux/man-pages/man7/epoll.7.html
+- terme: mmap
+  definition: L'appel système qui projette un fichier ou une zone anonyme dans l'espace d'adressage du processus. Le programme lit alors le fichier comme un tableau, et une page projetée au-delà d'une fin de fichier tronquée donne SIGBUS.
+  voir: [fd-mmap-sendfile, mem-virtuelle]
+  source: https://man7.org/linux/man-pages/man2/mmap.2.html
+- terme: limite de ressources
+  aussi: [limites de ressources, rlimit]
+  definition: Un plafond propre à chaque processus, hérité par ses enfants, comme le nombre de descripteurs ou de tâches. Il a une valeur souple, appliquée, et une valeur dure, jusqu'où le processus peut monter seul.
+  voir: [fd-trop-de-fichiers, proc-fork-impossible]
+  source: https://man7.org/linux/man-pages/man2/getrlimit.2.html
+- terme: RLIMIT_NOFILE
+  aussi: [LimitNOFILE=, EMFILE]
+  definition: La limite du nombre de descripteurs ouverts par un processus. L'atteindre donne EMFILE, « Too many open files », et systemd la règle par LimitNOFILE=.
+  voir: fd-trop-de-fichiers
+  source: https://man7.org/linux/man-pages/man2/getrlimit.2.html
+- terme: EAGAIN
+  definition: L'erreur « Resource temporarily unavailable ». Elle signale une opération non bloquante qui devrait attendre, ou un fork refusé parce qu'une limite du nombre de tâches est atteinte.
+  voir: [fd-epoll, proc-fork-impossible, iso-pids-max]
+  source: https://man7.org/linux/man-pages/man3/errno.3.html
+- terme: socket
+  aussi: [sockets]
+  definition: Un point de communication réseau ou local, vu par le processus comme un descripteur. Une socket d'écoute attend les connexions sur une adresse et un port.
+  voir: [fd-quoi, diag-port-occupe]
+  source: https://man7.org/linux/man-pages/man7/socket.7.html
+
+# Fichiers, inodes, montages
+- terme: inode
+  aussi: [inodes]
+  definition: La fiche d'un fichier dans un système de fichiers, repérée par un numéro. Elle porte le type, les droits, le propriétaire, la taille, les dates, le compteur de liens et l'emplacement des données, mais pas le nom.
+  voir: [fs-inode, fs-inodes-epuises]
+  source: https://man7.org/linux/man-pages/man7/inode.7.html
+- terme: entrée de répertoire
+  aussi: [entrées de répertoire, dentry]
+  definition: Un couple nom et numéro d'inode dans un répertoire. Le nom d'un fichier n'existe que là, si bien qu'un mv dans le même système de fichiers ne réécrit qu'une entrée.
+  voir: [fs-inode, perm-repertoires]
+- terme: lien dur
+  aussi: [liens durs]
+  definition: Une entrée de répertoire de plus qui pointe vers le même inode. Les noms sont égaux, et un lien dur ne peut viser ni un répertoire ni un autre système de fichiers.
+  voir: fs-liens
+  source: https://man7.org/linux/man-pages/man2/link.2.html
+- terme: lien symbolique
+  aussi: [liens symboliques, symlink, symlinks]
+  definition: Un fichier à part dont le contenu est un chemin, que le noyau suit à chaque résolution. Il peut viser n'importe quoi, même un chemin qui n'existe pas.
+  voir: [fs-liens, fs-symlink-resolution]
+  source: https://man7.org/linux/man-pages/man7/symlink.7.html
+- terme: fsync
+  definition: L'appel système qui attend que les données d'un fichier soient vraiment écrites sur le stockage, au lieu de rester en pages sales dans le cache.
+  voir: [fs-remplacement-atomique, blk-ecriture-differee]
+  source: https://man7.org/linux/man-pages/man2/fsync.2.html
+- terme: VFS
+  aussi: [Virtual File System]
+  definition: La couche du noyau qui offre la même interface, open, read, write, stat, quel que soit le système de fichiers dessous. Chaque système de fichiers fournit ses opérations derrière cette façade.
+  voir: fs-types-vfs
+  source: https://docs.kernel.org/filesystems/vfs.html
+- terme: ext4
+  aussi: [errors=remount-ro, blocs réservés]
+  definition: Un système de fichiers sur disque, avec journal. Son nombre d'inodes est fixé à la création, il réserve par défaut 5 % des blocs à root, et l'option errors=remount-ro le fait cesser d'écrire sur une erreur grave.
+  voir: [fs-types-vfs, fs-inodes-epuises, fs-lecture-seule, diag-disque-plein]
+  source: https://man7.org/linux/man-pages/man8/mke2fs.8.html
+- terme: XFS
+  definition: Un système de fichiers sur disque qui n'a pas de nombre d'inodes figé à la création. Il s'agrandit à chaud avec xfs_growfs.
+  voir: [fs-types-vfs, fs-inodes-epuises, blk-agrandir-racine]
+- terme: tmpfs
+  definition: Un système de fichiers dont les fichiers vivent dans le cache de pages, sans disque derrière. Ses pages ne peuvent pas être jetées, seulement envoyées au swap, et /run en est un.
+  voir: [mem-tmpfs-shmem, fs-arborescence]
+  source: https://man7.org/linux/man-pages/man5/tmpfs.5.html
+- terme: overlayfs
+  aussi: [overlay]
+  definition: Un système de fichiers qui empile des répertoires, des couches inférieures en lecture seule et une couche supérieure qui reçoit les modifications. C'est la racine habituelle d'un conteneur.
+  voir: [fs-types-vfs, iso-rootfs]
+  source: https://docs.kernel.org/filesystems/overlayfs.html
+- terme: /proc
+  aussi: [procfs]
+  definition: Un système de fichiers virtuel dont le noyau fabrique le contenu à chaque lecture. Il expose chaque processus dans /proc/PID et les paramètres du noyau dans /proc/sys, et ps ou top ne font que le lire.
+  voir: [proc-quoi, sh-ps-proc]
+  source: https://man7.org/linux/man-pages/man5/proc.5.html
+- terme: point de montage
+  aussi: [points de montage]
+  definition: Le répertoire existant sur lequel on greffe la racine d'un système de fichiers. Ce qu'il contenait est masqué, pas effacé, tant que le montage existe.
+  voir: [fs-montage, fs-df-du]
+  source: https://man7.org/linux/man-pages/man8/mount.8.html
+- terme: montage bind
+  aussi: [montages bind, bind mount]
+  definition: Un montage qui rend un arbre déjà monté visible à un second endroit, avec ses propres options.
+  voir: [fs-bind-propagation, fs-df-du]
+  source: https://man7.org/linux/man-pages/man8/mount.8.html
+- terme: propagation des montages
+  definition: La règle qui décide si un montage fait après coup traverse d'un namespace mount à l'autre, dans les deux sens en shared, vers le bas en slave, pas du tout en private.
+  voir: fs-bind-propagation
+  source: https://man7.org/linux/man-pages/man7/mount_namespaces.7.html
+- terme: nosuid
+  definition: L'option de montage qui fait ignorer les bits setuid et setgid et les capabilities de fichier de tout le système de fichiers.
+  voir: [fs-montage, perm-no-new-privs]
+  source: https://man7.org/linux/man-pages/man8/mount.8.html
+- terme: cache de pages
+  aussi: [page cache, buff/cache]
+  definition: La mémoire où le noyau garde les blocs lus et écrits des fichiers. Une seconde lecture y est servie sans entrée-sortie, et le noyau la reprend dès qu'un programme a besoin de mémoire.
+  voir: [fs-cache-pages, mem-free, mem-cache-cgroup]
+  source: https://docs.kernel.org/admin-guide/mm/concepts.html
+- terme: page sale
+  aussi: [pages sales]
+  definition: Une page du cache de pages modifiée en mémoire mais pas encore écrite sur le disque. Des threads du noyau l'écrivent plus tard, pendant l'écriture différée.
+  voir: [blk-ecriture-differee, fs-cache-pages]
+- terme: écriture différée
+  aussi: [writeback]
+  definition: Le mécanisme par lequel le noyau écrit plus tard sur le disque les pages sales du cache. Une écriture paraît donc instantanée, jusqu'à ce que le volume de pages sales bloque l'écrivain.
+  voir: [blk-ecriture-differee, iso-io-max]
+  source: https://docs.kernel.org/admin-guide/sysctl/vm.html
+- terme: inotify
+  definition: L'interface du noyau qui signale les événements d'un fichier ou d'un répertoire. Une surveillance posée sur un fichier suit son inode, et rate donc un remplacement par renommage.
+  voir: fs-inotify
+  source: https://man7.org/linux/man-pages/man7/inotify.7.html
+
+# Permissions et identités
+- terme: UID
+  aussi: [UIDs, GID, GIDs]
+  definition: Les nombres qui désignent un utilisateur et un groupe. Le noyau ne connaît aucun nom, seulement ces nombres, et les noms viennent de /etc/passwd et /etc/group par NSS.
+  voir: perm-utilisateurs-groupes
+  source: https://man7.org/linux/man-pages/man7/credentials.7.html
+- terme: UID effectif
+  aussi: [UID réel, UID sauvegardé, EUID]
+  definition: L'UID réel dit qui a lancé le processus, l'UID effectif avec quels droits il agit, l'UID sauvegardé garde l'effectif du lancement. Un binaire setuid change l'effectif à l'execve.
+  voir: [perm-uid-effectif, perm-sudo]
+  source: https://man7.org/linux/man-pages/man7/credentials.7.html
+- terme: setuid
+  aussi: [bit setuid, setuid root]
+  definition: Le bit qui fait tourner un exécutable avec l'UID effectif de son propriétaire, comme passwd ou sudo. Linux l'ignore sur un script.
+  voir: [perm-bits-speciaux, perm-uid-effectif]
+  source: https://man7.org/linux/man-pages/man2/execve.2.html
+- terme: sticky bit
+  definition: Le bit qui, sur un répertoire, réserve la suppression et le renommage d'un fichier à son propriétaire, au propriétaire du répertoire ou à root. /tmp le porte, en 1777.
+  voir: [perm-bits-speciaux, fs-suppression]
+  source: https://man7.org/linux/man-pages/man7/inode.7.html
+- terme: droit de recherche
+  definition: Le bit x d'un répertoire, qui permet de le traverser, c'est-à-dire d'utiliser un nom pour atteindre son inode. Ouvrir un chemin demande ce droit sur chaque répertoire parent.
+  voir: [perm-repertoires, fs-symlink-resolution]
+  source: https://man7.org/linux/man-pages/man7/path_resolution.7.html
+- terme: umask
+  definition: Le masque de bits que le noyau retire du mode demandé à la création d'un fichier, par un ET avec son inverse. Avec 022, on obtient 644 pour un fichier et 755 pour un répertoire.
+  voir: perm-umask
+  source: https://man7.org/linux/man-pages/man2/umask.2.html
+- terme: ACL
+  aussi: [ACL POSIX, ACLs, Access Control List]
+  definition: Des entrées de droits pour des utilisateurs et des groupes nommés, en plus des trois classes. Une entrée mask plafonne ces droits, et chmod sur le groupe modifie alors ce masque.
+  voir: perm-acl
+  source: https://man7.org/linux/man-pages/man5/acl.5.html
+- terme: capability
+  aussi: [capabilities]
+  definition: Un morceau des privilèges de root, comme CAP_NET_BIND_SERVICE pour écouter sous le port 1024. Chaque thread porte plusieurs ensembles, permis, effectif, héritable, bornant et ambiant.
+  voir: [perm-capabilities, iso-user-namespace]
+  source: https://man7.org/linux/man-pages/man7/capabilities.7.html
+- terme: no_new_privs
+  aussi: [NoNewPrivileges=, PR_SET_NO_NEW_PRIVS]
+  definition: Un attribut de processus qui rend sans effet les bits setuid et setgid et les capabilities de fichier à l'execve. Il s'hérite et ne s'enlève jamais.
+  voir: perm-no-new-privs
+  source: https://man7.org/linux/man-pages/man2/PR_SET_NO_NEW_PRIVS.2const.html
+- terme: PAM
+  aussi: [Pluggable Authentication Modules]
+  definition: La bibliothèque que sshd, sudo, login ou su appellent pour authentifier et ouvrir une session. Chaque service a son fichier dans /etc/pam.d, en quatre groupes, auth, account, password et session.
+  voir: [perm-pam, perm-sudo]
+  source: https://man7.org/linux/man-pages/man8/pam.8.html
+- terme: NSS
+  aussi: [Name Service Switch]
+  definition: Le mécanisme de la glibc par lequel les programmes trouvent comptes, groupes et noms d'hôtes, selon l'ordre donné dans /etc/nsswitch.conf. getent interroge la même chaîne.
+  voir: perm-utilisateurs-groupes
+  source: https://man7.org/linux/man-pages/man5/nsswitch.conf.5.html
+- terme: sudoers
+  definition: La politique de sudo, dans /etc/sudoers et /etc/sudoers.d. Une règle dit qui, sur quel hôte, en tant que qui, peut lancer quelles commandes, et s'édite avec visudo.
+  voir: perm-sudo
+  source: https://www.sudo.ws/docs/man/sudoers.man/
+- terme: module de sécurité
+  aussi: [modules de sécurité, LSM, AppArmor, SELinux]
+  definition: Un contrôle d'accès ajouté au noyau, comme AppArmor ou SELinux, qui s'applique en plus des droits classiques. Root ne le contourne pas, et ses refus apparaissent dans le journal du noyau.
+  voir: [perm-permission-denied, iso-ce-qui-n-est-pas-isole]
+  source: https://docs.kernel.org/admin-guide/LSM/index.html
+- terme: seccomp
+  aussi: [filtre seccomp]
+  definition: Un filtre qui limite les appels système qu'un processus peut faire. Les runtimes de conteneurs en posent un pour réduire ce qu'un conteneur peut demander au noyau partagé.
+  voir: [iso-ce-qui-n-est-pas-isole, iso-conteneur-quoi, iso-runtime-oci]
+  source: https://man7.org/linux/man-pages/man2/seccomp.2.html
+- terme: bac à sable systemd
+  aussi: [ProtectSystem=, ProtectHome=, PrivateTmp=]
+  definition: Les directives d'unité qui retirent à un service ce dont il n'a pas besoin, dans un namespace mount privé, comme ProtectSystem=strict, ProtectHome=yes ou PrivateTmp=yes. systemd-analyze security note ce qui manque.
+  voir: [perm-bac-a-sable-systemd, perm-permission-denied]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html
+
+# Mémoire
+- terme: mémoire virtuelle
+  aussi: [adresse virtuelle, adresses virtuelles]
+  definition: Le mécanisme qui donne à chaque processus son propre espace d'adresses. Le processeur traduit chaque adresse virtuelle en adresse physique par la table des pages du processus.
+  voir: mem-virtuelle
+  source: https://docs.kernel.org/admin-guide/mm/concepts.html
+- terme: table des pages
+  aussi: [tables des pages]
+  definition: La structure, tenue par le noyau pour chaque processus, qui traduit les pages virtuelles en cadres physiques. Le processeur la consulte à chaque accès.
+  voir: [mem-virtuelle, mem-defaut-page]
+  source: https://docs.kernel.org/admin-guide/mm/concepts.html
+- terme: défaut de page
+  aussi: [défauts de page, défaut mineur, défaut majeur, défauts majeurs, page fault]
+  definition: L'exception levée quand une adresse n'a pas de traduction valide. Le défaut est mineur si la page est déjà en RAM, majeur s'il faut lire le disque ou le swap, et devient SIGSEGV si l'adresse n'appartient à aucune région.
+  voir: mem-defaut-page
+  source: https://docs.kernel.org/admin-guide/mm/concepts.html
+- terme: page énorme
+  aussi: [pages énormes, huge pages, hugetlbfs]
+  definition: Une page de 2 Mio au lieu de 4 Kio sur x86-64. hugetlbfs en réserve un nombre fixe pour les programmes qui le demandent.
+  voir: mem-huge-pages
+  source: https://docs.kernel.org/admin-guide/mm/hugetlbpage.html
+- terme: THP
+  aussi: [transparent huge pages]
+  definition: Le mécanisme qui donne automatiquement des pages énormes à la mémoire anonyme, selon le mode always, madvise ou never. Il peut coûter du gaspillage et des pauses de compaction.
+  voir: mem-huge-pages
+  source: https://docs.kernel.org/admin-guide/mm/transhuge.html
+- terme: mémoire anonyme
+  aussi: [pages anonymes]
+  definition: La mémoire qui n'a pas de fichier derrière, comme le tas ou la pile. Le noyau ne peut la reprendre qu'en l'envoyant au swap, contrairement au cache de fichiers.
+  voir: [mem-swap, mem-fuite-ou-cache, mem-cache-cgroup]
+- terme: swap
+  definition: Une zone de disque où le noyau range des pages anonymes pour libérer de la RAM. Un swap occupé mais sans trafic est sain, des colonnes si et so durablement hautes ne le sont pas.
+  voir: mem-swap
+  source: https://docs.kernel.org/admin-guide/sysctl/vm.html
+- terme: swappiness
+  definition: Le réglage vm.swappiness, de 0 à 200, 60 par défaut. Ce n'est pas un seuil mais le poids que la récupération donne au swap des pages anonymes face à l'abandon du cache de fichiers.
+  voir: mem-swap
+  source: https://docs.kernel.org/admin-guide/sysctl/vm.html
+- terme: overcommit
+  aussi: [surengagement]
+  definition: La possibilité de promettre plus de mémoire qu'il n'y en a, puisqu'une allocation ne consomme de RAM qu'à la première écriture. vm.overcommit_memory choisit la politique, 0, 1 ou 2.
+  voir: mem-overcommit
+  source: https://docs.kernel.org/mm/overcommit-accounting.html
+- terme: OOM killer
+  aussi: [out of memory killer]
+  definition: Le mécanisme du noyau qui tue un processus par SIGKILL quand une allocation échoue et que la récupération ne libère pas assez. Il choisit la plus forte note, ses pages en mémoire, au swap et en tables des pages, corrigée par oom_score_adj.
+  voir: [mem-oom-killer, mem-oom-cgroup, mem-incident-oom]
+- terme: oom_score_adj
+  definition: Le réglage, de -1000 à +1000, qui corrige la note d'un processus pour l'OOM killer. À -1000, il n'est jamais choisi.
+  voir: [mem-oom-killer, mem-incident-oom]
+  source: https://man7.org/linux/man-pages/man5/proc_pid_oom_score_adj.5.html
+- terme: mémoire disponible
+  aussi: [MemAvailable, available]
+  definition: L'estimation, faite par le noyau, de la mémoire qu'un nouveau programme peut obtenir sans swapper, cache récupérable compris. C'est elle, et non la colonne free, qui dit si la machine manque de mémoire.
+  voir: [mem-free, perf-top]
+  source: https://docs.kernel.org/filesystems/proc.html
+- terme: RSS
+  aussi: [RES]
+  definition: La taille résidente, les pages du processus présentes en RAM. Une page partagée y est comptée en entier dans chacun des processus qui la partagent.
+  voir: [mem-vsz-rss-pss, perf-top]
+- terme: PSS
+  definition: La taille proportionnelle, qui divise chaque page partagée par le nombre de processus qui la projettent. La somme des PSS est juste, et smaps_rollup la donne.
+  voir: mem-vsz-rss-pss
+  source: https://docs.kernel.org/filesystems/proc.html
+- terme: working set
+  definition: L'usage mémoire d'un conteneur moins son cache inactif, inactive_file. Le kubelet le calcule pour ne pas compter comme consommation un cache que le noyau peut jeter.
+  voir: mem-cache-cgroup
+- terme: PSI
+  aussi: [pressure stall information]
+  definition: La mesure du temps que les tâches perdent à attendre le CPU, la mémoire ou les entrées-sorties, depuis le noyau 4.20. La ligne some compte au moins une tâche en attente, full toutes les tâches actives à la fois.
+  voir: [mem-psi, perf-attente-cpu, iso-voisin-bruyant]
+  source: https://docs.kernel.org/accounting/psi.html
+
+# systemd et journald
+- terme: systemd
+  definition: Le gestionnaire du système et des services, PID 1 d'une Debian moderne. Il décrit ce qu'il gère en unités, les démarre en parallèle selon leurs dépendances et range chaque service dans son cgroup.
+  voir: [sysd-role, boot-sequence]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.html
+- terme: unité systemd
+  aussi: [unités systemd]
+  definition: Un fichier déclaratif qui décrit un objet géré par systemd, service, socket, timer, point de montage, slice ou cible. Son suffixe donne son type, comme .service ou .timer.
+  voir: [sysd-role, sysd-unite-service]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+- terme: cible systemd
+  aussi: [cibles systemd, default.target]
+  definition: Une unité .target qui regroupe d'autres unités et sert de point d'étape, comme multi-user.target. Au démarrage, systemd avance de cible en cible jusqu'à default.target.
+  voir: [boot-sequence, sysd-role]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.special.html
+- terme: slice
+  aussi: [slices]
+  definition: Une unité qui regroupe des cgroups dans l'arbre de systemd, system.slice pour les services, user.slice pour les sessions. Ses limites s'appliquent à tout ce qu'elle contient.
+  voir: [sysd-cgroups-slices, iso-cgroups-v2]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.slice.html
+- terme: drop-in
+  aussi: [drop-ins]
+  definition: Un fichier .conf dans le répertoire <unité>.d qui ne contient que les lignes à changer d'une unité. Il modifie l'unité d'un paquet sans la toucher, et systemctl edit le crée.
+  voir: [sysd-drop-ins, sysd-panne-service]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+- terme: Requires=
+  definition: La dépendance forte d'une unité, qui tire une autre unité et arrête la première si on arrête la seconde. Sans After=, les deux démarrent en parallèle.
+  voir: [sysd-dependances-ordre, sysd-transaction]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+- terme: After=
+  aussi: [Before=]
+  definition: La directive d'ordre, qui retarde le démarrage d'une unité jusqu'à ce qu'une autre ait fini de démarrer. Elle ne tire aucune unité, d'où la paire habituelle avec Wants= ou Requires=.
+  voir: [sysd-dependances-ordre, sysd-transaction]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+- terme: Restart=
+  definition: La directive qui fait relancer un service, on-failure après un échec, always même après une sortie propre. Chaque relance compte dans la limite de démarrage.
+  voir: [sysd-restart, sysd-unite-service]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html
+- terme: limite de démarrage
+  aussi: [StartLimitBurst=, StartLimitIntervalSec=]
+  definition: Le plafond de démarrages d'une unité sur un intervalle, cinq en dix secondes par défaut. Au-delà, l'unité reste en échec jusqu'à systemctl reset-failed.
+  voir: [sysd-restart, sysd-panne-service]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd-system.conf.html
+- terme: TasksMax=
+  definition: La directive qui plafonne le nombre de tâches d'une unité en écrivant pids.max dans son cgroup. systemd en pose une par défaut sur chaque service.
+  voir: [sysd-cgroups-slices, iso-pids-max, proc-fork-impossible]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html
+- terme: activation par socket
+  aussi: [socket activation]
+  definition: Le mécanisme où systemd crée la socket d'écoute d'un service et ne lance celui-ci qu'à la première connexion, en lui passant la socket à partir du descripteur 3.
+  voir: sysd-socket-activation
+  source: https://www.freedesktop.org/software/systemd/man/latest/sd_listen_fds.html
+- terme: timer
+  aussi: [timers, timer systemd]
+  definition: Une unité .timer qui déclenche un service à une date ou après un délai, par exemple avec OnCalendar=. C'est l'équivalent systemd d'une ligne de crontab.
+  voir: [sysd-timers, diag-latence-intermittente]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html
+- terme: journald
+  aussi: [systemd-journald]
+  definition: Le démon de systemd qui collecte les journaux du noyau et des services. Il écrit en mémoire sous /run/log/journal ou sur disque sous /var/log/journal, selon Storage=.
+  voir: [sysd-journald-persistance, sysd-journalctl]
+  source: https://www.freedesktop.org/software/systemd/man/latest/journald.conf.html
+- terme: logind
+  aussi: [systemd-logind]
+  definition: Le démon de systemd qui suit les sessions des utilisateurs, chacune dans son scope. Avec KillUserProcesses=yes, il tue tout le scope à la fermeture de la session.
+  voir: [proc-sighup-nohup, sysd-role]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd-logind.service.html
+- terme: mode emergency
+  aussi: [emergency.target, rescue.target, mode secours]
+  definition: Les cibles de secours de systemd. rescue.target monte les systèmes de fichiers et ouvre un shell root minimal, emergency.target ouvre un shell avant les montages, et systemd y tombe seul quand un montage obligatoire échoue.
+  voir: [boot-secours, boot-fstab-bloque]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.special.html
+
+# Démarrage et noyau
+- terme: UEFI
+  aussi: [BIOS, firmware]
+  definition: Le micrologiciel de la machine, qui initialise le matériel à l'allumage puis lance le chargeur. UEFI porte aussi Secure Boot.
+  voir: [boot-sequence, boot-secure-boot]
+- terme: GRUB
+  definition: Le chargeur d'amorçage de Debian. Il charge le noyau et l'initramfs en mémoire et leur passe la ligne de commande du noyau, réglée dans /etc/default/grub puis régénérée par update-grub.
+  voir: [boot-sequence, boot-ligne-commande]
+- terme: initramfs
+  definition: L'archive cpio que le chargeur place en mémoire à côté du noyau. Le noyau en fait une racine provisoire, dont le /init charge les pilotes, monte la vraie racine et lui passe la main.
+  voir: [boot-initramfs, boot-sequence]
+  source: https://docs.kernel.org/filesystems/ramfs-rootfs-initramfs.html
+- terme: ligne de commande du noyau
+  definition: Les paramètres que le chargeur transmet au noyau, comme root=, ro ou console=, relisibles dans /proc/cmdline. systemd y prend aussi ses options, comme systemd.unit=.
+  voir: [boot-ligne-commande, boot-secours]
+  source: https://docs.kernel.org/admin-guide/kernel-parameters.html
+- terme: Secure Boot
+  definition: La fonction de l'UEFI qui n'exécute qu'un chargeur signé par une clé de sa base. Sur Debian, shim vérifie ensuite GRUB et le noyau, et le noyau n'accepte que des modules signés.
+  voir: boot-secure-boot
+- terme: module noyau
+  aussi: [modules noyau, module du noyau, modules du noyau]
+  definition: Un morceau de noyau, un fichier .ko, qu'on charge et décharge sans redémarrer, comme un pilote ou un système de fichiers. modprobe le charge avec ses dépendances.
+  voir: boot-modules
+  source: https://man7.org/linux/man-pages/man8/modprobe.8.html
+- terme: sysctl
+  aussi: [sysctls]
+  definition: Un paramètre du noyau en cours, exposé comme un fichier sous /proc/sys. Il se rend persistant par un fichier .conf dans /etc/sysctl.d, et les sysctls net.* sont propres à chaque namespace réseau.
+  voir: [boot-sysctl, iso-ce-qui-n-est-pas-isole]
+  source: https://www.freedesktop.org/software/systemd/man/latest/sysctl.d.html
+- terme: udev
+  aussi: [systemd-udevd]
+  definition: Le démon qui reçoit les uevents du noyau, applique ses règles, fixe les droits des périphériques et crée les liens stables comme /dev/disk/by-uuid. Il renomme aussi les cartes réseau.
+  voir: [boot-udev, blk-noms-nvme-cloud]
+  source: https://www.freedesktop.org/software/systemd/man/latest/udev.html
+- terme: dmesg
+  definition: La commande qui lit le tampon circulaire en mémoire où le noyau écrit ses messages. Les plus anciens y sont écrasés et tout disparaît au redémarrage, et journalctl -k en garde une copie.
+  voir: boot-dmesg
+  source: https://man7.org/linux/man-pages/man1/dmesg.1.html
+- terme: panique du noyau
+  aussi: [kernel panic, panique noyau]
+  definition: L'arrêt total du noyau, qui affiche la cause et la pile puis attend ou redémarre après kernel.panic secondes. Elle n'atteint pas le journal sur disque, d'où la console série et kdump.
+  voir: [boot-panique-oops, diag-machine-figee]
+  source: https://docs.kernel.org/admin-guide/sysctl/kernel.html
+- terme: cloud-init
+  definition: Le programme qui configure une image générique au démarrage, nom d'hôte, comptes, clés SSH, réseau, à partir d'une source de données du fournisseur. La plupart de ses modules ne tournent qu'une fois par instance.
+  voir: [boot-cloud-init, blk-agrandir-racine]
+  source: https://docs.cloud-init.io/en/latest/explanation/boot.html
+
+# cgroups, namespaces, conteneurs
+- terme: cgroup
+  aussi: [cgroups, cgroup v2, groupe de contrôle]
+  definition: Un groupe de processus auquel le noyau applique des compteurs et des limites par des contrôleurs, cpu, memory, io, pids. En v2, une seule hiérarchie montée sur /sys/fs/cgroup, où chaque processus appartient à un seul cgroup.
+  voir: [iso-cgroups-v2, sysd-cgroups-slices]
+  source: https://docs.kernel.org/admin-guide/cgroup-v2.html
+- terme: contrôleur de cgroup
+  aussi: [contrôleurs de cgroup]
+  definition: Le composant du noyau qui mesure et limite une ressource dans les cgroups, comme cpu, memory, io ou pids. cgroup.subtree_control dit lesquels un niveau distribue à ses enfants.
+  voir: iso-cgroups-v2
+  source: https://docs.kernel.org/admin-guide/cgroup-v2.html
+- terme: memory.max
+  aussi: [MemoryMax=]
+  definition: La limite dure de mémoire d'un cgroup. Si l'usage l'atteint et que la récupération échoue, l'OOM killer tue un processus du cgroup.
+  voir: [mem-memory-high, mem-oom-cgroup]
+  source: https://docs.kernel.org/admin-guide/cgroup-v2.html
+- terme: memory.high
+  aussi: [MemoryHigh=]
+  definition: Le seuil de bridage mémoire d'un cgroup. Au-delà, ses processus doivent récupérer de la mémoire eux-mêmes et sont ralentis, sans que l'OOM killer soit appelé.
+  voir: mem-memory-high
+  source: https://docs.kernel.org/admin-guide/cgroup-v2.html
+- terme: cpu.max
+  aussi: [CPUQuota=, quota CPU]
+  definition: Le quota CPU d'un cgroup, un temps par période. 50000 100000 donne 50 ms toutes les 100 ms, soit un demi-CPU, tous cœurs confondus.
+  voir: [iso-cpu-max, sysd-cgroups-slices]
+  source: https://docs.kernel.org/admin-guide/cgroup-v2.html
+- terme: bridage CPU
+  aussi: [throttling]
+  definition: Le retrait du CPU des processus d'un cgroup qui ont épuisé leur quota, jusqu'à la période suivante, même si la machine est libre. nr_throttled et throttled_usec dans cpu.stat le comptent.
+  voir: [iso-cpu-max, perf-attente-cpu]
+  source: https://docs.kernel.org/admin-guide/cgroup-v2.html
+- terme: pids.max
+  definition: Le plafond de tâches, processus et threads confondus, d'un cgroup. Au-delà, fork et clone échouent avec EAGAIN.
+  voir: [iso-pids-max, proc-fork-impossible]
+  source: https://docs.kernel.org/admin-guide/cgroup-v2.html
+- terme: io.max
+  definition: Le plafond d'entrées-sorties d'un cgroup par périphérique bloc, en octets ou en opérations par seconde. Il ne touche que les requêtes qui atteignent réellement le disque.
+  voir: [iso-io-max, iso-voisin-bruyant]
+  source: https://docs.kernel.org/admin-guide/cgroup-v2.html
+- terme: namespace
+  aussi: [namespaces, espace de noms]
+  definition: Une vue privée d'une ressource globale du noyau pour un groupe de processus. Linux en a huit, mount, UTS, IPC, PID, network, user, cgroup et time, et un namespace isole sans rien limiter.
+  voir: [iso-namespaces, iso-conteneur-quoi]
+  source: https://man7.org/linux/man-pages/man7/namespaces.7.html
+- terme: namespace mount
+  aussi: [mount namespace, namespace de montage]
+  definition: Le namespace qui donne à un groupe de processus sa propre table des montages. Chaque conteneur en a un, et systemd en donne un aux services de son bac à sable.
+  voir: [fs-bind-propagation, iso-rootfs]
+  source: https://man7.org/linux/man-pages/man7/mount_namespaces.7.html
+- terme: namespace PID
+  aussi: [namespace de PID, PID namespace, namespaces PID]
+  definition: Le namespace qui renumérote les processus à partir de 1. Le même processus a un PID par niveau, et la mort du PID 1 du namespace tue tout le namespace.
+  voir: [iso-pid-namespace, proc-pid1]
+  source: https://man7.org/linux/man-pages/man7/pid_namespaces.7.html
+- terme: namespace réseau
+  aussi: [namespaces réseau, network namespace]
+  definition: Une copie vide de la pile réseau, avec ses interfaces, routes, sockets, ports et règles netfilter. À sa création, il ne contient qu'une interface lo éteinte.
+  voir: iso-net-namespace
+  source: https://man7.org/linux/man-pages/man7/network_namespaces.7.html
+- terme: user namespace
+  aussi: [user namespaces]
+  definition: Le namespace qui traduit les UID et les GID, par exemple l'UID 0 du namespace vers un UID ordinaire de l'hôte. Ses capabilities ne valent que pour les ressources qu'il possède.
+  voir: iso-user-namespace
+  source: https://man7.org/linux/man-pages/man7/user_namespaces.7.html
+- terme: veth
+  aussi: [paire veth]
+  definition: Une paire d'interfaces virtuelles reliées comme un câble. Le runtime en laisse un bout dans l'hôte et passe l'autre dans le namespace réseau du conteneur.
+  voir: iso-net-namespace
+  source: https://man7.org/linux/man-pages/man4/veth.4.html
+- terme: nsenter
+  definition: La commande qui lance un programme dans les namespaces choisis d'un processus cible. Avec -n seul, les outils de l'hôte voient le réseau d'un conteneur qui n'en a aucun.
+  voir: iso-nsenter
+  source: https://man7.org/linux/man-pages/man1/nsenter.1.html
+- terme: pivot_root
+  definition: L'appel système qui fait d'un répertoire la nouvelle racine d'un namespace mount et range l'ancienne dans un sous-répertoire, que le runtime démonte ensuite.
+  voir: iso-rootfs
+  source: https://man7.org/linux/man-pages/man2/pivot_root.2.html
+- terme: conteneur
+  aussi: [conteneurs]
+  definition: Pour le noyau, un processus ordinaire entouré de namespaces, d'un cgroup, d'une racine propre, de capabilities réduites et d'un filtre seccomp. Tous les conteneurs partagent le noyau de l'hôte.
+  voir: [iso-conteneur-quoi, iso-ce-qui-n-est-pas-isole]
+- terme: runtime OCI
+  aussi: [runc, OCI]
+  definition: Le programme de bas niveau, comme runc, qui crée un conteneur à partir d'un bundle OCI, un config.json et une racine. Il pose namespaces, cgroup, montages, capabilities et seccomp, puis lance le programme.
+  voir: iso-runtime-oci
+  source: https://github.com/opencontainers/runtime-spec/blob/main/spec.md
+
+# Performance
+- terme: load average
+  aussi: [charge moyenne]
+  definition: Trois moyennes glissantes, sur une, cinq et quinze minutes, des tâches qui tournent ou attendent un CPU, plus celles en état D. Linux ne la divise pas par le nombre de CPU.
+  voir: [perf-load-average, diag-charge-sans-cpu]
+  source: https://man7.org/linux/man-pages/man5/proc_loadavg.5.html
+- terme: changement de contexte
+  aussi: [changements de contexte]
+  definition: Le passage du CPU d'une tâche à une autre. Il est volontaire quand la tâche s'endort pour attendre, involontaire quand le noyau lui retire le CPU, et pidstat -w les compte séparément.
+  voir: [perf-pidstat, perf-vmstat]
+  source: https://man7.org/linux/man-pages/man1/pidstat.1.html
+- terme: temps volé
+  aussi: [steal, "%steal"]
+  definition: Le temps pendant lequel un CPU virtuel avait du travail mais ne tournait pas, parce que l'hyperviseur donnait le CPU physique à autre chose. top et vmstat l'affichent en st.
+  voir: [perf-steal, perf-top]
+  source: https://man7.org/linux/man-pages/man5/proc_stat.5.html
+- terme: "%util"
+  definition: La colonne d'iostat qui donne la part du temps où au moins une requête était en cours sur le disque. Pour un SSD, un NVMe ou un disque virtuel qui servent en parallèle, 100 % ne veut pas dire saturé.
+  voir: perf-iostat
+  source: https://man7.org/linux/man-pages/man1/iostat.1.html
+- terme: méthode USE
+  definition: La méthode de Brendan Gregg qui examine pour chaque ressource son utilisation, sa saturation et ses erreurs. Une case anormale désigne la ressource à creuser.
+  voir: [perf-use, diag-methode]
+  source: https://www.brendangregg.com/usemethod.html
+- terme: appel système
+  aussi: [appels système, syscall, syscalls]
+  definition: La demande qu'un programme adresse au noyau pour ouvrir un fichier, lire, écrire ou créer un processus. strace les affiche un par un.
+  voir: [perf-strace, perf-ebpf]
+  source: https://man7.org/linux/man-pages/man2/syscalls.2.html
+- terme: strace
+  definition: L'outil qui affiche chaque appel système d'un processus avec ses arguments et son résultat. Il repose sur ptrace, qui arrête le processus à chaque appel, et le ralentit beaucoup.
+  voir: perf-strace
+  source: https://man7.org/linux/man-pages/man1/strace.1.html
+- terme: perf
+  definition: L'outil de profilage de Linux. Il échantillonne la pile d'appels à intervalle régulier, et la part des échantillons où une fonction apparaît estime sa part du temps CPU.
+  voir: perf-perf-flamegraph
+  source: https://man7.org/linux/man-pages/man1/perf.1.html
+- terme: flame graph
+  aussi: [flame graphs]
+  definition: Une image des piles échantillonnées, où chaque rectangle est une fonction et sa largeur la part des échantillons où elle apparaît. L'axe horizontal est trié par ordre alphabétique, pas par temps.
+  voir: perf-perf-flamegraph
+  source: https://www.brendangregg.com/flamegraphs.html
+- terme: eBPF
+  aussi: [BPF]
+  definition: Le mécanisme qui charge de petits programmes vérifiés dans le noyau et les attache à des points d'observation. Ils agrègent leurs mesures dans le noyau, dans des maps, et seul le résultat remonte.
+  voir: perf-ebpf
+  source: https://docs.kernel.org/bpf/index.html
+
+# Disques et entrées-sorties
+- terme: périphérique bloc
+  aussi: [périphériques bloc]
+  definition: Un fichier spécial de /dev qu'on lit et écrit par blocs à n'importe quelle position, comme un disque ou une partition. Il ne stocke rien et porte un numéro majeur et un numéro mineur.
+  voir: blk-peripheriques
+  source: https://docs.kernel.org/admin-guide/devices.html
+- terme: UUID
+  definition: L'identifiant unique écrit dans un système de fichiers à sa création, que blkid lit. Désigner un disque par son UUID dans fstab résiste au changement d'ordre des noms.
+  voir: [blk-fstab, blk-ajouter-disque, boot-fstab-bloque]
+- terme: fstab
+  aussi: [/etc/fstab]
+  definition: Le fichier des montages permanents, une ligne de six champs par montage. Au démarrage, systemd en fait des unités de montage, requises par local-fs.target sauf avec nofail.
+  voir: [blk-fstab, boot-fstab-bloque]
+  source: https://man7.org/linux/man-pages/man5/fstab.5.html
+- terme: nofail
+  definition: L'option de fstab qui change la dépendance requise d'un montage en simple souhait. Le démarrage continue même si le disque est absent.
+  voir: [boot-fstab-bloque, blk-ajouter-disque]
+  source: https://www.freedesktop.org/software/systemd/man/latest/systemd.mount.html
+- terme: ordonnanceur d'E/S
+  aussi: [ordonnanceurs d'E/S]
+  definition: La couche qui réordonne et regroupe les requêtes d'un disque avant le pilote, none, mq-deadline ou bfq. Il se lit et se change dans /sys/block/<disque>/queue/scheduler.
+  voir: [blk-ordonnanceur, proc-priorites]
+  source: https://docs.kernel.org/block/blk-mq.html
+- terme: NVMe
+  definition: L'interface des disques rapides, qui traitent plusieurs files de requêtes en parallèle. Linux nomme ces disques nvme0n1, nvme1n1 dans l'ordre où les contrôleurs répondent, un ordre qui peut changer.
+  voir: [blk-noms-nvme-cloud, blk-ordonnanceur]
+
+# Shell et outils
+- terme: code de retour
+  aussi: [codes de retour, code de sortie, statut de sortie]
+  definition: L'entier de 0 à 255 qu'un processus laisse en se terminant, et que bash range dans $?. Zéro veut dire succès, 126 et 127 viennent de bash, 128+n d'un signal n.
+  voir: [sh-code-retour, proc-zombie]
+  source: https://man7.org/linux/man-pages/man1/bash.1.html
+- terme: builtin
+  aussi: [builtins, commande interne, commandes internes]
+  definition: Une commande exécutée par le shell lui-même, sans nouveau processus, comme cd ou printf. cd ne peut être que cela, puisqu'un enfant ne peut pas changer le répertoire de son parent.
+  voir: [sh-commande-trouvee, proc-fork-exec]
+  source: https://man7.org/linux/man-pages/man1/bash.1.html
+- terme: PATH
+  definition: La variable qui liste les répertoires où le shell cherche une commande dont le nom n'a pas de barre oblique, dans l'ordre. Un service ou une tâche planifiée part d'un PATH réduit.
+  voir: [sh-commande-trouvee, diag-tache-muette]
+  source: https://man7.org/linux/man-pages/man1/bash.1.html
+- terme: variable d'environnement
+  aussi: [variables d'environnement]
+  definition: Une paire nom=valeur que le shell passe aux programmes qu'il lance, par execve, une fois exportée. L'enfant en reçoit une copie, et rien ne remonte vers le parent.
+  voir: sh-env-export
+  source: https://man7.org/linux/man-pages/man7/environ.7.html
+- terme: pipefail
+  definition: L'option de bash qui donne à un pipeline le code du dernier étage en échec, au lieu du code de la dernière commande.
+  voir: [sh-pipeline-statuts, sh-set-euo]
+  source: https://man7.org/linux/man-pages/man1/bash.1.html
+- terme: set -e
+  aussi: [errexit]
+  definition: L'option qui arrête un script quand une commande échoue. Elle est ignorée dans le test d'un if ou d'un while, autour de && et ||, et dans les fonctions appelées dans ces contextes.
+  voir: [sh-set-euo, sh-script-robuste]
+  source: https://man7.org/linux/man-pages/man1/bash.1.html
+
+# Dépannage
+- terme: segfault
+  aussi: [segfaults, erreur de segmentation, SIGSEGV]
+  definition: La mort d'un processus par SIGSEGV, pour un accès à une adresse qu'il n'a pas le droit de toucher, souvent un pointeur nul. Le noyau l'écrit dans son journal.
+  voir: [diag-segfault, mem-defaut-page]
+- terme: core dump
+  aussi: [core dumps, fichier core]
+  definition: L'image de la mémoire d'un processus au moment de sa mort par un signal. Il faut une limite RLIMIT_CORE non nulle, et kernel.core_pattern dit où il va, fichier ou systemd-coredump.
+  voir: diag-segfault
+  source: https://man7.org/linux/man-pages/man5/core.5.html
+- terme: horloge monotone
+  aussi: [CLOCK_MONOTONIC, CLOCK_REALTIME, horloge réelle]
+  definition: L'horloge qui avance toujours, sans saut, et sert à mesurer des délais. L'horloge réelle, CLOCK_REALTIME, peut être réglée et sauter.
+  voir: diag-heure
+  source: https://man7.org/linux/man-pages/man2/clock_gettime.2.html
+- terme: post-mortem
+  definition: Le compte rendu écrit après un incident, impact, détection, mitigation, analyse et actions. Il s'écrit sans blâme, pour corriger des systèmes et pas des personnes.
+  voir: diag-post-mortem
+  source: https://sre.google/sre-book/postmortem-culture/

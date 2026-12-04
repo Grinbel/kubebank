@@ -12,8 +12,8 @@
 {% if page == 'chaines' or chain %}{% if assets.chain_css is not none %}
 <link rel="stylesheet" href="{{ root }}assets/chain.css">
 {% endif %}{% endif %}
-{% if page == 'labo' and assets.sim_css is not none %}
-<link rel="stylesheet" href="{{ root }}assets/sim/sim.css">
+{% if page == 'labo' and labo_sim and labo_sim.css %}
+<link rel="stylesheet" href="{{ root }}assets/{{ labo_sim.dossier }}sim.css">
 {% endif %}
 <script>try{var s=localStorage,t=s.getItem("sysbank:theme");if(t===null&&s.getItem("kubebank:theme")){t=s.getItem("kubebank:theme");s.setItem("sysbank:theme",t)}if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
@@ -28,9 +28,10 @@
 {% if chain and assets.chain %}
 <script src="{{ root }}assets/chain.js"{% if assets.chain_module %} type="module"{% endif %}></script>
 {% endif %}
-{% if page == 'labo' and assets.sim %}
-<script src="{{ root }}assets/sim/engine.js"{% if assets.sim_module %} type="module"{% endif %}></script>
-<script src="{{ root }}assets/sim/ui.js"{% if assets.sim_module %} type="module"{% endif %}></script>
+{% if page == 'labo' and labo_sim and labo_sim.ok %}
+<script src="{{ root }}assets/sim/core.js"></script>
+<script src="{{ root }}assets/{{ labo_sim.dossier }}engine.js"{% if labo_sim.module %} type="module"{% endif %}></script>
+<script src="{{ root }}assets/{{ labo_sim.dossier }}ui.js"{% if labo_sim.module %} type="module"{% endif %}></script>
 {% endif %}
 </body>
 </html>

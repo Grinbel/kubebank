@@ -1,0 +1,92 @@
+# Module d'exemple du moteur Linux (tests/linsim) : pannes du sous-système ressources (M14, M15). Pas un contenu publié.
+id: demo-panne-ressources
+numero: 13
+titre: "Exemple : l'API tuée la nuit"
+resume: "Exemple de référence d'une panne de ressources : machine simulée, outils de mesure, correction par les fichiers d'interface."
+exercices:
+  - id: api-tuee
+    titre: "L'API disparaît chaque nuit"
+    type: panne
+    types_erreur: [symptome-pris-pour-cause, oom-portee, cause-racine]
+    concept: |
+      Un OOM du système tue le plus fort score de la machine, pas forcément le processus qui grossit. La cause est le service sans limite ; la victime n'est qu'un symptôme.
+    consigne: "L'API a disparu cette nuit. Trouve ce qui l'a tuée et pourquoi, puis fais en sorte que cela ne se reproduise pas, sans arrêter le batch à la main."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}]
+      ressources:
+        machine: {ram: 1G, swap: 0, cpus: 2, noyau: 128M}
+        cgroups:
+          - {chemin: system.slice/batch.service}
+          - {chemin: system.slice/api.service}
+        processus:
+          - {pid: 1301, comm: batch, cgroup: system.slice/batch.service, charge: {anon: [100M, "+20M/s"], cpu: 0.4}}
+          - {pid: 1401, comm: api, cgroup: system.slice/api.service, charge: {anon: 500M, cpu: 0.2}}
+        duree: 30
+    outils: [free, top, ps, dmesg, cat-cgroup, cat-proc]
+    modifiable:
+      - {commandes: [echo]}
+    diagnostic:
+      objets: ["cgroup:system.slice/batch.service", "cgroup:system.slice/api.service", "pid:1401"]
+      causes:
+        - {id: sans-limite, libelle: "Un service grossit sans limite et épuise la mémoire de la machine"}
+        - {id: fuite-victime, libelle: "La victime a une fuite mémoire"}
+        - {id: cache-plein, libelle: "Le cache de pages a rempli la mémoire"}
+      piste: {outil: dmesg}
+    objectifs:
+      - {id: api-vivante, type: survit, pid: 1401}
+    indices:
+      - "Lis les messages du noyau de la nuit, puis compare la mémoire de chaque service."
+      - "L'OOM du système tue le plus fort score, pas celui qui grossit ; il faut contenir celui qui grossit."
+      - "Quel service n'a aucune limite mémoire, et où l'écrire ?"
+    solution:
+      diagnostic: {objet: "cgroup:system.slice/batch.service", cause: sans-limite}
+      commandes: ["echo 200M > /sys/fs/cgroup/system.slice/batch.service/memory.max"]
+    erreurs_typiques:
+      - {nom: "la victime accusée", reponse: {diagnostic: {objet: "pid:1401", cause: fuite-victime}}, code: PANNE_DIAGNOSTIC, ou: {outil: dmesg}}
+      - {nom: "limite sur la victime", reponse: {diagnostic: {objet: "cgroup:system.slice/batch.service", cause: sans-limite}, commandes: ["echo 600M > /sys/fs/cgroup/system.slice/api.service/memory.max"]}, code: MEM_OOM_SYSTEME, objectif: api-vivante}
+      - {nom: "diagnostic juste, rien corrigé", reponse: {diagnostic: {objet: "cgroup:system.slice/batch.service", cause: sans-limite}}, code: MEM_OOM_SYSTEME, objectif: api-vivante}
+
+  - id: machine-lente
+    titre: "La machine rame"
+    type: panne
+    types_erreur: [saturation-vs-utilisation, load-d-state, cpu-weight-vs-max]
+    concept: |
+      Le load average compte les tâches exécutables (R) et celles en sommeil ininterruptible (D). Avec des CPU pleins et une file r plus longue que le nombre de CPU, c'est une saturation du CPU ; avec des CPU au repos et une colonne b remplie, ce sont des attentes.
+    consigne: "La machine répond mal depuis le lancement du calcul de nuit. Trouve la ressource saturée et ce qui la sature, puis ramène la charge sous la barre visée sans arrêter le calcul."
+    machine:
+      systeme:
+        utilisateurs: [{nom: alice, groupes: [dev]}]
+      ressources:
+        machine: {ram: 4G, cpus: 2, taches: 120}
+        cgroups:
+          - {chemin: system.slice/calcul.service}
+          - {chemin: system.slice/api.service}
+        processus:
+          - {pid: 2501, comm: calcul, cgroup: system.slice/calcul.service, charge: {cpu: 4, threads: 4, anon: 200M}}
+          - {pid: 2601, comm: api, cgroup: system.slice/api.service, charge: {cpu: 0.2, anon: 300M}}
+        duree: 300
+    outils: [uptime, vmstat, top, pidstat, ps, cat-cgroup, cat-proc]
+    modifiable:
+      - {commandes: [echo]}
+    diagnostic:
+      objets: ["cgroup:system.slice/calcul.service", "cgroup:system.slice/api.service", "disque:vda"]
+      causes:
+        - {id: saturation-cpu, libelle: "Plus de tâches exécutables que de CPU"}
+        - {id: attente-disque, libelle: "Des tâches attendent le disque en sommeil ininterruptible"}
+        - {id: vol-hyperviseur, libelle: "L'hyperviseur vole du temps CPU"}
+      piste: {outil: vmstat}
+    objectifs:
+      - {id: charge-basse, type: charge-max, max: 1.5, fenetre: 1}
+      - {id: calcul-vivant, type: survit, pid: 2501}
+    indices:
+      - "Compare la colonne r de vmstat au nombre de CPU, puis regarde qui occupe le CPU."
+      - "Une part relative ne réduit pas la demande totale ; seul un plafond retire des tâches de la file."
+      - "Quel plafond poser au service qui sature, et dans quel fichier ?"
+    solution:
+      diagnostic: {objet: "cgroup:system.slice/calcul.service", cause: saturation-cpu}
+      commandes: ["echo \"100000 100000\" > /sys/fs/cgroup/system.slice/calcul.service/cpu.max"]
+    erreurs_typiques:
+      - {nom: "disque accusé", reponse: {diagnostic: {objet: "disque:vda", cause: attente-disque}}, code: PANNE_DIAGNOSTIC, ou: {outil: vmstat}}
+      - {nom: "poids au lieu du plafond", reponse: {diagnostic: {objet: "cgroup:system.slice/calcul.service", cause: saturation-cpu}, commandes: ["echo 10 > /sys/fs/cgroup/system.slice/calcul.service/cpu.weight"]}, code: PERF_LOAD_R, objectif: charge-basse}
+      - {nom: "calcul arrêté", reponse: {diagnostic: {objet: "cgroup:system.slice/calcul.service", cause: saturation-cpu}, commandes: ["kill 2501"]}, code: OBJ_MODIF_INTERDITE}

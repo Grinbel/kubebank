@@ -9,11 +9,11 @@
 {{ asset_text.chain_css }}
 </style>
 {% endif %}
-{% if asset_text.sim_css %}
+{% for m in sim_moteurs if m.css %}
 <style>
-{{ asset_text.sim_css }}
+{{ m.css }}
 </style>
-{% endif %}
+{% endfor %}
 {% include '_header.html' %}
 {% for s in sections %}
 <main class="page" id="{{ s.id }}" data-page="{{ s.page }}" data-domain="{{ s.dom }}"{% for d in domains if d.id == s.dom %} data-dom="{{ d.id }}" style="--dom-l:{{ d.accent }};--dom-d:{{ d.accent_sombre }}"{% endfor %}{% if not loop.first %} hidden{% endif %}>
@@ -30,11 +30,16 @@
 {{ asset_text.chain_js }}
 </script>
 {% endif %}
-{% if assets.sim %}
-<script{% if assets.sim_module %} type="module"{% endif %}>
-{{ asset_text.sim_engine }}
-</script>
-<script{% if assets.sim_module %} type="module"{% endif %}>
-{{ asset_text.sim_ui }}
+{% if sim_moteurs|selectattr('ok')|list %}
+<script>
+{{ sim_core }}
 </script>
 {% endif %}
+{% for m in sim_moteurs if m.ok %}
+<script{% if m.module %} type="module"{% endif %}>
+{{ m.engine }}
+</script>
+<script{% if m.module %} type="module"{% endif %}>
+{{ m.ui }}
+</script>
+{% endfor %}
