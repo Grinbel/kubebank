@@ -1,0 +1,143 @@
+id: traceroute
+titre: "Comment traceroute découvre le chemin"
+resume: "traceroute envoie depuis sb-a1 des sondes UDP vers sb-b1 (10.2.0.10) avec un TTL de 1, puis 2, puis 3 : chaque routeur qui ramène le TTL à 0 jette la sonde et répond « ICMP time exceeded », ce qui le révèle ; la destination, elle, répond « port unreachable », et traceroute s'arrête."
+verifie: "2026-12-04 ; rejoué dans une copie du labo lab/reseau (netns, noyau Linux 6.8, traceroute 2.1.5 de Dmitry Butskoy, nftables 1.0.9, tcpdump) : sorties de traceroute, tcpdump, ping et nstat recopiées telles quelles ; man traceroute(8), RFC 792 (ICMP), RFC 1812 §4.3.2.8 (limitation du débit ICMP), documentation du noyau ip-sysctl (icmp_ratelimit, icmp_ratemask)."
+colonnes:
+  - {id: source, titre: "sb-a1", sous_titre: "10.1.0.10, lance traceroute"}
+  - {id: saut1, titre: "Saut 1 : sb-r1", sous_titre: "10.1.0.1"}
+  - {id: saut2, titre: "Saut 2 : sb-r2", sous_titre: "10.0.12.2"}
+  - {id: dest, titre: "Destination : sb-b1", sous_titre: "10.2.0.10"}
+  - {id: resultat, titre: "Affichage", sous_titre: "ce que lit traceroute"}
+noeuds:
+  - id: traceroute
+    col: source
+    type: source
+    titre: "traceroute -n 10.2.0.10"
+    sous: "UDP vers les ports 33434 et suivants, 3 sondes par TTL"
+    lignes:
+      - {k: "par défaut", v: "30 sauts au plus, paquets de 60 octets"}
+      - {k: "port", v: "33434 pour la première sonde, +1 à chaque sonde"}
+      - {k: "ttl", v: "1, 1, 1, puis 2, 2, 2, puis 3…"}
+    voir: "sudo ip netns exec sb-a1 traceroute -n 10.2.0.10"
+    voir_options:
+      - {o: "ip netns exec sb-a1", d: "lance la commande dans le netns sb-a1"}
+      - {o: "-n", d: "affiche les adresses sans chercher leur nom (pas de requête DNS inverse, donc plus rapide)"}
+  - id: sonde1
+    col: source
+    type: paquet
+    titre: "Sonde TTL=1"
+    sous: "10.1.0.10 → 10.2.0.10, UDP port 33434"
+    lignes:
+      - {k: "IP", v: "ttl 1"}
+  - id: r1_expire
+    col: saut1
+    type: acteur
+    titre: "sb-r1 : TTL 1 → 0"
+    sous: "le paquet ne peut pas repartir"
+    lignes:
+      - {k: "jette", v: "la sonde"}
+      - {k: "renvoie", v: "ICMP type 11 « time exceeded in-transit »"}
+      - {k: "source", v: "10.1.0.1, l'adresse de l'interface par laquelle part l'erreur"}
+    voir: "sudo ip netns exec sb-r1 tcpdump -ni lana icmp"
+    voir_options:
+      - {o: "-n", d: "pas de résolution de noms"}
+      - {o: "-i lana", d: "écoute l'interface de sb-r1 côté LAN A"}
+      - {o: "icmp", d: "filtre : seulement les messages ICMP ; on voit « ICMP time exceeded in-transit »"}
+  - id: sonde2
+    col: saut1
+    type: paquet
+    titre: "Sonde TTL=2"
+    sous: "sb-r1 la route : TTL 2 → 1"
+    lignes:
+      - {k: "port", v: "33437 (quatrième sonde)"}
+  - id: r2_expire
+    col: saut2
+    type: acteur
+    titre: "sb-r2 : TTL 1 → 0"
+    sous: "time exceeded, source 10.0.12.2"
+    lignes:
+      - {k: "capturé", v: "10.0.12.2 > 10.1.0.10: ICMP time exceeded in-transit, length 68"}
+      - {k: "contenu", v: "la sonde recopiée : Linux en cite le plus possible sans dépasser 576 octets, ici les 60 octets entiers (d'où length 68 = 8 d'en-tête ICMP + 60) ; RFC 792 n'exige que l'en-tête IP et 8 octets. traceroute y reconnaît sa sonde"}
+    voir: "sudo ip netns exec sb-r2 tcpdump -vni to-r1"
+    voir_options:
+      - {o: "-v", d: "détaille chaque paquet : on lit « ttl 1 » sur la sonde qui arrive et la sonde recopiée dans l'erreur"}
+      - {o: "-n", d: "pas de résolution de noms"}
+      - {o: "-i to-r1", d: "écoute l'interface de sb-r2 tournée vers sb-r1"}
+  - id: sonde3
+    col: saut2
+    type: paquet
+    titre: "Sonde TTL=3"
+    sous: "arrive à sb-b1 avec un TTL de 1"
+  - id: b1_port
+    col: dest
+    type: acteur
+    titre: "sb-b1 : aucun service sur ce port UDP"
+    sous: "ICMP type 3 code 3 « port unreachable »"
+    lignes:
+      - {k: "sens", v: "la sonde est arrivée : c'est la fin du chemin"}
+    voir: "sudo ip netns exec sb-b1 tcpdump -ni eth0 icmp"
+    voir_options:
+      - {o: "-i eth0", d: "écoute l'unique interface de sb-b1"}
+      - {o: "icmp", d: "on voit « udp port 33440 unreachable » (ou un port voisin) partir vers 10.1.0.10"}
+  - id: affichage
+    col: resultat
+    type: objet
+    titre: "Une ligne par TTL"
+    sous: "adresse qui a répondu et 3 temps aller-retour"
+    lignes:
+      - {k: "1", v: "10.1.0.1  0.052 ms  0.005 ms  0.005 ms"}
+      - {k: "2", v: "10.0.12.2  0.023 ms  0.007 ms  0.006 ms"}
+      - {k: "3", v: "10.2.0.10  0.033 ms  0.008 ms  0.008 ms"}
+      - {k: "*", v: "pas de réponse dans le délai (5 s par défaut)"}
+liens:
+  - {de: traceroute, a: sonde1, type: cree, etape: 1, label: "TTL=1", recit: "traceroute fabrique une sonde UDP vers 10.2.0.10, port 33434, en imposant un TTL de 1. Le TTL (Time To Live) est un compteur que chaque routeur diminue de 1 ; à 0, le paquet meurt."}
+  - {de: sonde1, a: r1_expire, type: envoie, etape: 2, label: "TTL 1 → 0", recit: "sb-r1 reçoit la sonde, retire 1 au TTL : il tombe à 0. Le routeur jette le paquet et renvoie à la source un ICMP time exceeded, avec sa propre adresse en source."}
+  - {de: r1_expire, a: affichage, type: repond, etape: 3, label: "time exceeded de 10.1.0.1", recit: "traceroute reconnaît sa sonde dans l'erreur (l'en-tête est recopié dedans) et imprime la ligne 1 : 10.1.0.1. Il envoie trois sondes par TTL, d'où trois temps."}
+  - {de: traceroute, a: sonde2, type: cree, etape: 4, label: "TTL=2", recit: "Même chose avec un TTL de 2 : sb-r1 la route normalement (TTL 2 → 1)."}
+  - {de: sonde2, a: r2_expire, type: envoie, etape: 5, label: "TTL 1 → 0", recit: "C'est sb-r2 qui ramène le TTL à 0 : il jette la sonde et répond time exceeded depuis 10.0.12.2."}
+  - {de: r2_expire, a: affichage, type: repond, etape: 6, label: "ligne 2 : 10.0.12.2", recit: "Ligne 2. Chaque routeur ne se révèle que parce qu'il renvoie ce message ICMP ; s'il ne le fait pas, la ligne n'affiche que des étoiles."}
+  - {de: traceroute, a: sonde3, type: cree, etape: 7, label: "TTL=3", recit: "Avec un TTL de 3, la sonde traverse sb-r1 et sb-r2 et arrive à sb-b1 avec un TTL de 1 : un hôte ne diminue pas le TTL de ce qui lui est destiné."}
+  - {de: sonde3, a: b1_port, type: envoie, etape: 8, label: "livrée à 10.2.0.10", recit: "Aucun programme n'écoute sur ce port UDP élevé : le noyau de sb-b1 répond ICMP port unreachable. C'est voulu, traceroute choisit ces ports pour provoquer cette réponse."}
+  - {de: b1_port, a: affichage, type: repond, etape: 9, label: "port unreachable : arrêt", recit: "La réponse vient de la destination elle-même : traceroute imprime la ligne 3 (10.2.0.10) et s'arrête, sans aller jusqu'à 30."}
+pannes:
+  - id: icmp-filtre-saut
+    titre: "Un routeur ne renvoie pas time exceeded"
+    casse: ["lien:r2_expire>affichage"]
+    aval: []
+    symptome: "La ligne 2 n'affiche que « 2  * * * », mais la ligne 3 arrive bien à 10.2.0.10 ; ping 10.2.0.10 répond normalement."
+    diagnostic: "sudo ip netns exec sb-a1 traceroute -n 10.2.0.10\nsudo ip netns exec sb-a1 ping -c 1 10.2.0.10\nsudo ip netns exec sb-r2 nft list ruleset"
+    diagnostic_options:
+      - {o: "ping -c 1", d: "une seule requête : si elle revient, le chemin fonctionne malgré les étoiles"}
+      - {o: "nft list ruleset", d: "affiche toutes les règles de pare-feu de sb-r2 ; dans la reproduction, « icmp type time-exceeded drop » dans une chaîne output"}
+    explication: "Des étoiles sur un saut intermédiaire suivies de sauts qui répondent ne signalent pas une panne : le routeur transmet bien le trafic, il refuse seulement d'envoyer (ou son pare-feu jette) ses messages time exceeded. C'est très courant chez les opérateurs. On juge le chemin sur la destination, pas sur un saut muet."
+  - id: destination-filtre-udp
+    titre: "La destination jette les sondes UDP"
+    casse: ["lien:sonde3>b1_port"]
+    symptome: "Les sauts 1 et 2 répondent, puis « 3  * * * » jusqu'au dernier TTL : traceroute ne trouve jamais la fin."
+    diagnostic: "sudo ip netns exec sb-a1 traceroute -n -I 10.2.0.10\nsudo ip netns exec sb-a1 traceroute -n -T -p 80 10.2.0.10"
+    diagnostic_options:
+      - {o: "-I", d: "sondes ICMP echo (comme ping) au lieu d'UDP ; la destination répond echo reply"}
+      - {o: "-T", d: "sondes TCP SYN ; demande les droits root"}
+      - {o: "-p 80", d: "port de destination des sondes TCP : un port que le pare-feu laisse passer"}
+    explication: "Le pare-feu de sb-b1 (dans la reproduction, « udp dport 33434-33534 drop » en input) avale les sondes sans répondre. Les routeurs, eux, répondent toujours. Changer de méthode de sonde (-I ou -T) fait reparaître la ligne 3 : 10.2.0.10. Les étoiles finales disent donc « la destination ne répond pas à ce type de sonde », pas « la destination est injoignable »."
+  - id: limitation-icmp
+    titre: "Étoiles dues à la limitation du débit ICMP"
+    casse: ["noeud:b1_port"]
+    symptome: "En relançant traceroute aussitôt après un premier essai : « 3  * * * » … « 7  * * * » puis « 8  * 10.2.0.10  0.069 ms  0.022 ms ». Aucun pare-feu n'est en cause."
+    diagnostic: "sudo ip netns exec sb-b1 nstat -az IcmpOutRateLimitHost\nsudo ip netns exec sb-b1 sysctl net.ipv4.icmp_ratelimit net.ipv4.icmp_ratemask"
+    diagnostic_options:
+      - {o: "nstat -az", d: "compteurs réseau du noyau ; -a valeurs absolues, -z montre aussi les compteurs nuls"}
+      - {o: "IcmpOutRateLimitHost", d: "nombre de messages ICMP que le noyau a renoncé à envoyer pour respecter la limite par destination"}
+      - {o: "icmp_ratelimit", d: "intervalle minimal entre deux messages vers une même destination, en ms (1000 ici)"}
+      - {o: "icmp_ratemask", d: "masque des types ICMP limités ; 6168 couvre destination unreachable (3), source quench (4), time exceeded (11) et parameter problem (12)"}
+    explication: "Le noyau Linux limite les erreurs ICMP qu'il envoie vers un même hôte (RFC 1812 le recommande) : après une petite rafale, une seule par icmp_ratelimit ms. Toutes les sondes d'un même traceroute visent la même source, donc les « port unreachable » de sb-b1 sont étouffés : traceroute croit qu'il faut aller plus loin et affiche des sauts fantômes. Attendre quelques secondes, ou réduire le nombre de sondes (-q 1), suffit."
+  - id: boucle-routage
+    titre: "Boucle de routage entre sb-r1 et sb-gw"
+    casse: ["lien:sonde2>r2_expire"]
+    aval: ["lien:r2_expire>affichage", "lien:traceroute>sonde3", "lien:sonde3>b1_port", "lien:b1_port>affichage"]
+    symptome: "Les sauts alternent jusqu'à 30 : « 1 10.1.0.1 », « 2 10.0.13.2 », « 3 10.1.0.1 », « 4 10.0.13.2 »… avec des étoiles par endroits ; ping affiche « From 10.0.13.2 icmp_seq=1 Time to live exceeded »."
+    diagnostic: "sudo ip netns exec sb-a1 traceroute -n -q 1 10.2.0.10\nsudo ip netns exec sb-r1 ip route get 10.2.0.10"
+    diagnostic_options:
+      - {o: "-q 1", d: "une seule sonde par TTL : la sortie reste lisible sur 30 lignes"}
+      - {o: "route get 10.2.0.10", d: "répond « 10.2.0.10 via 10.0.13.2 dev to-gw » : faute de route précise, sb-r1 suit sa route par défaut vers sb-gw"}
+    explication: "On a retiré à sb-r1 sa route 10.2.0.0/24 via 10.0.12.2. sb-r1 envoie alors vers sb-gw (route par défaut), et sb-gw renvoie 10.2.0.0/24 vers sb-r1 : le paquet fait des allers-retours jusqu'à ce que son TTL meure. traceroute le montre sans ambiguïté, deux adresses qui se répètent. Les étoiles au milieu viennent de la limitation ICMP des deux routeurs, très sollicités. Le remède est la route 10.2.0.0/24 via 10.0.12.2 sur sb-r1."

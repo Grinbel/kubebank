@@ -1,0 +1,534 @@
+id: tunnels-vpn
+numero: 12
+titre: "Tunnels et VPN"
+resume: "Monter un tunnel GRE, accorder les clés et les AllowedIPs de WireGuard, traverser un NAT, éviter le trou noir de MTU, lire une négociation IPsec et calculer le surcoût de VXLAN."
+exercices:
+
+  - id: gre
+    titre: "Un tunnel GRE entre deux sites"
+    type: topologie
+    types_erreur: [endpoint, route-manquante-aller, route-manquante-retour]
+    concept: |
+      Un tunnel transporte un paquet à l'intérieur d'un autre. Avec GRE (Generic Routing Encapsulation), r1 prend le paquet de a1 vers b1, lui ajoute un en-tête GRE de 4 octets et un nouvel en-tête IPv4 de 20 octets, adressé de r1 à r2. Le réseau du milieu ne voit que ce paquet extérieur, entre deux adresses qu'il sait router ; il n'a pas besoin de connaître les réseaux 10.1.0.0/24 et 10.2.0.0/24.
+
+      Une interface GRE a deux extrémités : `local`, l'adresse de la machine elle-même, et `remote`, l'adresse publique de la machine d'en face. Chaque extrémité doit désigner l'autre exactement. Un paquet GRE qui arrive sur une machine sans tunnel correspondant est jeté.
+
+      Le tunnel ne sert à rien tant qu'aucune route n'y envoie de trafic. Chaque routeur a donc besoin d'une route vers le réseau d'en face, qui passe par l'adresse de l'autre bout du tunnel, et il en faut une dans chaque sens. Ici, le tunnel utilise le réseau 10.99.0.0/30 : 10.99.0.1 chez r1, 10.99.0.2 chez r2. Le routeur inet joue le rôle d'Internet et ne connaît que les deux réseaux de transit.
+    consigne: "a1 ne joint pas b1. Corrige l'extrémité distante du tunnel de r1 et les routes de r1 et r2 pour que le trafic passe par le tunnel, dans les deux sens."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 140, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 220, y: 140,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]},
+                        {name: gre1, kind: gre, local: "10.0.12.1", remote: "10.0.13.2", addresses: ["10.99.0.1/30"]}],
+           routes: ["default via 10.0.12.2"]}
+        - {id: inet, type: router, icone: internet, x: 380, y: 140,
+           interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.0.13.2/30"]}]}
+        - {id: r2, type: router, x: 540, y: 140,
+           interfaces: [{name: eth0, addresses: ["10.0.13.1/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]},
+                        {name: gre1, kind: gre, local: "10.0.13.1", remote: "10.0.12.1", addresses: ["10.99.0.2/30"]}],
+           routes: ["default via 10.0.13.2"]}
+        - {id: b1, type: server, x: 700, y: 140, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: http, port: 80}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "inet:eth0"}
+        - {a: "inet:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    modifiable:
+      - noeud: r1
+        champs:
+          - {chemin: interfaces.gre1.remote, libelle: "Extrémité distante (remote) de gre1 sur r1", type: texte}
+          - routes
+      - {noeud: r2, champs: [routes]}
+    objectifs:
+      - {id: ping, libelle: "a1 joint b1 (ping)", type: ping, de: a1, vers: b1}
+      - {id: web, libelle: "a1 ouvre une connexion TCP vers b1:80", type: tcp, de: a1, vers: b1, port: 80}
+    envois:
+      - {libelle: "ping a1 vers b1", op: ping, de: a1, vers: b1}
+    indices:
+      PAS_DE_ROUTE:
+        - "Le paquet meurt au milieu, sur un routeur qui ne connaît pas les réseaux des sites."
+        - "Ce paquet circule encore avec ses adresses d'origine : il n'a jamais été mis dans le tunnel, parce qu'aucune route ne l'y envoie."
+        - "Sur le routeur d'entrée, quelle route ferait partir vers l'autre bout du tunnel le trafic destiné au réseau d'en face ?"
+      TUNNEL_SANS_INTERFACE:
+        - "Le paquet est bien encapsulé, mais il arrive sur une machine qui n'a aucun tunnel pour le recevoir."
+        - "L'adresse de destination du paquet extérieur vient de l'extrémité distante configurée sur r1."
+        - "Quelle adresse porte, chez r2, l'interface d'où part le tunnel ?"
+      PAS_DE_ROUTE_RETOUR:
+        - "L'aller passe maintenant par le tunnel : c'est la réponse de b1 qui se perd."
+        - "Le routeur du site B renvoie la réponse sans l'encapsuler, vers un réseau que le milieu ne connaît pas."
+        - "De quelle route r2 a-t-il besoin pour renvoyer vers le site A par le tunnel ?"
+      '*':
+        - "Lance le ping et regarde sur quel routeur le paquet s'arrête."
+        - "Un tunnel demande deux extrémités qui se désignent l'une l'autre, et une route dans chaque sens."
+        - "Sur chaque routeur, par où part le trafic destiné au site d'en face ?"
+    solution:
+      modifications:
+        r1: {interfaces.gre1.remote: "10.0.13.1", routes: ["default via 10.0.12.2", "10.2.0.0/24 via 10.99.0.2"]}
+        r2: {routes: ["default via 10.0.13.2", "10.1.0.0/24 via 10.99.0.1"]}
+    erreurs_typiques:
+      - {nom: "extrémité distante sur le routeur du milieu", modifications: {r1: {interfaces.gre1.remote: "10.0.13.2"}}, code: TUNNEL_SANS_INTERFACE, noeud: inet}
+      - {nom: "route retour oubliée", modifications: {r2: {routes: ["default via 10.0.13.2"]}}, code: PAS_DE_ROUTE_RETOUR, noeud: inet}
+      - {nom: "route vers le site B hors du tunnel", modifications: {r1: {routes: ["default via 10.0.12.2", "10.2.0.0/24 via 10.0.12.2"]}}, code: PAS_DE_ROUTE, noeud: inet}
+
+  - id: wg-cles
+    titre: "WireGuard : la bonne clé publique"
+    type: topologie
+    oracle: true
+    types_erreur: [cle-pair]
+    concept: |
+      Chaque interface WireGuard a une clé privée, qui ne la quitte jamais, et la clé publique qui en découle. Chaque pair est déclaré chez l'autre par sa clé publique : inet déclare la clé publique de gw, et gw déclare celle de inet. La commande `wg show wg0` affiche la clé publique de l'interface et celle de chaque pair déclaré.
+
+      La poignée de main est chiffrée avec ces clés. L'initiateur chiffre son message pour la clé publique qu'il a déclarée pour le pair d'en face, et y joint sa propre identité. Le répondeur ne répond que si cette identité correspond à un pair qu'il a déclaré. Une seule clé fausse, d'un côté ou de l'autre, et le répondeur jette le message en silence : aucune erreur, juste un ping qui ne revient pas.
+
+      Le signe le plus clair est la ligne `latest handshake` de `wg show`, qui reste absente tant qu'aucune poignée de main n'a réussi. Dans le simulateur, une clé est une étiquette, et `wg show` donne ces clés publiques : inet annonce `cle-inet` et gw annonce `cle-gw`. Le portable inet vient d'être réinstallé.
+    consigne: "inet ne joint pas gw dans le tunnel. Trouve de quel côté la clé publique déclarée est fausse et corrige-la."
+    topologie:
+      nodes:
+        - id: inet
+          x: 100
+          y: 120
+          interfaces:
+            - {name: eth0, addresses: ["203.0.113.50/24"]}
+            - {name: wg0, kind: wireguard, addresses: ["10.99.0.2/24"], privateKey: cle-inet, listenPort: 51820,
+               peers: [{name: gw, publicKey: cle-gw, endpoint: "203.0.113.1:51820", allowedIPs: ["10.99.0.1/32"]}]}
+        - id: gw
+          type: router
+          icone: vpn
+          x: 420
+          y: 120
+          interfaces:
+            - {name: eth0, addresses: ["203.0.113.1/24"]}
+            - {name: wg0, kind: wireguard, addresses: ["10.99.0.1/24"], privateKey: cle-gw, listenPort: 51820,
+               peers: [{name: inet, publicKey: cle-inet-2024, allowedIPs: ["10.99.0.2/32"]}]}
+      links:
+        - {a: "inet:eth0", b: "gw:eth0"}
+    modifiable:
+      - {noeud: inet, champs: [{chemin: interfaces.wg0.peers.gw.publicKey, libelle: "Clé publique du pair gw (chez inet)", type: texte}]}
+      - {noeud: gw, champs: [{chemin: interfaces.wg0.peers.inet.publicKey, libelle: "Clé publique du pair inet (chez gw)", type: texte}]}
+    objectifs:
+      - {id: ping, libelle: "inet joint gw dans le tunnel (ping 10.99.0.1)", type: ping, de: inet, vers: "10.99.0.1"}
+    envois:
+      - {libelle: "ping 10.99.0.1 depuis inet", op: ping, de: inet, vers: "10.99.0.1"}
+    indices:
+      WG_PAIR_INCONNU:
+        - "Le message de poignée de main arrive bien sur gw, mais gw ne répond pas."
+        - "gw ne reconnaît pas l'identité de l'initiateur parmi les pairs qu'il a déclarés."
+        - "Compare la clé publique que gw a déclarée pour son pair avec celle que ce pair annonce lui-même."
+      '*':
+        - "Une poignée de main WireGuard qui échoue ne renvoie aucune erreur : cherche où le message s'arrête."
+        - "Chaque côté doit déclarer la clé publique de l'autre, pas la sienne."
+        - "Quelle clé chaque machine annonce-t-elle, et laquelle l'autre a-t-elle notée ?"
+    solution:
+      modifications: {gw: {interfaces.wg0.peers.inet.publicKey: cle-inet}}
+    erreurs_typiques:
+      - {nom: "gw déclare sa propre clé", modifications: {gw: {interfaces.wg0.peers.inet.publicKey: cle-gw}}, code: WG_PAIR_INCONNU, noeud: gw}
+      - {nom: "ancienne clé recopiée du mauvais côté", modifications: {inet: {interfaces.wg0.peers.gw.publicKey: cle-inet-2024}}, code: WG_PAIR_INCONNU, noeud: gw}
+
+  - id: allowedips
+    titre: "WireGuard : AllowedIPs dans les deux sens"
+    type: topologie
+    oracle: true
+    types_erreur: [allowedips, route-manquante-aller]
+    concept: |
+      Dans WireGuard, la liste AllowedIPs d'un pair sert deux fois. En sortie, elle choisit à quel pair chiffrer un paquet : le noyau cherche la destination du paquet dans les AllowedIPs de tous les pairs, et prend le préfixe le plus long. Si aucun pair ne couvre la destination, l'envoi échoue avec « Required key not available ». En entrée, elle filtre : un paquet déchiffré dont la source n'est pas dans les AllowedIPs du pair qui l'a envoyé est jeté.
+
+      AllowedIPs ne crée pas de route. Avec `ip` et `wg` seuls, il faut aussi une route qui envoie le trafic vers l'interface `wg0`, sinon le paquet n'entre même pas dans le tunnel. Seul le script `wg-quick` ajoute ces routes tout seul, à partir des AllowedIPs.
+
+      Ici, la poignée de main entre inet et gw fonctionne déjà, et gw route vers le LAN B (10.2.0.0/24) où se trouve b1. Il reste à faire passer ce trafic par le tunnel.
+    consigne: "Le tunnel entre inet et gw est monté, mais inet ne joint pas b1. Corrige la configuration pour que inet joigne b1 par le tunnel."
+    topologie:
+      nodes:
+        - id: inet
+          x: 80
+          y: 120
+          interfaces:
+            - {name: eth0, addresses: ["203.0.113.50/24"]}
+            - {name: wg0, kind: wireguard, addresses: ["10.99.0.2/24"], privateKey: cle-inet, listenPort: 51820,
+               peers: [{name: gw, publicKey: cle-gw, endpoint: "203.0.113.1:51820", allowedIPs: ["10.99.0.1/32"]}]}
+          routes: []
+        - id: gw
+          type: router
+          icone: vpn
+          x: 320
+          y: 120
+          interfaces:
+            - {name: eth0, addresses: ["203.0.113.1/24"]}
+            - {name: eth1, addresses: ["10.2.0.1/24"]}
+            - {name: wg0, kind: wireguard, addresses: ["10.99.0.1/24"], privateKey: cle-gw, listenPort: 51820,
+               peers: [{name: inet, publicKey: cle-inet, allowedIPs: ["10.99.0.2/32"]}]}
+        - {id: b1, type: server, x: 560, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: http, port: 80}]}
+      links:
+        - {a: "inet:eth0", b: "gw:eth0"}
+        - {a: "gw:eth1", b: "b1:eth0"}
+    modifiable:
+      - noeud: inet
+        champs:
+          - routes
+          - {chemin: interfaces.wg0.peers.gw.allowedIPs, libelle: "AllowedIPs du pair gw (chez inet)", type: liste}
+      - noeud: gw
+        champs:
+          - {chemin: interfaces.wg0.peers.inet.allowedIPs, libelle: "AllowedIPs du pair inet (chez gw)", type: liste}
+    objectifs:
+      - {id: ping, libelle: "inet joint b1 (ping)", type: ping, de: inet, vers: b1}
+      - {id: web, libelle: "inet ouvre une connexion TCP vers b1:80", type: tcp, de: inet, vers: b1, port: 80}
+    envois:
+      - {libelle: "ping b1 depuis inet", op: ping, de: inet, vers: b1}
+    indices:
+      PAS_DE_ROUTE:
+        - "Le ping ne part même pas de inet : le noyau ne sait pas par où envoyer ce paquet."
+        - "Déclarer un réseau dans WireGuard ne crée aucune route : la table de inet ignore encore le LAN B."
+        - "Quelle route ferait entrer dans l'interface du tunnel le trafic destiné au LAN B ?"
+      WG_PAS_DE_PAIR:
+        - "Le paquet entre dans l'interface du tunnel de inet, mais WireGuard ne sait à quel pair le chiffrer."
+        - "En sortie, WireGuard cherche la destination dans les AllowedIPs de chaque pair déclaré chez l'émetteur."
+        - "Chez inet, quel pair devrait couvrir le réseau de b1 ?"
+      WG_SOURCE_NON_AUTORISEE:
+        - "Le paquet traverse le tunnel, mais il est jeté juste après avoir été déchiffré."
+        - "En entrée, WireGuard vérifie que la source du paquet est dans les AllowedIPs du pair qui l'a envoyé."
+        - "La liste du pair émetteur, chez le récepteur, couvre-t-elle encore l'adresse de tunnel de cet émetteur ?"
+      '*':
+        - "Suis le paquet de inet vers b1 : entre-t-il dans le tunnel, et en sort-il ?"
+        - "Il faut une route vers le tunnel, et un pair qui couvre la destination."
+        - "De quel côté du tunnel la destination doit-elle être déclarée ?"
+    solution:
+      modifications:
+        inet: {routes: ["10.2.0.0/24 dev wg0"], interfaces.wg0.peers.gw.allowedIPs: ["10.99.0.1/32", "10.2.0.0/24"]}
+    erreurs_typiques:
+      - {nom: "route sans AllowedIPs", modifications: {inet: {interfaces.wg0.peers.gw.allowedIPs: ["10.99.0.1/32"]}}, code: WG_PAS_DE_PAIR, noeud: inet}
+      - {nom: "LAN B déclaré du mauvais côté", modifications: {inet: {interfaces.wg0.peers.gw.allowedIPs: ["10.99.0.1/32"]}, gw: {interfaces.wg0.peers.inet.allowedIPs: ["10.99.0.2/32", "10.2.0.0/24"]}}, code: WG_PAS_DE_PAIR, noeud: inet}
+      - {nom: "AllowedIPs sans route", modifications: {inet: {routes: []}}, code: PAS_DE_ROUTE, noeud: inet}
+      - {nom: "gw ne reconnaît plus l'adresse de tunnel de inet", modifications: {gw: {interfaces.wg0.peers.inet.allowedIPs: ["10.99.0.3/32"]}}, code: WG_SOURCE_NON_AUTORISEE, noeud: gw}
+
+  - id: endpoint-nat
+    titre: "WireGuard derrière un NAT"
+    type: topologie
+    types_erreur: [endpoint]
+    concept: |
+      L'endpoint d'un pair est l'adresse et le port UDP où envoyer les paquets chiffrés. C'est une adresse du réseau porteur, jamais une adresse du tunnel : envoyer le tunnel dans le tunnel ne mène nulle part.
+
+      Un pair derrière un NAT n'a pas d'adresse joignable depuis l'extérieur. Le serveur ne peut donc pas lui écrire le premier. En revanche, WireGuard met à jour l'endpoint d'un pair avec la source du dernier paquet authentifié reçu de lui (`wg(8)`). Dès que le portable écrit au serveur, le serveur apprend l'adresse publique et le port que le NAT a choisis, et peut répondre ou écrire à son tour.
+
+      Ici, maison est derrière la box, qui fait du MASQUERADE vers 198.51.100.7. Le serveur gw a l'adresse publique 198.51.100.1 et écoute en UDP sur le port 51820. Chez gw, le pair maison n'a volontairement pas d'endpoint : gw l'apprendra.
+    consigne: "maison ne joint pas gw dans le tunnel, et gw ne joint pas maison. Corrige l'endpoint du pair gw chez maison."
+    topologie:
+      nodes:
+        - id: maison
+          x: 80
+          y: 120
+          interfaces:
+            - {name: eth0, addresses: ["192.168.1.10/24"]}
+            - {name: wg0, kind: wireguard, addresses: ["10.99.0.2/24"], privateKey: cle-maison, listenPort: 51820,
+               peers: [{name: gw, publicKey: cle-gw, endpoint: "10.99.0.1:51820", allowedIPs: ["10.99.0.0/24"]}]}
+          routes: ["default via 192.168.1.1"]
+        - {id: box, type: router, icone: nat, x: 300, y: 120,
+           interfaces: [{name: eth0, addresses: ["192.168.1.1/24"]}, {name: eth1, addresses: ["198.51.100.7/24"]}],
+           firewall: ["-t nat -A POSTROUTING -o eth1 -j MASQUERADE"]}
+        - id: gw
+          type: server
+          icone: vpn
+          x: 520
+          y: 120
+          interfaces:
+            - {name: eth0, addresses: ["198.51.100.1/24"]}
+            - {name: wg0, kind: wireguard, addresses: ["10.99.0.1/24"], privateKey: cle-gw, listenPort: 51820,
+               peers: [{name: maison, publicKey: cle-maison, allowedIPs: ["10.99.0.2/32"]}]}
+      links:
+        - {a: "maison:eth0", b: "box:eth0"}
+        - {a: "box:eth1", b: "gw:eth0"}
+    modifiable:
+      - {noeud: maison, champs: [{chemin: interfaces.wg0.peers.gw.endpoint, libelle: "Endpoint du pair gw (chez maison)", type: texte}]}
+    objectifs:
+      - {id: aller, libelle: "maison joint gw dans le tunnel (ping 10.99.0.1)", type: ping, de: maison, vers: "10.99.0.1"}
+      - {id: retour, libelle: "ensuite, gw joint maison dans le tunnel (ping 10.99.0.2)", type: ping, de: gw, vers: "10.99.0.2"}
+    envois:
+      - {libelle: "ping 10.99.0.1 depuis maison", op: ping, de: maison, vers: "10.99.0.1"}
+    indices:
+      WG_POIGNEE_SANS_REPONSE:
+        - "maison envoie sa poignée de main, mais aucune réponse ne revient."
+        - "L'endpoint dit où envoyer les paquets chiffrés : l'adresse choisie mène-t-elle vraiment au serveur par le réseau porteur ?"
+        - "Quelle adresse publique, et quel port, le serveur écoute-t-il pour WireGuard ?"
+      PORT_FERME:
+        - "Les paquets chiffrés de maison arrivent sur une machine où rien n'écoute WireGuard, et elle répond que le port est fermé."
+        - "L'endpoint désigne cette machine-là, qui n'est pas le serveur WireGuard."
+        - "Quelle machine écoute réellement WireGuard, et à quelle adresse publique ?"
+      WG_SANS_ENDPOINT:
+        - "gw ne sait pas encore où joindre maison : il attend que maison lui écrive."
+        - "Le serveur apprend l'adresse de maison à la première poignée de main réussie ; tant qu'elle échoue, il n'a rien appris."
+        - "Qu'est-ce qui empêche la poignée de main partie de maison d'aboutir ?"
+      '*':
+        - "Commence par le sens maison vers gw : c'est le seul qui peut ouvrir le chemin à travers le NAT."
+        - "Un endpoint est une adresse du réseau porteur suivie d'un port UDP."
+        - "Où le serveur est-il joignable depuis Internet ?"
+    solution:
+      modifications: {maison: {interfaces.wg0.peers.gw.endpoint: "198.51.100.1:51820"}}
+    erreurs_typiques:
+      - {nom: "adresse de la box côté maison", modifications: {maison: {interfaces.wg0.peers.gw.endpoint: "192.168.1.1:51820"}}, code: PORT_FERME, noeud: box}
+      - {nom: "adresse publique de la box", modifications: {maison: {interfaces.wg0.peers.gw.endpoint: "198.51.100.7:51820"}}, code: PORT_FERME, noeud: box}
+
+  - id: keepalive
+    titre: "Garder le NAT ouvert"
+    type: calcul
+    types_erreur: [endpoint]
+    concept: |
+      Le NAT de la box garde une entrée de suivi (conntrack) pour chaque flux UDP sortant, et l'efface après un délai d'inactivité. Sous Linux, ce délai vaut 30 secondes tant que le flux n'a vu passer qu'un sens (`nf_conntrack_udp_timeout`), et 120 secondes une fois que des réponses sont revenues (`nf_conntrack_udp_timeout_stream`), d'après les valeurs par défaut du noyau 6.8.
+
+      Quand l'entrée a disparu, un paquet du serveur vers le portable arrive sur la box sans correspondance, et la box le jette. Le serveur ne peut plus joindre le portable tant que celui-ci n'a pas réécrit. L'option PersistentKeepalive de WireGuard fait envoyer un paquet vide authentifié à intervalle fixe, pour que l'entrée ne vieillisse jamais.
+
+      La page de manuel `wg(8)` décrit cette option ainsi : elle sert à une interface qui envoie rarement, qui peut recevoir à tout moment, et qui est derrière un NAT. Elle propose un intervalle de 25 secondes, qui convient à une grande variété de pare-feu, et précise que l'option est désactivée par défaut.
+    consigne: "On reprend maison derrière la box et le serveur gw. Réponds aux trois questions sur PersistentKeepalive."
+    champs:
+      - id: qui
+        libelle: "a) Sur quelle machine faut-il activer PersistentKeepalive ?"
+        question: libre
+        saisie: choix
+        choix:
+          - {valeur: maison, libelle: "maison, derrière le NAT"}
+          - {valeur: gw, libelle: "gw, le serveur à adresse publique"}
+          - {valeur: box, libelle: "la box qui fait le NAT"}
+      - {id: intervalle, libelle: "b) Intervalle proposé par wg(8), en secondes", question: libre, saisie: nombre}
+      - {id: sans, libelle: "c) Sans keepalive, après dix minutes de silence complet, gw peut-il encore joindre maison le premier ?", question: libre, saisie: ouinon}
+    indices:
+      '*':
+        - "Le problème se pose dans le NAT, pour le sens qui entre depuis Internet."
+        - "Seule la machine qui crée l'entrée du NAT en envoyant peut la rafraîchir, et l'intervalle doit rester plus court que le délai d'effacement le plus bref."
+        - "Que reste-t-il dans la table du NAT après une inactivité plus longue que ses délais ?"
+    solution: {qui: maison, intervalle: "25", sans: "non"}
+    erreurs_typiques:
+      - {nom: "keepalive côté serveur", reponse: {qui: gw}, code: REPONSE_FAUSSE, champ: qui}
+      - {nom: "intervalle plus long que le délai du NAT", reponse: {intervalle: "120"}, code: REPONSE_FAUSSE, champ: intervalle}
+      - {nom: "le serveur garde l'endpoint appris", reponse: {sans: "oui"}, code: REPONSE_FAUSSE, champ: sans}
+
+  - id: mtu-tunnel
+    titre: "Le trou noir de MTU dans le tunnel"
+    type: topologie
+    oracle: true
+    types_erreur: [mtu-trop-grande, icmp-filtre]
+    concept: |
+      WireGuard ajoute 60 octets à chaque paquet en IPv4 : 20 d'en-tête IP, 8 d'UDP, 16 d'en-tête WireGuard et 16 d'étiquette d'authentification. L'interface `wg0` a pourtant une MTU de 1420 par défaut, et non 1440 : le noyau réserve la place du pire cas, un réseau porteur en IPv6, dont l'en-tête fait 40 octets au lieu de 20 (1500 − 40 − 8 − 32 = 1420, fichier `drivers/net/wireguard/device.c`). En IPv4, le paquet chiffré tient donc dans 1500 octets avec 20 octets de marge.
+
+      Ici, a1 et b1 ont des cartes en MTU 1500. À l'ouverture d'une connexion TCP, chacun annonce une MSS (la taille maximale de segment) de 1460 octets, soit 1500 moins 40 octets d'en-têtes IP et TCP. b1 envoie donc des paquets de 1500 octets avec le bit DF (ne pas fragmenter). r2 ne peut pas les faire entrer dans `wg0` et renvoie à b1 un ICMP « fragmentation needed ». Mais le pare-feu de b1 jette ces ICMP, que son administrateur refuse de laisser passer. La poignée de main TCP passe, les petits paquets aussi, et les gros segments disparaissent : c'est un trou noir de MTU.
+
+      La parade classique est de réécrire la MSS annoncée dans les paquets SYN qui traversent le routeur, pour qu'elle tienne dans la MTU du tunnel. Avec iptables, cela se fait avec la cible `TCPMSS`, par convention dans la table `mangle` (c'est la règle que donne `man iptables-extensions`). Voici les options utiles, une par une :
+      - `-t mangle` choisit la table mangle, celle qui modifie les paquets ;
+      - `-A <chaîne>` ajoute la règle à la fin de la chaîne nommée (`PREROUTING`, `INPUT`, `FORWARD`, `OUTPUT` ou `POSTROUTING`) ;
+      - `-p tcp` ne retient que TCP ;
+      - `--tcp-flags SYN,RST SYN` examine les drapeaux SYN et RST et exige que seul SYN soit levé, ce qui retient les segments d'ouverture ;
+      - `-j TCPMSS` envoie le paquet à la cible qui réécrit l'option MSS ;
+      - `--clamp-mss-to-pmtu` règle la MSS sur la plus petite de deux MTU, moins 40 octets : celle de la route vers la destination du SYN et, depuis Linux 2.6.25, celle de la route de retour vers sa source (`man iptables-extensions`). La règle marche donc aux deux bouts du tunnel, que le SYN y entre ou en sorte.
+
+      Le noyau n'accepte `--clamp-mss-to-pmtu` que dans les chaînes `FORWARD`, `OUTPUT` et `POSTROUTING` (ailleurs, la règle est refusée : « RULE_APPEND failed (Invalid argument) »). Tu peux modifier le pare-feu de r1 et celui de r2 ; b1 appartient à une autre équipe.
+    consigne: "a1 ouvre bien une connexion vers b1, mais le téléchargement d'un gros fichier reste bloqué. Ajoute sur l'un des deux routeurs du tunnel la règle qui fait tenir les segments de b1 dans le tunnel."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - id: r1
+          type: router
+          icone: vpn
+          x: 230
+          y: 120
+          interfaces:
+            - {name: eth0, addresses: ["10.1.0.1/24"]}
+            - {name: eth1, addresses: ["203.0.113.1/24"]}
+            - {name: wg0, kind: wireguard, addresses: ["10.99.0.1/24"], privateKey: cle-r1, listenPort: 51820,
+               peers: [{name: r2, publicKey: cle-r2, endpoint: "203.0.113.2:51820", allowedIPs: ["10.99.0.2/32", "10.2.0.0/24"]}]}
+          routes: ["10.2.0.0/24 dev wg0"]
+          firewall: []
+        - id: r2
+          type: router
+          icone: vpn
+          x: 400
+          y: 120
+          interfaces:
+            - {name: eth0, addresses: ["203.0.113.2/24"]}
+            - {name: eth1, addresses: ["10.2.0.1/24"]}
+            - {name: wg0, kind: wireguard, addresses: ["10.99.0.2/24"], privateKey: cle-r2, listenPort: 51820,
+               peers: [{name: r1, publicKey: cle-r1, endpoint: "203.0.113.1:51820", allowedIPs: ["10.99.0.1/32", "10.1.0.0/24"]}]}
+          routes: ["10.1.0.0/24 dev wg0"]
+        - {id: b1, type: server, x: 570, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: http, port: 80}],
+           firewall: ["-A INPUT -p icmp --icmp-type fragmentation-needed -j DROP"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [firewall]}
+      - {noeud: r2, champs: [firewall]}
+    objectifs:
+      - {id: petit, libelle: "a1 joint b1 (ping)", type: ping, de: a1, vers: b1}
+      - {id: gros, libelle: "b1 envoie des segments pleins à a1 (téléchargement)", type: tcp, de: a1, vers: b1, port: 80, options: {reception: true}}
+      - {id: envoi, libelle: "a1 envoie des segments pleins à b1 (envoi)", type: tcp, de: a1, vers: b1, port: 80, options: {envoi: true}}
+    envois:
+      - {libelle: "connexion a1 vers b1:80 avec téléchargement", op: tcp, de: a1, vers: b1, port: 80, options: {reception: true}}
+    indices:
+      MTU_TROU_NOIR:
+        - "La connexion s'ouvre, mais les gros segments envoyés par b1 meurent à l'entrée du tunnel, chez r2."
+        - "L'ICMP qui devrait dire à b1 de réduire ses paquets est jeté avant de l'atteindre : b1 croit que sa MSS convient."
+        - "Quelle valeur de MSS b1 apprend-il à l'ouverture de la connexion, et à quel endroit du trajet de ce segment d'ouverture un routeur du tunnel peut-il la réécrire ?"
+      '*':
+        - "Compare la taille des petits paquets, qui passent, et celle des gros segments, qui disparaissent."
+        - "b1 choisit la taille de ses segments d'après la MSS qu'il lit dans le SYN de a1."
+        - "Sur un routeur du tunnel, par quelle chaîne passe le SYN de a1, qu'il ne fait que relayer ?"
+    solution:
+      modifications:
+        r1: {firewall: ["-t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu"]}
+    erreurs_typiques:
+      - {nom: "règle dans OUTPUT, réservée à ce que r1 émet lui-même", modifications: {r1: {firewall: ["-t mangle -A OUTPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu"]}}, code: MTU_TROU_NOIR, noeud: r2, objectif: gros}
+      - {nom: "règle dans PREROUTING, refusée par le noyau", modifications: {r1: {firewall: ["-t mangle -A PREROUTING -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu"]}}, code: MTU_TROU_NOIR, noeud: r2, objectif: gros}
+      - {nom: "règle dans INPUT de r2, qui ne voit pas le SYN relayé", modifications: {r1: {firewall: []}, r2: {firewall: ["-t mangle -A INPUT -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1380"]}}, code: MTU_TROU_NOIR, noeud: r2, objectif: gros}
+
+  - id: ipsec-phases
+    titre: "IPsec : quelle phase échoue"
+    type: calcul
+    types_erreur: []
+    concept: |
+      IKEv2 (RFC 7296) monte un tunnel IPsec en deux échanges. Le premier, IKE_SA_INIT, négocie en clair les algorithmes de l'IKE SA et fait l'échange Diffie-Hellman. Si les deux passerelles n'ont aucune proposition en commun, le répondeur renvoie la notification NO_PROPOSAL_CHOSEN et rien d'autre n'a lieu.
+
+      Le second, IKE_AUTH, est déjà chiffré. Chaque passerelle y prouve son identité, par clé partagée ou par certificat ; une preuve refusée donne AUTHENTICATION_FAILED et l'IKE SA n'est pas créée. Le même échange crée aussi la première Child SA, celle qui chiffre vraiment le trafic en ESP. Pour elle, les passerelles comparent leurs propositions ESP et leurs sélecteurs de trafic, c'est-à-dire les réseaux à protéger de chaque côté.
+
+      Un échec propre à la Child SA, comme TS_UNACCEPTABLE pour des sélecteurs incompatibles ou NO_PROPOSAL_CHOSEN pour des propositions ESP sans point commun, n'empêche pas la création de l'IKE SA (RFC 7296, section 1.2). Le journal montre alors une IKE SA établie, mais aucun trafic chiffré.
+    consigne: "Pour chaque symptôme relevé dans les journaux des deux passerelles, indique l'échange ou la partie de la négociation qui échoue."
+    champs:
+      - id: algos
+        libelle: "a) Les propositions de chiffrement de l'IKE SA n'ont aucun algorithme en commun."
+        question: libre
+        saisie: choix
+        choix: &phases
+          - {valeur: ike_sa_init, libelle: "IKE_SA_INIT"}
+          - {valeur: ike_auth, libelle: "IKE_AUTH, authentification"}
+          - {valeur: child_sa, libelle: "IKE_AUTH, création de la Child SA"}
+      - {id: psk, libelle: "b) Les deux passerelles n'ont pas la même clé partagée.", question: libre, saisie: choix, choix: *phases}
+      - {id: selecteurs, libelle: "c) L'une protège 10.1.0.0/24 vers 10.2.0.0/24, l'autre 10.2.0.0/16 vers 10.1.1.0/24.", question: libre, saisie: choix, choix: *phases}
+      - {id: esp, libelle: "d) L'IKE SA s'établit, mais les propositions ESP n'ont aucun algorithme en commun.", question: libre, saisie: choix, choix: *phases}
+      - {id: chiffre, libelle: "e) Quel est le premier échange dont les messages sont chiffrés ?", question: libre, saisie: choix,
+         choix: [{valeur: ike_sa_init, libelle: "IKE_SA_INIT"}, {valeur: ike_auth, libelle: "IKE_AUTH"}]}
+    indices:
+      '*':
+        - "Remets les échanges dans l'ordre : on ne peut pas s'authentifier avant d'avoir des clés, ni chiffrer le trafic avant de savoir à qui l'on parle."
+        - "Demande-toi si le symptôme touche la protection de la négociation elle-même, l'identité des passerelles, ou le trafic qu'on veut protéger."
+        - "Pour ce symptôme, l'IKE SA existe-t-elle déjà au moment où l'erreur apparaît ?"
+    solution: {algos: ike_sa_init, psk: ike_auth, selecteurs: child_sa, esp: child_sa, chiffre: ike_auth}
+    erreurs_typiques:
+      - {nom: "sélecteurs pris pour une erreur d'authentification", reponse: {selecteurs: ike_auth}, code: REPONSE_FAUSSE, champ: selecteurs}
+      - {nom: "clé partagée testée dès le premier échange", reponse: {psk: ike_sa_init}, code: REPONSE_FAUSSE, champ: psk}
+      - {nom: "propositions ESP confondues avec celles de l'IKE SA", reponse: {esp: ike_sa_init}, code: REPONSE_FAUSSE, champ: esp}
+
+  - id: ipsec-selecteurs
+    titre: "IPsec : des sélecteurs qui se répondent"
+    type: topologie
+    types_erreur: [route-manquante-retour]
+    concept: |
+      Une fois les SA établies, le noyau Linux décide quoi chiffrer grâce aux politiques xfrm (`ip xfrm policy`). Une politique `out` dit : un paquet de tel réseau source vers tel réseau destination doit partir chiffré, par telle SA. Une politique `fwd` dit l'inverse pour le trafic routé qui arrive : un paquet de tel réseau vers tel réseau doit être arrivé chiffré, sinon il est jeté.
+
+      Les deux passerelles doivent donc avoir des sélecteurs en miroir. Ce que r1 chiffre de 10.1.0.0/24 vers 10.2.0.0/24, r2 doit l'exiger chiffré dans le même sens ; ce que r2 chiffre vers le site A, r1 doit l'exiger chiffré. Un sélecteur trop étroit d'un côté laisse partir certains paquets en clair, et l'autre côté les refuse.
+
+      Ici, les SA sont déjà en place entre 203.0.113.1 et 203.0.113.2. Chez r2, la politique 0 est la politique `out` (trafic du site B vers le site A) et la politique 1 est la politique `fwd` (trafic du site A vers le site B).
+    consigne: "a1 ne reçoit aucune réponse de b1. Corrige les sélecteurs des politiques de r2 pour que l'aller et le retour passent chiffrés."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - id: r1
+          type: router
+          icone: vpn
+          x: 230
+          y: 120
+          interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["203.0.113.1/24"]}]
+          routes: ["10.2.0.0/24 via 203.0.113.2"]
+          ipsec:
+            states:
+              - {src: "203.0.113.1", dst: "203.0.113.2", proto: esp, spi: "0x100", mode: tunnel}
+              - {src: "203.0.113.2", dst: "203.0.113.1", proto: esp, spi: "0x200", mode: tunnel}
+            policies:
+              - {dir: out, src: "10.1.0.0/24", dst: "10.2.0.0/24", tmpl: {src: "203.0.113.1", dst: "203.0.113.2", proto: esp, mode: tunnel}}
+              - {dir: fwd, src: "10.2.0.0/24", dst: "10.1.0.0/24", tmpl: {src: "203.0.113.2", dst: "203.0.113.1", proto: esp, mode: tunnel}}
+              - {dir: in, src: "10.2.0.0/24", dst: "10.1.0.0/24", tmpl: {src: "203.0.113.2", dst: "203.0.113.1", proto: esp, mode: tunnel}}
+        - id: r2
+          type: router
+          icone: vpn
+          x: 400
+          y: 120
+          interfaces: [{name: eth0, addresses: ["203.0.113.2/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}]
+          routes: ["10.1.0.0/24 via 203.0.113.1"]
+          ipsec:
+            states:
+              - {src: "203.0.113.1", dst: "203.0.113.2", proto: esp, spi: "0x100", mode: tunnel}
+              - {src: "203.0.113.2", dst: "203.0.113.1", proto: esp, spi: "0x200", mode: tunnel}
+            policies:
+              - {dir: out, src: "10.2.0.0/24", dst: "10.1.1.0/24", tmpl: {src: "203.0.113.2", dst: "203.0.113.1", proto: esp, mode: tunnel}}
+              - {dir: fwd, src: "10.1.0.0/24", dst: "10.2.0.0/24", tmpl: {src: "203.0.113.1", dst: "203.0.113.2", proto: esp, mode: tunnel}}
+              - {dir: in, src: "10.1.0.0/24", dst: "10.2.0.0/24", tmpl: {src: "203.0.113.1", dst: "203.0.113.2", proto: esp, mode: tunnel}}
+        - {id: b1, type: server, x: 570, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    modifiable:
+      - noeud: r2
+        champs:
+          - {chemin: ipsec.policies.0.src, libelle: "Politique out de r2 : réseau source", type: texte}
+          - {chemin: ipsec.policies.0.dst, libelle: "Politique out de r2 : réseau destination", type: texte}
+          - {chemin: ipsec.policies.1.src, libelle: "Politique fwd de r2 : réseau source", type: texte}
+          - {chemin: ipsec.policies.1.dst, libelle: "Politique fwd de r2 : réseau destination", type: texte}
+    objectifs:
+      - {id: ping, libelle: "a1 joint b1 (ping)", type: ping, de: a1, vers: b1}
+    envois:
+      - {libelle: "ping a1 vers b1", op: ping, de: a1, vers: b1}
+    indices:
+      IPSEC_EN_CLAIR_REFUSE:
+        - "L'aller arrive à b1 ; c'est la réponse qui est refusée en entrant chez r1, parce qu'elle arrive en clair."
+        - "r1 exige que le trafic du site B vers le site A arrive chiffré, et r2 ne chiffre pas cette réponse : sa politique sortante ne la reconnaît pas."
+        - "La politique sortante de r2 couvre-t-elle exactement le réseau que r1 attend chiffré, dans ce sens ?"
+      IPSEC_SANS_POLITIQUE:
+        - "Le paquet arrive chiffré et il est bien déchiffré, puis jeté parce qu'aucune politique ne l'autorise."
+        - "La politique de transit du récepteur doit décrire ce même trafic, avec la même source et la même destination."
+        - "Les réseaux de la politique fwd de r2 correspondent-ils à ce que r1 chiffre vers lui ?"
+      '*':
+        - "Lance le ping et repère dans quel sens le paquet se perd."
+        - "Chaque politique d'une passerelle doit avoir son miroir sur l'autre."
+        - "Pour chaque sens, qui chiffre, et qui exige que ce soit chiffré ?"
+    solution:
+      modifications: {r2: {ipsec.policies.0.dst: "10.1.0.0/24"}}
+    erreurs_typiques:
+      - {nom: "source de la politique sortante faussée", modifications: {r2: {ipsec.policies.0.src: "10.2.1.0/24"}}, code: IPSEC_EN_CLAIR_REFUSE, noeud: r1}
+      - {nom: "politique fwd qui ne reconnaît plus l'aller", modifications: {r2: {ipsec.policies.1.src: "10.1.1.0/24"}}, code: IPSEC_SANS_POLITIQUE, noeud: r2}
+
+  - id: vxlan
+    titre: "VXLAN : surcoût, VNI et port"
+    type: calcul
+    types_erreur: [vlan-mismatch, mtu-trop-grande]
+    concept: |
+      VXLAN (RFC 7348) transporte des trames Ethernet entières dans des datagrammes UDP. Chaque hôte d'extrémité, le VTEP, ajoute à la trame un en-tête VXLAN de 8 octets, un en-tête UDP de 8 octets, un en-tête IPv4 de 20 octets et un nouvel en-tête Ethernet de 14 octets : c'est le surcoût sur le fil.
+
+      Le paquet IP extérieur doit tenir dans la MTU du réseau porteur. Il contient l'en-tête UDP, l'en-tête VXLAN et la trame intérieure entière, y compris son propre en-tête Ethernet de 14 octets ; la MTU de l'interface VXLAN, elle, ne compte que le paquet IP intérieur.
+
+      L'en-tête VXLAN porte le VNI, un identifiant de segment sur 24 bits. Deux machines ne partagent le même réseau de niveau 2 que si leurs VTEP les placent dans le même VNI, exactement comme deux ports d'accès dans le même VLAN. Le VLAN 802.1Q n'a que 12 bits d'identifiant, ce qui limite à 4094 réseaux utilisables ; c'est une des raisons d'être de VXLAN.
+
+      L'IANA a attribué à VXLAN le port UDP 4789. Le noyau Linux, lui, garde par défaut l'ancien port 8472 si on ne précise rien : `ip link add vx0 type vxlan id 100 dev eth0` affiche « Use 'dstport 4789' to get the IANA assigned value ». Dans cette commande, `type vxlan` crée une interface VXLAN, `id 100` fixe le VNI, `dev eth0` choisit l'interface du réseau porteur, et l'option `dstport` choisit le port UDP de destination.
+    consigne: "Le réseau porteur a une MTU de 1500. Calcule le surcoût et la MTU de l'interface VXLAN, puis réponds aux questions sur le VNI et le port."
+    champs:
+      - {id: surcout, libelle: "a) Octets ajoutés par l'encapsulation, en-tête Ethernet extérieur compris", question: libre, saisie: nombre}
+      - {id: mtu, libelle: "b) MTU de l'interface VXLAN pour que le paquet extérieur tienne dans 1500 octets", question: libre, saisie: nombre}
+      - {id: segments, libelle: "c) Nombre de VNI différents possibles", question: libre, saisie: nombre}
+      - {id: meme, libelle: "d) h1 est derrière un VTEP en VNI 100, h2 derrière un VTEP en VNI 200 : sont-ils sur le même réseau de niveau 2 ?", question: libre, saisie: ouinon}
+      - id: port
+        libelle: "e) Port UDP attribué par l'IANA à VXLAN"
+        question: libre
+        saisie: choix
+        choix:
+          - {valeur: "4789", libelle: "4789"}
+          - {valeur: "8472", libelle: "8472"}
+          - {valeur: "6081", libelle: "6081"}
+          - {valeur: "4500", libelle: "4500"}
+    indices:
+      '*':
+        - "Fais la liste des en-têtes ajoutés autour de la trame, du plus intérieur au plus extérieur."
+        - "Pour la MTU, pars de ce que le paquet IP extérieur peut contenir, puis retire tout ce qui entoure le paquet IP intérieur, en-tête Ethernet intérieur compris."
+        - "Combien de valeurs différentes peut prendre un champ de cette largeur en bits, et le port par défaut du noyau est-il celui de l'IANA ?"
+    solution: {surcout: "50", mtu: "1450", segments: "16777216", meme: "non", port: "4789"}
+    erreurs_typiques:
+      - {nom: "surcoût sans l'en-tête Ethernet extérieur", reponse: {surcout: "36"}, code: REPONSE_FAUSSE, champ: surcout}
+      - {nom: "port par défaut du noyau", reponse: {port: "8472"}, code: REPONSE_FAUSSE, champ: port}
+      - {nom: "taille d'un identifiant de VLAN", reponse: {segments: "4096"}, code: REPONSE_FAUSSE, champ: segments}

@@ -1,0 +1,161 @@
+id: connexion-tcp
+titre: "Une connexion TCP, de connect() à close()"
+resume: "curl sur sb-a1 ouvre une connexion TCP vers un serveur web de sb-b1 (10.2.0.10:8080) : poignée de main en trois temps (SYN, SYN-ACK, ACK), file d'acceptation du serveur, échange de données, puis fermeture par deux FIN ; le côté qui ferme le premier garde la connexion en TIME-WAIT."
+verifie: "2026-12-04 ; rejoué dans une copie du labo lab/reseau (netns, noyau Linux 6.8, curl 8.5.0, nc OpenBSD, Python 3.12 http.server, ss d'iproute2, tcpdump) : captures tcpdump, sorties ss, nstat et messages de curl et nc recopiés tels quels ; RFC 9293 (TCP), man ss(8), listen(2), documentation du noyau ip-sysctl (tcp_syn_retries, tcp_fin_timeout)."
+colonnes:
+  - {id: client, titre: "Client sb-a1", sous_titre: "socket de curl, 10.1.0.10"}
+  - {id: reseau, titre: "Réseau", sous_titre: "segments TCP, vus par tcpdump"}
+  - {id: noyau, titre: "Serveur : noyau", sous_titre: "socket LISTEN et ses files"}
+  - {id: appli, titre: "Serveur : application", sous_titre: "python3 -m http.server 8080"}
+noeuds:
+  - id: connect
+    col: client
+    type: source
+    titre: "connect() vers 10.2.0.10:8080"
+    sous: "port source éphémère choisi par le noyau"
+    lignes:
+      - {k: "plage", v: "net.ipv4.ip_local_port_range = 32768 60999"}
+      - {k: "état", v: "SYN-SENT jusqu'à la réponse"}
+    voir: "sudo ip netns exec sb-a1 curl -s -o /dev/null -w '%{http_code}\\n' http://10.2.0.10:8080/"
+    voir_options:
+      - {o: "ip netns exec sb-a1", d: "lance la commande dans le netns sb-a1"}
+      - {o: "-s", d: "silencieux : pas de barre de progression"}
+      - {o: "-o /dev/null", d: "jette le corps de la réponse"}
+      - {o: "-w '%{http_code}\\n'", d: "affiche seulement le code HTTP à la fin (200 attendu)"}
+  - id: syn
+    col: reseau
+    type: paquet
+    titre: "SYN"
+    sous: "Flags [S], seq 4239402341, win 64240"
+    lignes:
+      - {k: "options", v: "mss 1460, sackOK, TS, wscale 7"}
+      - {k: "MSS", v: "1460 = MTU 1500 − 20 (IP) − 20 (TCP)"}
+    voir: "sudo ip netns exec sb-b1 tcpdump -ni eth0 -S tcp port 8080"
+    voir_options:
+      - {o: "-n", d: "pas de résolution de noms"}
+      - {o: "-i eth0", d: "écoute l'interface de sb-b1"}
+      - {o: "-S", d: "numéros de séquence absolus (sinon tcpdump les affiche relatifs au premier)"}
+      - {o: "tcp port 8080", d: "filtre : seulement la connexion vers le serveur web"}
+  - id: listen
+    col: noyau
+    type: objet
+    titre: "Socket LISTEN 10.2.0.10:8080"
+    sous: "listen(fd, 5) : file d'acceptation de 5"
+    lignes:
+      - {k: "ss", v: "LISTEN 0 5 10.2.0.10:8080 0.0.0.0:*"}
+      - {k: "Recv-Q", v: "connexions établies qui attendent accept()"}
+      - {k: "Send-Q", v: "taille maximale de cette file (le backlog)"}
+    voir: "sudo ip netns exec sb-b1 ss -ltn"
+    voir_options:
+      - {o: "-l", d: "seulement les sockets en écoute"}
+      - {o: "-t", d: "seulement TCP"}
+      - {o: "-n", d: "ports en chiffres, sans les nommer"}
+  - id: synack
+    col: reseau
+    type: paquet
+    titre: "SYN-ACK"
+    sous: "Flags [S.], seq 4121778813, ack 4239402342"
+    lignes:
+      - {k: "ack", v: "seq du client + 1 : le SYN compte pour un octet"}
+      - {k: "options", v: "mss 1460, wscale 7 : chaque côté annonce les siennes"}
+  - id: ack
+    col: reseau
+    type: paquet
+    titre: "ACK"
+    sous: "Flags [.], ack 4121778814"
+    lignes:
+      - {k: "client", v: "ESTABLISHED dès l'envoi"}
+      - {k: "serveur", v: "la connexion entre dans la file d'acceptation"}
+  - id: accept
+    col: appli
+    type: geste
+    titre: "accept()"
+    sous: "l'application retire la connexion de la file"
+    lignes:
+      - {k: "rend", v: "une nouvelle socket, ESTAB, propre à ce client"}
+  - id: donnees
+    col: reseau
+    type: paquet
+    titre: "Données"
+    sous: "GET / HTTP/1.1 (77 octets), puis HTTP/1.0 200 OK"
+    lignes:
+      - {k: "Flags", v: "[P.] : push + ack"}
+      - {k: "accusés", v: "chaque segment reçu est acquitté par un ack"}
+  - id: fin_srv
+    col: appli
+    type: geste
+    titre: "close() côté serveur"
+    sous: "HTTP/1.0 : le serveur ferme le premier"
+    lignes:
+      - {k: "envoie", v: "Flags [F.] (FIN)"}
+      - {k: "état", v: "FIN-WAIT-1, puis FIN-WAIT-2 après l'ack du FIN"}
+  - id: fin_cli
+    col: client
+    type: geste
+    titre: "close() côté client"
+    sous: "curl a tout lu, il ferme à son tour"
+    lignes:
+      - {k: "reçoit FIN", v: "CLOSE-WAIT tant que curl n'a pas fermé"}
+      - {k: "envoie", v: "Flags [F.], puis la socket disparaît après le dernier ack"}
+  - id: timewait
+    col: noyau
+    type: objet
+    titre: "TIME-WAIT chez le serveur"
+    sous: "celui qui ferme le premier attend 60 s"
+    lignes:
+      - {k: "ss", v: "10.2.0.10:8080 10.1.0.10:55628 en time-wait"}
+      - {k: "rôle", v: "absorber un segment en retard, ré-acquitter un FIN perdu"}
+    voir: "sudo ip netns exec sb-b1 ss -tan state time-wait"
+    voir_options:
+      - {o: "-t -a -n", d: "TCP, toutes les sockets (pas seulement en écoute), adresses en chiffres"}
+      - {o: "state time-wait", d: "filtre sur l'état TIME-WAIT"}
+liens:
+  - {de: connect, a: syn, type: cree, etape: 1, label: "SYN, MSS 1460", recit: "curl appelle connect(). Le noyau de sb-a1 choisit un port source éphémère (ici 55628) et envoie un SYN : son numéro de séquence initial, sa fenêtre (64240) et ses options, dont la MSS, la plus grande charge utile qu'il accepte par segment."}
+  - {de: syn, a: listen, type: envoie, etape: 2, label: "port 8080 en écoute ?", recit: "Sur sb-b1, le noyau trouve une socket en écoute sur 10.2.0.10:8080. C'est le noyau, pas l'application, qui répond à la poignée de main."}
+  - {de: listen, a: synack, type: repond, etape: 3, label: "SYN-ACK", recit: "Le serveur répond par un SYN-ACK : son propre numéro de séquence et l'accusé du SYN (seq + 1). Il annonce aussi sa MSS et son facteur d'échelle de fenêtre."}
+  - {de: synack, a: ack, type: declenche, etape: 4, label: "ACK", recit: "Le client acquitte : la connexion est établie des deux côtés. Côté serveur, elle attend dans la file d'acceptation que l'application la réclame."}
+  - {de: ack, a: listen, type: envoie, etape: 4, label: "entre dans la file", recit: "ss -ltn montrerait Recv-Q à 1 pendant cet instant : une connexion établie, pas encore acceptée."}
+  - {de: listen, a: accept, type: declenche, etape: 5, label: "accept()", recit: "http.server appelle accept() : il reçoit une nouvelle socket pour ce client, et la socket d'écoute reste disponible pour les suivants."}
+  - {de: accept, a: donnees, type: repond, etape: 6, label: "requête et réponse", recit: "curl envoie GET / (77 octets), le serveur répond « HTTP/1.0 200 OK » puis le corps. Chaque segment de données est acquitté."}
+  - {de: donnees, a: fin_srv, type: declenche, etape: 7, label: "FIN du serveur", recit: "En HTTP/1.0, le serveur ferme dès la réponse envoyée : il émet un FIN. C'est donc lui qui fait la fermeture active."}
+  - {de: fin_srv, a: fin_cli, type: envoie, etape: 8, label: "FIN, puis FIN en retour", recit: "Le client reçoit le FIN (il passe en CLOSE-WAIT), curl termine sa lecture et ferme : il envoie son propre FIN, que le serveur acquitte."}
+  - {de: fin_cli, a: timewait, type: cree, etape: 9, label: "TIME-WAIT 60 s", recit: "Le côté qui a fermé le premier, ici le serveur, garde la connexion en TIME-WAIT pendant 60 secondes. Le client, lui, l'oublie dès le dernier ack."}
+pannes:
+  - id: port-ferme
+    titre: "Aucun programme n'écoute sur le port"
+    casse: ["noeud:listen"]
+    aval: ["lien:listen>synack", "lien:synack>ack", "lien:ack>listen", "lien:listen>accept", "lien:accept>donnees", "lien:donnees>fin_srv", "lien:fin_srv>fin_cli", "lien:fin_cli>timewait"]
+    symptome: "Échec immédiat. nc -v : « nc: connect to 10.2.0.10 port 8081 (tcp) failed: Connection refused ». curl : « curl: (7) Failed to connect to 10.2.0.10 port 8081 after 0 ms: Couldn't connect to server »."
+    diagnostic: "sudo ip netns exec sb-b1 tcpdump -ni eth0 tcp port 8081\nsudo ip netns exec sb-b1 ss -ltn"
+    diagnostic_options:
+      - {o: "tcp port 8081", d: "on voit le SYN puis « Flags [R.], seq 0 … win 0 » : le noyau refuse par un RST"}
+      - {o: "ss -ltn", d: "liste les ports TCP en écoute : 8081 n'y est pas"}
+    explication: "Le paquet arrive, mais aucune socket n'écoute ce port : le noyau répond RST, et connect() échoue tout de suite avec ECONNREFUSED. Une réponse aussi rapide prouve que le chemin réseau fonctionne ; le problème est sur le serveur (service arrêté, mauvais port, écoute sur une autre adresse)."
+  - id: pare-feu-drop
+    titre: "Un pare-feu jette le SYN sans répondre"
+    casse: ["lien:syn>listen"]
+    symptome: "Attente, puis délai dépassé. curl : « curl: (28) Failed to connect to 10.2.0.10 port 8080 after 3002 ms: Timeout was reached ». nc -v -w 3 : « nc: connect to 10.2.0.10 port 8080 (tcp) timed out: Operation now in progress ». Pendant l'attente, ss montre la socket en SYN-SENT."
+    diagnostic: "sudo ip netns exec sb-a1 ss -tan state syn-sent\nsudo ip netns exec sb-b1 nft list ruleset"
+    diagnostic_options:
+      - {o: "state syn-sent", d: "les connexions qui ont envoyé un SYN et attendent encore le SYN-ACK"}
+      - {o: "nft list ruleset", d: "règles de pare-feu de sb-b1 ; dans la reproduction, « tcp dport 8080 drop » en input"}
+    explication: "Un drop ne répond rien : le client renvoie son SYN, les quatre premières fois à une seconde d'intervalle (tcp_syn_linear_timeouts = 4 sur ce noyau 6.8), puis à intervalles qui doublent (tcp_syn_retries = 6 ; mesuré dans le labo : abandon après 133 s, avec « nc: connect to 10.2.0.10 port 8080 (tcp) failed: Connection timed out ») avant d'abandonner, sauf si l'application fixe un délai plus court (--connect-timeout 3 pour curl, -w 3 pour nc). Délai dépassé = paquet perdu ou jeté en route ; refus immédiat = la machine a répondu."
+  - id: file-acceptation-pleine
+    titre: "La file d'acceptation est pleine"
+    casse: ["lien:listen>accept"]
+    symptome: "Les nouveaux clients restent bloqués : « curl: (28) Connection timed out after 4002 milliseconds » ; ss sur le client montre des SYN-SENT et quelques ESTAB qui ne reçoivent rien."
+    diagnostic: "sudo ip netns exec sb-b1 ss -ltn sport = :9000\nsudo ip netns exec sb-b1 nstat -az TcpExtListenOverflows TcpExtListenDrops"
+    diagnostic_options:
+      - {o: "sport = :9000", d: "filtre sur le port local 9000 ; on lit « LISTEN 2 1 » : 2 connexions en attente pour une file de 1"}
+      - {o: "nstat -az", d: "compteurs du noyau ; -a valeurs absolues, -z montre aussi les zéros"}
+      - {o: "TcpExtListenOverflows", d: "fois où une connexion n'a pas pu entrer dans la file pleine (13 puis 26 dans la reproduction)"}
+    explication: "Reproduit avec un serveur qui fait listen(1) et n'appelle jamais accept(). Quand Recv-Q dépasse Send-Q, le noyau jette les SYN et les ACK de nouveaux clients, qui réessaient puis abandonnent. La cause est une application trop lente à accepter (bloquée, saturée) ou un backlog trop petit ; la valeur demandée à listen() est plafonnée par net.core.somaxconn (4096 ici)."
+  - id: close-wait
+    titre: "L'application ne ferme pas : CLOSE-WAIT s'accumule"
+    casse: ["noeud:fin_srv"]
+    symptome: "Sur le serveur, ss -tanp state close-wait montre des connexions qui ne partent jamais, avec « users:((\"python3\",pid=…,fd=4)) » ; côté client, elles sont en FIN-WAIT-2. À la longue, le processus manque de descripteurs de fichiers."
+    diagnostic: "sudo ip netns exec sb-b1 ss -tanp state close-wait"
+    diagnostic_options:
+      - {o: "-p", d: "affiche le processus et le descripteur (fd) qui tiennent chaque socket"}
+      - {o: "state close-wait", d: "connexions dont le pair a fermé, mais que l'application locale n'a pas encore fermées"}
+    explication: "Reproduit avec un serveur qui accepte trois connexions et ne les ferme jamais, le client fermant de son côté. CLOSE-WAIT signifie « le pair a envoyé FIN, j'attends que mon application appelle close() » : le noyau ne peut rien faire seul. C'est toujours un bogue (ou un blocage) de l'application ; le client, lui, abandonne son FIN-WAIT-2 au bout de tcp_fin_timeout (60 s)."

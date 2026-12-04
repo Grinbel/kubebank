@@ -1,0 +1,212 @@
+id: requete-https
+titre: "Une requête HTTPS, du navigateur au serveur derrière un répartiteur"
+resume: "Taper https://www.example.com déclenche une résolution DNS, une recherche ARP de la passerelle, une traduction d'adresse par la box, une poignée de main TCP, une négociation TLS 1.3, puis le passage par un répartiteur de charge jusqu'à un serveur applicatif."
+verifie: "2026-12-04 sur Ubuntu 24.04 (curl 8.5, OpenSSL 3.0, iproute2) ; messages d'erreur de curl relevés contre expired.badssl.com, incomplete-chain.badssl.com et un port filtré ; RFC 826, 9293, 8446, 6066, 7301, 5280, 3022."
+colonnes:
+  - {id: poste, titre: "Poste", sous_titre: "navigateur et noyau, 192.168.1.23"}
+  - {id: local, titre: "Réseau local", sous_titre: "Wi-Fi ou Ethernet, box 192.168.1.1"}
+  - {id: internet, titre: "Internet", sous_titre: "routeurs des opérateurs"}
+  - {id: frontal, titre: "Frontal", sous_titre: "adresse publique 203.0.113.10"}
+  - {id: backends, titre: "Serveurs applicatifs", sous_titre: "réseau privé du centre de données"}
+noeuds:
+  - id: nav
+    col: poste
+    type: acteur
+    titre: "Navigateur"
+    sous: "https://www.example.com/"
+    lignes:
+      - {k: "veut", v: "une connexion TCP chiffrée vers le port 443"}
+      - {k: "port source", v: "éphémère, choisi par le noyau (ici 51514)"}
+    voir: "curl -v -o /dev/null https://www.example.com/"
+    voir_options:
+      - {o: "-v", d: "verbeux : affiche la résolution, la connexion TCP, chaque message TLS et les en-têtes HTTP"}
+      - {o: "-o /dev/null", d: "jette le corps de la page pour ne garder que le déroulé"}
+  - id: dns
+    col: poste
+    type: geste
+    titre: "Résolution DNS"
+    sous: "voir la chaîne « Du nom à l'adresse »"
+    lignes:
+      - {k: "rend", v: "203.0.113.10 (enregistrement A)"}
+    voir: "getent ahosts www.example.com"
+    voir_options:
+      - {o: "ahosts", d: "résout comme le navigateur, par getaddrinfo(), /etc/hosts compris"}
+  - id: route
+    col: poste
+    type: config
+    titre: "Table de routage"
+    sous: "noyau Linux"
+    lignes:
+      - {k: "règle choisie", v: "default via 192.168.1.1 dev wlan0"}
+      - {k: "pourquoi", v: "aucune route plus précise ne couvre 203.0.113.10"}
+    voir: "ip route get 203.0.113.10"
+    voir_options:
+      - {o: "route get", d: "demande au noyau la décision qu'il prendrait pour cette destination : passerelle (via), interface (dev) et adresse source (src)"}
+  - id: arp
+    col: poste
+    type: objet
+    titre: "Cache des voisins (ARP)"
+    sous: "adresse IP → adresse MAC, sur le lien local"
+    lignes:
+      - {k: "cherche", v: "la MAC de 192.168.1.1, le prochain saut"}
+      - {k: "états", v: "REACHABLE, STALE, FAILED…"}
+    voir: "ip neigh show dev wlan0"
+    voir_options:
+      - {o: "neigh show", d: "affiche la table des voisins : IP, adresse MAC (lladdr) et état"}
+      - {o: "dev wlan0", d: "limite l'affichage à l'interface de sortie"}
+  - id: ca
+    col: poste
+    type: config
+    titre: "Magasin des autorités de confiance"
+    sous: "curl : /etc/ssl/certs/ca-certificates.crt ; Firefox et Chrome : leur propre magasin"
+    lignes:
+      - {k: "contient", v: "les certificats racines acceptés"}
+      - {k: "sert à", v: "terminer la chaîne de confiance"}
+    voir: "ls /etc/ssl/certs | wc -l"
+    voir_options:
+      - {o: "ls /etc/ssl/certs", d: "liste les certificats installés par le paquet ca-certificates"}
+      - {o: "wc -l", d: "compte les lignes, donc les entrées"}
+  - id: syn
+    col: local
+    type: paquet
+    titre: "Segment TCP SYN"
+    sous: "dans une trame Ethernet ou Wi-Fi"
+    lignes:
+      - {k: "IP", v: "192.168.1.23 → 203.0.113.10"}
+      - {k: "TCP", v: "51514 → 443, drapeau SYN"}
+      - {k: "trame", v: "MAC destination = celle de la box, pas du serveur"}
+    voir: "sudo tcpdump -ni wlan0 'tcp port 443 and host 203.0.113.10'"
+    voir_options:
+      - {o: "-n", d: "n'essaie pas de traduire adresses et ports en noms"}
+      - {o: "-i wlan0", d: "écoute sur cette interface"}
+      - {o: "'tcp port 443 and host 203.0.113.10'", d: "filtre : seulement le trafic TCP vers ou depuis le port 443 de cette adresse ; on voit [S], puis [S.], puis [.]"}
+  - id: box
+    col: local
+    type: acteur
+    titre: "Box (routeur NAT)"
+    sous: "LAN 192.168.1.1, WAN 198.51.100.7"
+    lignes:
+      - {k: "route", v: "vers son propre opérateur"}
+      - {k: "traduit", v: "l'adresse source privée en son adresse publique (SNAT)"}
+    voir: "traceroute -n -T -p 443 203.0.113.10"
+    voir_options:
+      - {o: "-n", d: "adresses numériques seulement"}
+      - {o: "-T", d: "sondes TCP SYN au lieu d'UDP (demande les droits root), plus proches du vrai trafic"}
+      - {o: "-p 443", d: "port de destination des sondes ; la box apparaît au premier saut"}
+  - id: conntrack
+    col: local
+    type: objet
+    titre: "Table de suivi des connexions"
+    sous: "conntrack, dans la box"
+    lignes:
+      - {k: "entrée", v: "192.168.1.23:51514 ↔ 198.51.100.7:51514 ↔ 203.0.113.10:443"}
+      - {k: "rôle", v: "reconnaître les réponses et les renvoyer au bon poste"}
+    voir: "sudo conntrack -L -p tcp --dport 443"
+    voir_options:
+      - {o: "-L", d: "liste les connexions suivies (sur un routeur Linux ; une box grand public ne le permet pas toujours)"}
+      - {o: "-p tcp --dport 443", d: "ne garde que les connexions TCP vers le port 443"}
+  - id: inet
+    col: internet
+    type: externe
+    titre: "Routeurs d'Internet"
+    sous: "opérateurs, routage BGP"
+    lignes:
+      - {k: "chaque saut", v: "décrémente le TTL et choisit le saut suivant"}
+      - {k: "ne touche pas", v: "aux adresses IP ni au contenu chiffré"}
+    voir: "mtr -n -T -P 443 -c 10 -r 203.0.113.10"
+    voir_options:
+      - {o: "-T -P 443", d: "sondes TCP vers le port 443"}
+      - {o: "-c 10 -r", d: "10 sondes par saut, puis un rapport texte avec la perte et la latence de chaque saut"}
+  - id: lb
+    col: frontal
+    type: acteur
+    titre: "Répartiteur L7 (HAProxy, nginx…)"
+    sous: "écoute 203.0.113.10:443, termine TLS"
+    lignes:
+      - {k: "déchiffre", v: "lit la requête HTTP en clair"}
+      - {k: "vérifie", v: "la santé des serveurs (requête /healthz périodique)"}
+      - {k: "ajoute", v: "X-Forwarded-For: 198.51.100.7"}
+    voir: "curl -sI https://www.example.com/"
+    voir_options:
+      - {o: "-s", d: "silencieux, sans barre de progression"}
+      - {o: "-I", d: "demande seulement les en-têtes : le code de statut et souvent un en-tête Server ou Via qui trahit le répartiteur"}
+  - id: cert
+    col: frontal
+    type: objet
+    titre: "Certificat du site"
+    sous: "plus le certificat intermédiaire"
+    lignes:
+      - {k: "SAN", v: "DNS:www.example.com"}
+      - {k: "émetteur", v: "une autorité intermédiaire"}
+      - {k: "validité", v: "notBefore … notAfter"}
+    voir: "openssl s_client -connect www.example.com:443 -servername www.example.com </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates -ext subjectAltName"
+    voir_options:
+      - {o: "s_client -connect hôte:443", d: "ouvre une connexion TLS de test"}
+      - {o: "-servername", d: "envoie le SNI ; sans lui, un frontal qui héberge plusieurs sites peut présenter un autre certificat"}
+      - {o: "</dev/null 2>/dev/null", d: "ferme l'entrée tout de suite et masque le journal de la poignée de main"}
+      - {o: "x509 -noout -subject -issuer -dates -ext subjectAltName", d: "décode le certificat reçu et n'affiche que le sujet, l'émetteur, les dates et les noms couverts"}
+  - id: be
+    col: backends
+    type: acteur
+    titre: "Serveur applicatif"
+    sous: "10.0.2.11:8080, HTTP en clair sur le réseau privé"
+    lignes:
+      - {k: "voit", v: "l'adresse du répartiteur comme source"}
+      - {k: "client réel", v: "dans l'en-tête X-Forwarded-For"}
+    voir: "curl -s -o /dev/null -w '%{http_code}\\n' http://10.0.2.11:8080/healthz"
+    voir_options:
+      - {o: "-s -o /dev/null", d: "silencieux et sans corps"}
+      - {o: "-w '%{http_code}\\n'", d: "affiche seulement le code HTTP : 200 si le serveur est sain ; à lancer depuis le répartiteur"}
+liens:
+  - {de: nav, a: dns, type: declenche, etape: 1, label: "www.example.com ?", recit: "Le navigateur a besoin d'une adresse IP : il lance la résolution DNS."}
+  - {de: dns, a: nav, type: repond, etape: 2, label: "203.0.113.10", recit: "La résolution rend 203.0.113.10, l'adresse publique du répartiteur, pas celle des serveurs applicatifs."}
+  - {de: nav, a: route, type: lit, etape: 3, label: "route par défaut, via 192.168.1.1", recit: "Le noyau consulte sa table de routage : aucune route précise, c'est la route par défaut, via la passerelle 192.168.1.1 sur wlan0."}
+  - {de: route, a: arp, type: lit, etape: 4, label: "MAC du prochain saut ?", recit: "Pour envoyer la trame à la passerelle, il faut son adresse MAC : le noyau cherche 192.168.1.1 dans le cache des voisins. On cherche la MAC de la box, jamais celle du serveur lointain."}
+  - {de: arp, a: box, type: envoie, etape: 5, label: "ARP who-has 192.168.1.1 (diffusion)", recit: "Absente du cache : le poste diffuse une requête ARP à tout le réseau local, « qui a 192.168.1.1 ? »."}
+  - {de: box, a: arp, type: repond, etape: 6, label: "is-at : MAC de la box", recit: "La box répond directement avec sa MAC ; le poste la range dans son cache des voisins."}
+  - {de: nav, a: syn, type: cree, etape: 7, label: "SYN vers 203.0.113.10:443", recit: "Le noyau fabrique le premier segment de la poignée de main TCP, SYN, depuis un port source éphémère."}
+  - {de: syn, a: box, type: envoie, etape: 8, label: "trame vers la MAC de la box", recit: "La trame part vers la MAC de la box, alors que l'adresse IP de destination reste celle du serveur."}
+  - {de: box, a: conntrack, type: cree, etape: 9, label: "nouvelle entrée NAT", recit: "La box note la connexion dans sa table de suivi, pour reconnaître plus tard les réponses."}
+  - {de: box, a: inet, type: envoie, etape: 10, label: "SNAT : source 198.51.100.7", recit: "Elle remplace l'adresse source privée 192.168.1.23 par son adresse publique 198.51.100.7, et transmet vers l'opérateur."}
+  - {de: inet, a: lb, type: envoie, etape: 11, label: "saut par saut, TTL − 1", recit: "Chaque routeur d'Internet décrémente le TTL et transmet vers le saut suivant, jusqu'au frontal."}
+  - {de: lb, a: nav, type: repond, etape: 12, label: "SYN-ACK, puis ACK du client", recit: "Le frontal répond SYN-ACK ; la box retrouve l'entrée de suivi et réécrit la destination vers le poste, qui conclut par ACK. La connexion TCP est établie."}
+  - {de: nav, a: lb, type: envoie, etape: 13, label: "ClientHello : SNI, ALPN h2, key_share", recit: "TLS 1.3 commence : le ClientHello annonce le nom voulu en clair (SNI), les protocoles applicatifs (ALPN : h2, http/1.1) et une part d'échange de clés."}
+  - {de: lb, a: cert, type: lit, etape: 14, label: "certificat choisi selon le SNI", recit: "Le frontal choisit le certificat qui correspond au nom demandé dans le SNI."}
+  - {de: lb, a: nav, type: repond, etape: 15, label: "ServerHello, puis Certificate… chiffrés", recit: "Il répond ServerHello ; dès lors tout est chiffré : EncryptedExtensions, Certificate (le certificat et l'intermédiaire), CertificateVerify (preuve de possession de la clé privée), Finished."}
+  - {de: nav, a: ca, type: lit, etape: 16, label: "chaîne, nom, dates", recit: "Le navigateur vérifie que la chaîne mène à une racine de son magasin, que le nom figure dans le SAN et que les dates sont valides."}
+  - {de: nav, a: lb, type: envoie, etape: 17, label: "Finished, puis GET / (HTTP/2)", recit: "Le navigateur envoie son Finished puis la requête HTTP/2 GET /, chiffrée."}
+  - {de: lb, a: be, type: envoie, etape: 18, label: "GET / vers un serveur sain, X-Forwarded-For", recit: "Le répartiteur déchiffre, choisit un serveur sain selon ses vérifications de santé, et lui transmet la requête avec l'en-tête X-Forwarded-For."}
+  - {de: be, a: lb, type: repond, etape: 19, label: "200 OK", recit: "Le serveur applicatif répond 200 OK au répartiteur."}
+  - {de: lb, a: nav, type: repond, etape: 20, label: "réponse chiffrée", recit: "Le répartiteur chiffre la réponse et la renvoie au navigateur, par le même chemin et la même traduction d'adresse inversée."}
+pannes:
+  - id: certificat-expire
+    titre: "Le certificat a expiré"
+    casse: ["noeud:cert", "lien:nav>ca"]
+    symptome: "curl: (60) SSL certificate problem: certificate has expired — le navigateur affiche une page d'avertissement au lieu du site."
+    diagnostic: "openssl s_client -connect www.example.com:443 -servername www.example.com </dev/null 2>/dev/null | openssl x509 -noout -dates"
+    diagnostic_options:
+      - {o: "-servername", d: "envoie le SNI pour obtenir le certificat du bon site"}
+      - {o: "</dev/null 2>/dev/null", d: "termine la connexion aussitôt et masque le journal"}
+      - {o: "x509 -noout -dates", d: "n'affiche que notBefore et notAfter"}
+    explication: "TCP fonctionne et TLS commence : le problème est dans le contenu du certificat, pas dans le réseau. Si notAfter est dépassé, le renouvellement a échoué (souvent un ACME qui ne passe plus). Une variante proche, « unable to get local issuer certificate », indique une chaîne incomplète : le frontal n'envoie pas le certificat intermédiaire."
+  - id: port-filtre
+    titre: "Un pare-feu jette le port 443 avant le frontal"
+    casse: ["lien:inet>lb"]
+    symptome: "curl --connect-timeout 3 https://www.example.com/ → curl: (28) Failed to connect to www.example.com port 443 after 3001 ms: Timeout was reached"
+    diagnostic: "nc -zv -w 3 www.example.com 443\nsudo tcpdump -ni wlan0 'tcp port 443 and host 203.0.113.10'"
+    diagnostic_options:
+      - {o: "nc -z", d: "teste seulement l'ouverture de la connexion, sans envoyer de données"}
+      - {o: "-v", d: "affiche le résultat (succeeded, refused ou délai dépassé)"}
+      - {o: "-w 3", d: "abandonne après 3 secondes"}
+      - {o: "tcpdump -ni wlan0 '…'", d: "montre les SYN [S] qui partent et répètent, sans aucun SYN-ACK [S.] en retour"}
+    explication: "Un délai dépassé signifie qu'aucune réponse ne revient : le paquet est jeté en silence (règle DROP d'un pare-feu ou d'un groupe de sécurité). Un refus immédiat, « Connection refused », est différent : la machine répond par un RST, elle est joignable mais rien n'écoute sur le port. Le DNS et le réseau local ont fonctionné : regarde le filtrage côté frontal."
+  - id: backends-hs
+    titre: "Tous les serveurs applicatifs échouent à leur vérification de santé"
+    casse: ["noeud:be"]
+    aval: ["lien:be>lb"]
+    symptome: "La connexion et TLS réussissent, mais la réponse est « HTTP/2 503 » (HAProxy : aucun serveur disponible) ou « 502 Bad Gateway » (nginx : le serveur amont ne répond pas correctement)."
+    diagnostic: "curl -s -o /dev/null -w '%{http_code}\\n' http://10.0.2.11:8080/healthz"
+    diagnostic_options:
+      - {o: "-s -o /dev/null", d: "silencieux, corps jeté"}
+      - {o: "-w '%{http_code}\\n'", d: "affiche seulement le code de statut ; à lancer depuis le répartiteur, qui est le seul à joindre le réseau privé"}
+    explication: "Un code 5xx renvoyé par le répartiteur prouve que tout ce qui précède fonctionne : DNS, routage, NAT, TCP et TLS. La panne est derrière lui. Le répartiteur répond lui-même, d'où une réponse qui arrive quand même au navigateur. Teste la vérification de santé depuis le répartiteur, puis les journaux du serveur applicatif."

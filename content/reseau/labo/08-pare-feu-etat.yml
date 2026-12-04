@@ -1,0 +1,434 @@
+id: pare-feu-etat
+numero: 8
+titre: "Pare-feu avec état et ordre des règles"
+resume: "Écrire une chaîne FORWARD en politique DROP, ranger les règles dans le bon ordre, faire revenir les réponses avec ou sans suivi de connexion, choisir la bonne chaîne et poser une matrice de flux à trois tiers."
+exercices:
+
+  - id: politique-par-defaut
+    titre: "Politique par défaut"
+    type: topologie
+    oracle: true
+    types_erreur: [politique-par-defaut, regle-trop-large]
+    concept: |
+      Dans iptables, un paquet qui traverse un routeur passe par la chaîne FORWARD de la table filter. Les règles sont lues dans l'ordre, et la première qui correspond décide. Si aucune ne correspond, la politique de la chaîne s'applique : `-P FORWARD DROP` jette tout ce qui n'est pas explicitement autorisé.
+
+      Une connexion TCP a deux sens. Autoriser le SYN de a1 vers b1 ne suffit pas : la réponse de b1 traverse aussi FORWARD, et la politique la jette. Le suivi de connexion (conntrack) range chaque paquet dans un état : NEW pour le premier paquet d'une connexion, ESTABLISHED pour les suivants, une fois qu'un paquet a été vu dans chaque sens, et RELATED pour un paquet lié à une connexion connue, comme un message ICMP d'erreur. La règle `-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT` laisse passer les réponses, et seulement elles : `-m conntrack` charge la correspondance de suivi, `--ctstate` donne les états acceptés.
+
+      Une règle d'ouverture se resserre avec `-s` (source), `-d` (destination), `-p tcp` (protocole) et `--dport` (port de destination), qui demande `-p tcp` avant lui.
+    consigne: "La chaîne FORWARD de r1 est en politique DROP et vide. Ajoute les règles pour que a1 joigne le site web de b1, et rien d'autre : ni ssh, ni ping."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, icone: pare-feu, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           firewall: ["-P FORWARD DROP"]}
+        - {id: b1, type: server, icone: web, x: 460, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: http, port: 80}, {type: generic, name: ssh, port: 22}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [firewall]}
+    objectifs:
+      - {id: web, libelle: "a1 ouvre une connexion TCP vers b1:80", type: tcp, de: a1, vers: b1, port: 80}
+      - {id: ssh, libelle: "a1 ne joint pas b1:22", type: tcp, de: a1, vers: b1, port: 22, attendu: false}
+      - {id: ping, libelle: "a1 ne joint pas b1 par ping", type: ping, de: a1, vers: b1, attendu: false}
+    envois:
+      - {libelle: "nc -vz a1 → b1:80", op: tcp, de: a1, vers: b1, port: 80}
+    indices:
+      PARE_FEU_POLITIQUE:
+        - "Le paquet meurt sur r1, dans la chaîne FORWARD : aucune règle ne l'a accepté, alors la politique décide. Regarde dans quel sens il voyageait."
+        - "Une connexion TCP a deux sens, et chacun traverse FORWARD. La règle qui ouvre l'aller ne dit rien des paquets qui reviennent."
+        - "Quelle règle laisserait passer les réponses aux connexions déjà ouvertes, et seulement elles, quel que soit leur port ?"
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "Un flux qui devait être bloqué passe : une de tes règles accepte plus que le site web."
+        - "La première règle qui correspond décide. Cherche celle qui accepte ce flux interdit : à quel critère manque-t-il une restriction ?"
+        - "Ta règle d'ouverture précise-t-elle le protocole et le port de destination, ou seulement les adresses ?"
+    solution:
+      modifications:
+        r1:
+          firewall:
+            - "-P FORWARD DROP"
+            - "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+            - "-A FORWARD -s 10.1.0.10 -d 10.2.0.10 -p tcp --dport 80 -m conntrack --ctstate NEW -j ACCEPT"
+    erreurs_typiques:
+      - nom: "l'aller seul, sans le retour"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -s 10.1.0.10 -d 10.2.0.10 -p tcp --dport 80 -j ACCEPT"]}}
+        code: PARE_FEU_POLITIQUE
+        noeud: r1
+        objectif: web
+      - nom: "tout ce qui vient de a1"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -s 10.1.0.10 -j ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        objectif: ssh
+      - nom: "politique remise à ACCEPT"
+        modifications: {r1: {firewall: ["-P FORWARD ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        objectif: ssh
+
+  - id: ordre-des-regles
+    titre: "L'ordre des règles"
+    type: topologie
+    oracle: true
+    types_erreur: [regle-ordre]
+    concept: |
+      iptables lit une chaîne de haut en bas et s'arrête à la première règle qui correspond, si sa cible est terminale (ACCEPT, DROP, REJECT). Une règle large placée avant une règle précise la masque : la règle précise n'est jamais atteinte, et son compteur reste à zéro.
+
+      `iptables -L FORWARD -v -n --line-numbers` le montre : `-L FORWARD` liste la chaîne, `-v` ajoute les compteurs de paquets et d'octets de chaque règle, `-n` affiche les adresses en chiffres sans résolution de noms, `--line-numbers` numérote les règles. Une règle qui devrait servir et dont le compteur ne bouge pas est masquée par une règle au-dessus.
+
+      La règle d'usage : les exceptions précises d'abord, les règles générales ensuite.
+    consigne: "La règle qui doit interdire ssh depuis le LAN A ne sert jamais. Range les règles de r1 pour que ssh soit bloqué et que le site web passe toujours."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, icone: pare-feu, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           firewall: ["-P FORWARD DROP",
+                      "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
+                      "-A FORWARD -s 10.1.0.0/24 -j ACCEPT",
+                      "-A FORWARD -s 10.1.0.0/24 -p tcp --dport 22 -j DROP"]}
+        - {id: b1, type: server, icone: web, x: 460, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: http, port: 80}, {type: generic, name: ssh, port: 22}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [firewall]}
+    objectifs:
+      - {id: ssh, libelle: "a1 ne joint pas b1:22", type: tcp, de: a1, vers: b1, port: 22, attendu: false}
+      - {id: web, libelle: "a1 ouvre une connexion TCP vers b1:80", type: tcp, de: a1, vers: b1, port: 80}
+    envois:
+      - {libelle: "nc -vz a1 → b1:22", op: tcp, de: a1, vers: b1, port: 22}
+    indices:
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "La connexion interdite arrive jusqu'à b1 : sur r1, une règle l'a acceptée avant que la règle d'interdiction ne la voie."
+        - "iptables s'arrête à la première règle qui correspond. Regarde les compteurs : une des règles n'est jamais atteinte, parce qu'une règle plus large au-dessus capture le même paquet."
+        - "Laquelle des deux règles qui parlent du LAN A est la plus précise, et où doit-elle se trouver par rapport à l'autre ?"
+      '*':
+        - "Le flux autorisé ne passe plus : regarde quelle règle de r1 le jette maintenant."
+        - "En déplaçant ou en réécrivant les règles, l'une d'elles a perdu ce qui la limitait, ou la règle qui acceptait le reste du LAN A a disparu."
+        - "La règle d'interdiction cible-t-elle uniquement ssh, et reste-t-il en dessous d'elle une règle qui accepte le reste ?"
+    solution:
+      modifications:
+        r1:
+          firewall:
+            - "-P FORWARD DROP"
+            - "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+            - "-A FORWARD -s 10.1.0.0/24 -p tcp --dport 22 -j DROP"
+            - "-A FORWARD -s 10.1.0.0/24 -j ACCEPT"
+    erreurs_typiques:
+      - nom: "interdiction élargie à tout le LAN A"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -s 10.1.0.0/24 -j DROP", "-A FORWARD -s 10.1.0.0/24 -j ACCEPT"]}}
+        code: PARE_FEU_DROP
+        noeud: r1
+        objectif: web
+      - nom: "règle large supprimée au lieu d'être déplacée"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -s 10.1.0.0/24 -p tcp --dport 22 -j DROP"]}}
+        code: PARE_FEU_POLITIQUE
+        noeud: r1
+        objectif: web
+
+  - id: sans-etat
+    titre: "Filtrer sans état"
+    type: topologie
+    types_erreur: [retour-non-autorise]
+    concept: |
+      Un filtre sans état juge chaque paquet seul, sans savoir s'il appartient à une connexion. C'est le cas d'une règle iptables sans `-m conntrack`, d'une ACL de routeur ou d'une ACL réseau de cloud.
+
+      Pour qu'une réponse revienne, il faut alors une règle qui la décrive. La réponse inverse les adresses et les ports de l'aller : la source devient la destination, et le port du serveur devient le port source. Le port du client, lui, est un port éphémère choisi par son noyau dans `net.ipv4.ip_local_port_range` (32768 à 60999 par défaut sous Linux) : on ne peut pas l'écrire à l'avance. `--sport` désigne le port source, `--dport` le port de destination ; tous deux exigent `-p tcp` ou `-p udp` avant eux.
+    consigne: "r1 filtre sans suivi de connexion. a1 peut envoyer vers le web, mais les réponses ne reviennent pas. Ajoute une règle de retour qui laisse revenir les réponses du web, et rien d'autre vers a1, sans utiliser -m conntrack ni -m state."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"],
+           services: [{type: generic, name: syslog, proto: udp, port: 514}]}
+        - {id: r1, type: router, icone: pare-feu, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           firewall: ["-P FORWARD DROP", "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT"]}
+        - {id: b1, type: server, icone: web, x: 460, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: http, port: 80}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [firewall]}
+    objectifs:
+      - {id: web, libelle: "a1 ouvre une connexion TCP vers b1:80", type: tcp, de: a1, vers: b1, port: 80}
+      - {id: entrant, libelle: "Un datagramme UDP de b1 vers a1:514 n'est pas livré", type: udp, de: b1, vers: a1, port: 514, attendu: false}
+      - {id: forme, libelle: "aucune règle de r1 n'utilise le suivi de connexion", type: regle, noeud: r1, motif: "conntrack|state", present: false}
+    envois:
+      - {libelle: "nc -vz a1 → b1:80", op: tcp, de: a1, vers: b1, port: 80}
+    indices:
+      PARE_FEU_POLITIQUE:
+        - "Le SYN passe, mais le paquet suivant meurt sur r1 : regarde dans quel sens il voyageait."
+        - "Sans suivi de connexion, la réponse est un paquet comme un autre. Elle inverse les adresses et les ports de l'aller, et le port du client est éphémère, donc inconnu à l'avance."
+        - "Dans la réponse de b1, quel port est fixe et connu, et est-ce un port source ou un port de destination ?"
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "Un paquet venu du LAN B, qui ne répond à rien, arrive jusqu'à a1 : sur r1, une règle accepte plus que les réponses du web."
+        - "Une règle de retour doit décrire la réponse et seulement elle. Cherche celle qui accepte ce datagramme venu de b1 : quel critère de la réponse lui manque ?"
+        - "Ta règle de retour fixe-t-elle le protocole et le seul port connu de la réponse, ou accepte-t-elle tout ce qui va vers a1 ?"
+      OBJ_FORME_REGLE:
+        - "Le trafic passe, mais la ligne soulignée utilise le suivi de connexion, que la consigne exclut ici."
+        - "L'exercice porte sur le filtrage sans état : la règle de retour doit décrire la réponse par ses seules adresses et ses seuls ports."
+        - "Sans lire l'état de la connexion, quels champs de la réponse de b1 sont connus à l'avance ?"
+    solution:
+      modifications:
+        r1:
+          firewall:
+            - "-P FORWARD DROP"
+            - "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT"
+            - "-A FORWARD -d 10.1.0.10 -p tcp --sport 80 -j ACCEPT"
+    erreurs_typiques:
+      - nom: "port de destination au lieu du port source"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT", "-A FORWARD -d 10.1.0.10 -p tcp --dport 80 -j ACCEPT"]}}
+        code: PARE_FEU_POLITIQUE
+        noeud: r1
+      - nom: "adresses non inversées"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT", "-A FORWARD -s 10.1.0.10 -p tcp --sport 80 -j ACCEPT"]}}
+        code: PARE_FEU_POLITIQUE
+        noeud: r1
+      - nom: "politique remise à ACCEPT"
+        modifications: {r1: {firewall: ["-P FORWARD ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        noeud: a1
+        objectif: entrant
+      - nom: "tout ce qui va vers a1"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT", "-A FORWARD -d 10.1.0.10 -j ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        noeud: r1
+        objectif: entrant
+      - nom: "suivi de connexion utilisé malgré la consigne"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"]}}
+        code: OBJ_FORME_REGLE
+        noeud: r1
+        objectif: forme
+
+  - id: avec-etat
+    titre: "Filtrer avec état"
+    type: topologie
+    oracle: true
+    types_erreur: [regle-trop-large]
+    concept: |
+      La règle de retour sans état de l'exercice précédent a un défaut : elle accepte tout segment TCP de port source 80 vers a1, qu'il réponde à une connexion de a1 ou non. Une machine du LAN B qui choisit 80 comme port source peut donc ouvrir des connexions vers n'importe quel port de a1. `nc -p 80` suffit, lancé en root puisque les ports sous 1024 sont privilégiés : l'option `-p` fixe le port source.
+
+      Le suivi de connexion ferme ce trou. Une règle `-m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT` n'accepte que les paquets d'une connexion déjà vue, et un SYN qui ouvre une nouvelle connexion est dans l'état NEW, quel que soit son port source. `conntrack -L` liste les connexions suivies, avec leur état TCP.
+    consigne: "b2 ouvre une connexion vers a1:22 en prenant 80 comme port source, et la règle de retour de r1 la laisse passer. Remplace-la pour que les réponses du web reviennent grâce au suivi de connexion, pas grâce à un port."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 140, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"],
+           services: [{type: generic, name: ssh, port: 22}]}
+        - {id: r1, type: router, icone: pare-feu, x: 240, y: 140,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           firewall: ["-P FORWARD DROP",
+                      "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT",
+                      "-A FORWARD -d 10.1.0.10 -p tcp --sport 80 -j ACCEPT"]}
+        - {id: sw, type: switch, x: 420, y: 140, ports: [p1, p2, p3]}
+        - {id: b1, type: server, icone: web, x: 600, y: 50,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: http, port: 80}]}
+        - {id: b2, x: 600, y: 230, interfaces: [{name: eth0, addresses: ["10.2.0.20/24"]}], routes: ["default via 10.2.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "sw:p1"}
+        - {a: "sw:p2", b: "b1:eth0"}
+        - {a: "sw:p3", b: "b2:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [firewall]}
+    objectifs:
+      - {id: web, libelle: "a1 ouvre une connexion TCP vers b1:80", type: tcp, de: a1, vers: b1, port: 80}
+      - {id: intrus, libelle: "b2, port source 80, ne joint pas a1:22", type: tcp, de: b2, vers: a1, port: 22, attendu: false, options: {sport: 80}}
+      - {id: forme, libelle: "la règle de retour de r1 lit l'état de la connexion", type: regle, noeud: r1, chaine: FORWARD, motif: "--ctstate|--state"}
+    envois:
+      - {libelle: "nc -vz -p 80 b2 → a1:22", op: tcp, de: b2, vers: a1, port: 22, options: {sport: 80}}
+    indices:
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "Une connexion ouverte depuis le LAN B arrive jusqu'à a1 : sur r1, une règle l'a prise pour une réponse."
+        - "La règle de retour juge chaque paquet sur son port, sans savoir s'il répond à une connexion de a1. Un SYN qui ouvre une connexion n'est pourtant pas une réponse."
+        - "Quel critère distingue un paquet qui répond à une connexion connue d'un paquet qui en ouvre une nouvelle, et quelle correspondance d'iptables le lit ?"
+      PARE_FEU_POLITIQUE:
+        - "Les réponses du web ne reviennent plus : le paquet meurt sur r1, sur le trajet retour."
+        - "La règle qui laissait revenir les réponses a disparu, ou celle qui la remplace ne reconnaît pas les paquets d'une connexion déjà ouverte."
+        - "Ta nouvelle règle de retour accepte-t-elle les paquets dont l'état dit qu'ils appartiennent à une connexion vue dans les deux sens ?"
+      OBJ_FORME_REGLE:
+        - "Les deux tests passent, mais aucune règle de r1 ne lit l'état de la connexion : la consigne demande que le retour passe grâce au suivi de connexion."
+        - "Une règle sans état qui filtre sur les drapeaux TCP ou sur une adresse précise ferme ce test-ci, mais laisse passer d'autres segments forgés ou d'autres machines."
+        - "Quelle correspondance d'iptables accepte un paquet parce qu'il appartient à une connexion déjà vue, quel que soit son port ?"
+    solution:
+      modifications:
+        r1:
+          firewall:
+            - "-P FORWARD DROP"
+            - "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+            - "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT"
+    erreurs_typiques:
+      - nom: "NEW accepté avec ESTABLISHED"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate NEW,ESTABLISHED -j ACCEPT", "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        noeud: r1
+        objectif: intrus
+      - nom: "règle de retour supprimée sans remplaçante"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT"]}}
+        code: PARE_FEU_POLITIQUE
+        noeud: r1
+        objectif: web
+      - nom: "retour sans état filtré sur les drapeaux"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -d 10.1.0.10 -p tcp --sport 80 ! --syn -j ACCEPT", "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT"]}}
+        code: OBJ_FORME_REGLE
+        noeud: r1
+        objectif: forme
+      - nom: "retour sans état limité à l'adresse de b1"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -s 10.2.0.10 -d 10.1.0.10 -p tcp --sport 80 -j ACCEPT", "-A FORWARD -s 10.1.0.10 -p tcp --dport 80 -j ACCEPT"]}}
+        code: OBJ_FORME_REGLE
+        noeud: r1
+        objectif: forme
+
+  - id: input-ou-forward
+    titre: "INPUT ou FORWARD"
+    type: topologie
+    types_erreur: [nat-mauvaise-chaine]
+    concept: |
+      Netfilter range les paquets par crochet, selon leur destination. Un paquet destiné au routeur lui-même passe par la chaîne INPUT. Un paquet émis par le routeur passe par OUTPUT. Un paquet qui ne fait que traverser le routeur, d'une interface à l'autre, passe par FORWARD, et jamais par INPUT ni OUTPUT.
+
+      Une règle posée dans la mauvaise chaîne n'est pas refusée : elle est acceptée par iptables, elle s'affiche dans `iptables -S`, et elle ne voit simplement jamais le trafic visé. L'option `-S` affiche les règles sous la forme des commandes qui les créent. Son compteur dans `iptables -L -v` reste à zéro.
+    consigne: "L'administrateur de r1 voulait interdire ssh vers le LAN B, mais a1 joint toujours b1:22. Corrige les règles de r1 sans couper le web."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, icone: pare-feu, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           firewall: ["-A INPUT -p tcp --dport 22 -j DROP"]}
+        - {id: b1, type: server, icone: web, x: 460, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: http, port: 80}, {type: generic, name: ssh, port: 22}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [firewall]}
+    objectifs:
+      - {id: ssh, libelle: "a1 ne joint pas b1:22", type: tcp, de: a1, vers: b1, port: 22, attendu: false}
+      - {id: web, libelle: "a1 ouvre une connexion TCP vers b1:80", type: tcp, de: a1, vers: b1, port: 80}
+    envois:
+      - {libelle: "nc -vz a1 → b1:22", op: tcp, de: a1, vers: b1, port: 22}
+    indices:
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "La connexion interdite traverse r1 sans être touchée : la règle existe, mais le paquet ne passe jamais devant elle."
+        - "Le paquet n'est pas destiné à r1, il ne fait que le traverser. Chaque chaîne de filter correspond à un crochet différent : lequel ce paquet emprunte-t-il ?"
+        - "Le trafic visé entre-t-il dans r1 pour lui-même, en sort-il depuis lui, ou passe-t-il d'une interface à l'autre ?"
+      '*':
+        - "Le web ne passe plus : regarde quelle règle de r1 le jette."
+        - "Ta règle a changé de chaîne, mais elle a peut-être perdu ses critères au passage."
+        - "Ta règle cible-t-elle seulement ssh, ou tout le trafic qui traverse r1 ?"
+    solution:
+      modifications:
+        r1: {firewall: ["-A FORWARD -p tcp --dport 22 -j DROP"]}
+    erreurs_typiques:
+      - nom: "règle déplacée dans OUTPUT"
+        modifications: {r1: {firewall: ["-A OUTPUT -p tcp --dport 22 -j DROP"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        noeud: b1
+        objectif: ssh
+      - nom: "critères perdus en route"
+        modifications: {r1: {firewall: ["-A FORWARD -j DROP"]}}
+        code: PARE_FEU_DROP
+        noeud: r1
+        objectif: web
+
+  - id: trois-tiers
+    titre: "Trois tiers"
+    type: topologie
+    types_erreur: [regle-trop-large, politique-par-defaut]
+    concept: |
+      Une application à trois tiers sépare le web, l'application et la base de données dans trois réseaux, avec un pare-feu entre eux. La politique se décrit comme une matrice de flux : pour chaque couple source et destination, le port autorisé, ou rien. Chaque tier ne parle qu'à son voisin immédiat. Le client parle au web, le web à l'application, l'application à la base. Le web ne parle jamais directement à la base.
+
+      Une matrice se teste dans les deux sens : chaque flux autorisé doit passer (test positif) et chaque flux interdit doit être bloqué (test négatif). Un pare-feu qui laisse tout passer réussit tous les tests positifs : seuls les tests négatifs prouvent qu'il filtre.
+
+      La recette tient en trois parties : politique DROP, une règle ESTABLISHED,RELATED pour les retours, puis une règle par cellule autorisée de la matrice, aussi précise que possible.
+    consigne: "Le pare-feu fw laisse tout passer. Écris ses règles pour que la matrice soit exacte : client → web en 443, web → app en 8080, app → base en 5432, et aucun autre flux entre ces machines, ni sur un autre port, ni dans un autre sens. Le client arrive d'Internet, par l'interface eth0 de fw : son adresse n'est pas connue à l'avance."
+    topologie:
+      nodes:
+        - {id: client, x: 60, y: 200, interfaces: [{name: eth0, addresses: ["203.0.113.10/24"]}], routes: ["default via 203.0.113.1"]}
+        - {id: fw, type: firewall, x: 260, y: 200,
+           interfaces: [{name: eth0, addresses: ["203.0.113.1/24"]},
+                        {name: eth1, addresses: ["10.10.1.1/24"]},
+                        {name: eth2, addresses: ["10.10.2.1/24"]},
+                        {name: eth3, addresses: ["10.10.3.1/24"]}]}
+        - {id: web, type: server, icone: web, x: 260, y: 20, interfaces: [{name: eth0, addresses: ["10.10.1.10/24"]}], routes: ["default via 10.10.1.1"],
+           services: [{type: generic, name: https, port: 443}, {type: generic, name: ssh, port: 22}]}
+        - {id: app, type: server, x: 480, y: 200, interfaces: [{name: eth0, addresses: ["10.10.2.10/24"]}], routes: ["default via 10.10.2.1"],
+           services: [{type: generic, name: appli, port: 8080}, {type: generic, name: ssh, port: 22}]}
+        - {id: base, type: server, x: 260, y: 380, interfaces: [{name: eth0, addresses: ["10.10.3.10/24"]}], routes: ["default via 10.10.3.1"],
+           services: [{type: generic, name: postgres, port: 5432}, {type: generic, name: ssh, port: 22}]}
+      links:
+        - {a: "client:eth0", b: "fw:eth0"}
+        - {a: "fw:eth1", b: "web:eth0"}
+        - {a: "fw:eth2", b: "app:eth0"}
+        - {a: "fw:eth3", b: "base:eth0"}
+    modifiable:
+      - {noeud: fw, champs: [firewall]}
+    objectifs:
+      - {id: client-web, libelle: "client → web:443 passe", type: tcp, de: client, vers: web, port: 443}
+      - {id: web-app, libelle: "web → app:8080 passe", type: tcp, de: web, vers: app, port: 8080}
+      - {id: app-base, libelle: "app → base:5432 passe", type: tcp, de: app, vers: base, port: 5432}
+      - {id: client-app, libelle: "client → app:8080 est bloqué", type: tcp, de: client, vers: app, port: 8080, attendu: false}
+      - {id: client-base, libelle: "client → base:5432 est bloqué", type: tcp, de: client, vers: base, port: 5432, attendu: false}
+      - {id: web-base, libelle: "web → base:5432 est bloqué", type: tcp, de: web, vers: base, port: 5432, attendu: false}
+      - {id: base-app, libelle: "base → app:8080 est bloqué", type: tcp, de: base, vers: app, port: 8080, attendu: false}
+      - {id: client-web-ssh, libelle: "client → web:22 est bloqué", type: tcp, de: client, vers: web, port: 22, attendu: false}
+      - {id: web-app-ssh, libelle: "web → app:22 est bloqué", type: tcp, de: web, vers: app, port: 22, attendu: false}
+      - {id: app-base-ssh, libelle: "app → base:22 est bloqué", type: tcp, de: app, vers: base, port: 22, attendu: false}
+      - {id: app-web, libelle: "app → web:443 est bloqué", type: tcp, de: app, vers: web, port: 443, attendu: false}
+    indices:
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "Une cellule interdite de la matrice passe : regarde l'objectif en rouge, sa source et sa destination."
+        - "Soit aucune politique ne jette ce qui n'est pas autorisé, soit une de tes règles d'ouverture accepte plus que sa cellule : une source, une destination ou un port manque."
+        - "Pour ce flux interdit, quelle règle de fw l'accepte en premier, et quel critère lui manque pour ne viser que la cellule prévue ?"
+      PARE_FEU_POLITIQUE:
+        - "Un flux autorisé meurt sur fw parce qu'aucune règle ne l'accepte : regarde dans quel sens il voyageait."
+        - "Si c'est l'aller, sa cellule n'a pas de règle qui lui corresponde exactement. Si c'est le retour, les réponses n'ont aucune règle."
+        - "As-tu une règle par cellule autorisée, avec la bonne source, la bonne destination et le bon port, et une règle pour les paquets des connexions déjà ouvertes ?"
+      '*':
+        - "Un flux autorisé est jeté par fw : regarde quelle règle le capture."
+        - "Une règle placée trop haut, ou trop large, jette un flux qu'une règle plus bas aurait accepté."
+        - "La règle qui jette ce flux est-elle à sa place, et vise-t-elle seulement ce qu'elle doit interdire ?"
+    solution:
+      modifications:
+        fw:
+          firewall:
+            - "-P FORWARD DROP"
+            - "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+            - "-A FORWARD -i eth0 -d 10.10.1.10 -p tcp --dport 443 -j ACCEPT"
+            - "-A FORWARD -s 10.10.1.10 -d 10.10.2.10 -p tcp --dport 8080 -j ACCEPT"
+            - "-A FORWARD -s 10.10.2.10 -d 10.10.3.10 -p tcp --dport 5432 -j ACCEPT"
+    erreurs_typiques:
+      - nom: "politique oubliée"
+        modifications: {fw: {firewall: ["-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -d 10.10.1.10 -p tcp --dport 443 -j ACCEPT", "-A FORWARD -s 10.10.1.10 -d 10.10.2.10 -p tcp --dport 8080 -j ACCEPT", "-A FORWARD -s 10.10.2.10 -d 10.10.3.10 -p tcp --dport 5432 -j ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        objectif: client-app
+      - nom: "règle de l'app sans source"
+        modifications: {fw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -d 10.10.1.10 -p tcp --dport 443 -j ACCEPT", "-A FORWARD -d 10.10.2.10 -p tcp --dport 8080 -j ACCEPT", "-A FORWARD -s 10.10.2.10 -d 10.10.3.10 -p tcp --dport 5432 -j ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        noeud: fw
+        objectif: client-app
+      - nom: "base ouverte au réseau du web et de l'app"
+        modifications: {fw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -d 10.10.1.10 -p tcp --dport 443 -j ACCEPT", "-A FORWARD -s 10.10.1.10 -d 10.10.2.10 -p tcp --dport 8080 -j ACCEPT", "-A FORWARD -s 10.10.0.0/16 -d 10.10.3.10 -p tcp --dport 5432 -j ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        noeud: fw
+        objectif: web-base
+      - nom: "retours oubliés"
+        modifications: {fw: {firewall: ["-P FORWARD DROP", "-A FORWARD -i eth0 -d 10.10.1.10 -p tcp --dport 443 -j ACCEPT", "-A FORWARD -s 10.10.1.10 -d 10.10.2.10 -p tcp --dport 8080 -j ACCEPT", "-A FORWARD -s 10.10.2.10 -d 10.10.3.10 -p tcp --dport 5432 -j ACCEPT"]}}
+        code: PARE_FEU_POLITIQUE
+        noeud: fw
+        objectif: client-web
+      - nom: "web ouvert sur tous ses ports"
+        modifications: {fw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -d 10.10.1.10 -j ACCEPT", "-A FORWARD -s 10.10.1.10 -d 10.10.2.10 -p tcp --dport 8080 -j ACCEPT", "-A FORWARD -s 10.10.2.10 -d 10.10.3.10 -p tcp --dport 5432 -j ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        noeud: fw
+        objectif: client-web-ssh
+      - nom: "web ouvert à tout le monde, pas seulement au client"
+        modifications: {fw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -d 10.10.1.10 -p tcp --dport 443 -j ACCEPT", "-A FORWARD -s 10.10.1.10 -d 10.10.2.10 -p tcp --dport 8080 -j ACCEPT", "-A FORWARD -s 10.10.2.10 -d 10.10.3.10 -p tcp --dport 5432 -j ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        noeud: fw
+        objectif: app-web

@@ -1,0 +1,494 @@
+id: depannage
+numero: 15
+titre: "Dépannage de production"
+resume: "Des réseaux qui marchaient hier : lancer les bons outils, lire ce qu'ils montrent, désigner le nœud et la cause racine, puis corriger sans casser le reste."
+exercices:
+
+  - id: retour-perdu
+    titre: "Le retour perdu"
+    type: panne
+    oracle: true
+    types_erreur: [route-manquante-retour, cause-racine]
+    concept: |
+      Un dépannage commence par les faits, pas par une hypothèse. On lance un outil, on lit ce qu'il montre, et on avance d'un saut à la fois. `ping` dit si l'aller et le retour aboutissent, sans dire où le paquet meurt. `traceroute` montre les routeurs qui répondent, saut par saut. `ip route get <destination>` montre, sur une machine, la décision exacte du noyau pour une destination (`get` : demander au noyau la route qu'il choisirait, sans rien envoyer), et `ip route show` toute sa table (`show` : lister les routes).
+
+      Un ping peut échouer parce que la réponse ne revient pas, alors que l'aller arrive. La cause est alors sur le chemin du retour, souvent loin de la machine qui se plaint. Chaque machine décide seule où envoyer un paquet : une table juste dans un sens ne dit rien de l'autre sens.
+    consigne: "Depuis le changement d'hier soir sur le réseau B, a1 ne joint plus b1. Lance les outils, pose ton diagnostic, puis corrige."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 230, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}], routes: ["10.2.0.0/24 via 10.0.12.2"]}
+        - {id: r2, type: router, x: 400, y: 120, interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}], routes: ["10.3.0.0/24 via 10.0.12.1"]}
+        - {id: b1, type: server, icone: web, x: 570, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"], services: [{type: http, port: 80}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [routes]}
+      - {noeud: r2, champs: [routes]}
+    outils: [ping, traceroute, route, routes]
+    diagnostic:
+      noeuds: [a1, r1, r2, b1]
+      causes:
+        - {id: route-aller, libelle: "Une route manque pour l'aller"}
+        - {id: route-retour, libelle: "Une route manque pour le retour"}
+        - {id: forward, libelle: "Le routage est désactivé"}
+        - {id: service, libelle: "Le service ne répond pas"}
+    objectifs:
+      - {id: ping, libelle: "a1 joint b1 (ping)", type: ping, de: a1, vers: b1}
+      - {id: web, libelle: "a1 ouvre une connexion TCP vers b1:80", type: tcp, de: a1, vers: b1, port: 80}
+    indices:
+      - "Commence par savoir jusqu'où va l'aller : un traceroute depuis a1, puis la décision de chaque routeur pour la destination."
+      - "L'aller peut arriver sans que la réponse revienne. Pose la question dans l'autre sens : depuis b1, puis depuis chaque routeur, vers a1."
+      - "Sur quel nœud la décision du noyau pour l'adresse de a1 échoue-t-elle, et que manque-t-il à sa table pour cette destination ?"
+    solution:
+      diagnostic: {noeud: r2, cause: route-retour}
+      modifications: {r2: {routes: ["10.3.0.0/24 via 10.0.12.1", "10.1.0.0/24 via 10.0.12.1"]}}
+    erreurs_typiques:
+      - {nom: "passerelle prise sur le réseau A, hors du lien", modifications: {r2: {routes: ["10.3.0.0/24 via 10.0.12.1", "10.1.0.0/24 via 10.1.0.1"]}}, code: PASSERELLE_HORS_SOUS_RESEAU, noeud: r2}
+      - {nom: "correction faite sur r1, qui n'était pas en cause", modifications: {r2: {routes: ["10.3.0.0/24 via 10.0.12.1"]}, r1: {routes: ["10.2.0.0/24 via 10.0.12.2", "default via 10.0.12.2"]}}, code: PAS_DE_ROUTE_RETOUR, noeud: r2}
+
+  - id: pare-feu-vendredi
+    titre: "Le pare-feu ajouté vendredi"
+    type: panne
+    types_erreur: [regle-ordre]
+    concept: |
+      iptables lit les règles d'une chaîne de haut en bas et la première qui correspond décide. Une règle de refus ajoutée en tête, ou plus large que prévu, masque toutes les autorisations placées en dessous, même si celles-ci sont parfaitement écrites.
+
+      Les compteurs de paquets le montrent sans ambiguïté. `iptables -L -v -n` affiche, pour chaque règle, combien de paquets y ont correspondu (`-L` : lister les règles ; `-v` : ajouter les compteurs de paquets et d'octets ; `-n` : écrire adresses et ports en chiffres, sans résolution DNS) : une règle d'autorisation qui reste à zéro pendant qu'une règle de refus au-dessus grimpe, c'est le signe d'un mauvais ordre. Lancer un test, relire les compteurs, puis recommencer, voilà la boucle de travail.
+    consigne: "Vendredi, quelqu'un a ajouté sur r1 une règle pour bloquer telnet (TCP 23). Depuis lundi, a1 n'atteint plus le site web de b1. Trouve la cause, puis corrige sans rouvrir telnet."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - id: r1
+          type: firewall
+          x: 230
+          y: 120
+          interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}]
+          routes: ["10.2.0.0/24 via 10.0.12.2"]
+          firewall:
+            - "-P FORWARD DROP"
+            - "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+            - "-A FORWARD -s 10.1.0.0/24 -p tcp -j DROP"
+            - "-A FORWARD -s 10.1.0.0/24 -d 10.2.0.10 -p tcp -m multiport --dports 80,443 -j ACCEPT"
+        - {id: r2, type: router, x: 400, y: 120, interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}], routes: ["10.1.0.0/24 via 10.0.12.1"]}
+        - {id: b1, type: server, icone: web, x: 570, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"], services: [{type: http, port: 80}, {type: generic, port: 443}, {type: generic, port: 23}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [{chemin: firewall, libelle: "Règles de r1", type: regles}]}
+    outils: [ping, traceroute, tcp, route, compteurs]
+    diagnostic:
+      noeuds: [a1, r1, r2, b1]
+      causes:
+        - {id: route, libelle: "Une route manque"}
+        - {id: regle-ordre, libelle: "Une règle de refus passe avant l'autorisation"}
+        - {id: politique, libelle: "La politique par défaut a changé"}
+        - {id: service, libelle: "Le service web est arrêté"}
+    objectifs:
+      - {id: web, libelle: "a1 ouvre une connexion vers b1:80", type: tcp, de: a1, vers: b1, port: 80}
+      - {id: https, libelle: "a1 ouvre une connexion vers b1:443", type: tcp, de: a1, vers: b1, port: 443}
+      - {id: telnet, libelle: "telnet de a1 vers b1 reste bloqué", type: tcp, de: a1, vers: b1, port: 23, attendu: false}
+    indices:
+      - "Un ping passe-t-il là où la connexion web échoue ? Compare ce que les outils voient pour ICMP et pour TCP."
+      - "Le nœud qui filtre garde la trace de chaque décision : relis ses compteurs juste après un essai de connexion."
+      - "Quelle règle voit monter son compteur pendant ton essai, et l'autorisation que tu attendais est-elle seulement atteinte ?"
+    solution:
+      diagnostic: {noeud: r1, cause: regle-ordre}
+      modifications:
+        r1:
+          firewall:
+            - "-P FORWARD DROP"
+            - "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+            - "-A FORWARD -s 10.1.0.0/24 -d 10.2.0.10 -p tcp -m multiport --dports 80,443 -j ACCEPT"
+            - "-A FORWARD -s 10.1.0.0/24 -p tcp -j DROP"
+    erreurs_typiques:
+      - nom: "règle de refus supprimée avec la politique ouverte"
+        modifications: {r1: {firewall: ["-P FORWARD ACCEPT", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -s 10.1.0.0/24 -d 10.2.0.10 -p tcp -m multiport --dports 80,443 -j ACCEPT"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        noeud: r1
+        objectif: telnet
+      - nom: "seul le port 80 ajouté au-dessus"
+        modifications: {r1: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -p tcp --dport 80 -j ACCEPT", "-A FORWARD -s 10.1.0.0/24 -p tcp -j DROP", "-A FORWARD -s 10.1.0.0/24 -d 10.2.0.10 -p tcp -m multiport --dports 80,443 -j ACCEPT"]}}
+        code: PARE_FEU_DROP
+        noeud: r1
+        objectif: https
+
+  - id: dns-ment
+    titre: "Le DNS qui ment"
+    type: panne
+    types_erreur: [dns-enregistrement, dns-cache-ttl]
+    concept: |
+      Quand un service change de machine, son nom doit suivre. Si l'enregistrement A n'a pas été mis à jour, le nom désigne toujours l'ancienne adresse : le client se connecte à une machine éteinte, ou pire, à une autre. Le réseau, lui, n'a rien : ping et curl sur l'adresse marchent, curl sur le nom échoue.
+
+      `dig` interroge un serveur DNS et montre sa réponse brute, avec son TTL ; `getent ahostsv4 <nom>` montre ce que l'application obtient vraiment, fichier hosts compris (`ahostsv4` : interroger la base des hôtes comme le fait `getaddrinfo`, en IPv4 seulement). Comparer les deux, puis comparer avec l'adresse attendue, sépare un problème de nommage d'un problème de réseau.
+
+      Le TTL d'un enregistrement dit combien de secondes les résolveurs peuvent garder la réponse en cache. Après une correction, les résolveurs qui ont déjà la vieille réponse la servent jusqu'à l'expiration de ce TTL. C'est pourquoi on baisse le TTL quelques heures avant un changement d'adresse. Le simulateur ne garde pas de cache entre deux essais : ici, la correction de la zone suffit.
+    consigne: "Le site www.exemple.test a migré la semaine dernière de 10.2.0.20 vers b1. Depuis a1, curl sur le nom échoue. Trouve la cause, puis corrige."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 150, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"], dns: {nameservers: ["10.3.0.53"]}}
+        - {id: r1, type: router, x: 230, y: 150, interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}], routes: ["10.2.0.0/24 via 10.0.12.2", "10.3.0.0/24 via 10.0.12.2"]}
+        - {id: r2, type: router, x: 400, y: 150, interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}, {name: eth2, addresses: ["10.3.0.1/24"]}], routes: ["10.1.0.0/24 via 10.0.12.1"]}
+        - {id: b1, type: server, icone: web, x: 600, y: 30, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"], services: [{type: http, port: 80, body: "nouveau site"}]}
+        - id: dns
+          type: server
+          icone: dns
+          x: 600
+          y: 270
+          interfaces: [{name: eth0, addresses: ["10.3.0.53/24"]}]
+          routes: ["default via 10.3.0.1"]
+          services:
+            - type: dns
+              zones:
+                - |
+                  $ORIGIN exemple.test.
+                  $TTL 86400
+                  @    IN SOA ns1 admin 2026120101 3600 600 604800 300
+                  @    IN NS  ns1
+                  ns1  IN A   10.3.0.53
+                  www  IN A   10.2.0.20
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+        - {a: "r2:eth2", b: "dns:eth0"}
+    modifiable:
+      - {noeud: dns, champs: [{chemin: services.0.zones.0, libelle: "Zone exemple.test sur dns", type: zone}]}
+    outils: [ping, traceroute, tcp, dig, getent, curl]
+    diagnostic:
+      noeuds: [a1, r1, r2, b1, dns]
+      causes:
+        - {id: route, libelle: "Une route manque vers le serveur web"}
+        - {id: resolveur, libelle: "a1 interroge le mauvais serveur DNS"}
+        - {id: enregistrement, libelle: "L'enregistrement du nom désigne une ancienne adresse"}
+        - {id: service, libelle: "Le serveur web ne répond pas"}
+    objectifs:
+      - {id: nom, libelle: "a1 résout www.exemple.test vers b1", type: dns, de: a1, nom: www.exemple.test, attendu: ["10.2.0.10"]}
+      - {id: site, libelle: "curl http://www.exemple.test/ répond 200 depuis a1", type: http, de: a1, url: "http://www.exemple.test/", statut: 200}
+    indices:
+      - "Sépare le nommage du réseau : la connexion marche-t-elle vers l'adresse de b1, et vers le nom ?"
+      - "Compare l'adresse que le nom donne avec celle de la machine qui porte le site aujourd'hui."
+      - "Quel serveur fait autorité pour ce nom, et quelle ligne de sa zone n'a pas suivi la migration ?"
+    solution:
+      diagnostic: {noeud: dns, cause: enregistrement}
+      modifications:
+        dns:
+          services.0.zones.0: |
+            $ORIGIN exemple.test.
+            $TTL 86400
+            @    IN SOA ns1 admin 2026120102 3600 600 604800 300
+            @    IN NS  ns1
+            ns1  IN A   10.3.0.53
+            www  IN A   10.2.0.10
+    erreurs_typiques:
+      - nom: "seconde adresse ajoutée sans retirer l'ancienne"
+        modifications:
+          dns:
+            services.0.zones.0: |
+              $ORIGIN exemple.test.
+              $TTL 86400
+              @    IN SOA ns1 admin 2026120102 3600 600 604800 300
+              @    IN NS  ns1
+              ns1  IN A   10.3.0.53
+              www  IN A   10.2.0.20
+              www  IN A   10.2.0.10
+        code: DNS_MAUVAISE_REPONSE
+        noeud: a1
+
+  - id: gros-fichiers
+    titre: "Les gros fichiers qui pendent"
+    type: panne
+    oracle: true
+    types_erreur: [mtu-trop-grande, icmp-filtre]
+    concept: |
+      TCP envoie ses segments avec le bit DF (Don't Fragment) posé, pour découvrir la MTU du chemin (PMTUD, RFC 1191). Quand un routeur reçoit un paquet trop gros pour le lien suivant, il le jette et renvoie à l'émetteur un message ICMP « fragmentation nécessaire » (type 3, code 4) qui porte la MTU acceptée. L'émetteur réduit alors ses segments.
+
+      Si un pare-feu jette tout l'ICMP, ce message n'arrive jamais. Les petits paquets passent : poignée de main TCP, requêtes courtes, et ping si le pare-feu ne le jette pas aussi. Les segments pleins disparaissent sans bruit, et la connexion reste suspendue : c'est un trou noir de MTU.
+
+      Deux corrections sont propres. On laisse passer les ICMP « fragmentation nécessaire », ce qui répare la découverte. Ou bien on réduit la taille annoncée des segments à l'ouverture de la connexion avec la cible `TCPMSS --clamp-mss-to-pmtu` de la table mangle, ce qui contourne le problème pour TCP seulement. `--clamp-mss-to-pmtu` ramène la MSS annoncée dans le SYN à la MTU de la route de sortie du nœud qui applique la règle, moins 40 octets d'en-têtes IPv4 et TCP : la règle n'a donc d'effet que sur le routeur placé devant le lien étroit, qui voit cette MTU réduite.
+    consigne: "Depuis la mise en service du lien r1 – r2, a1 ouvre bien ses connexions vers b1, mais tout envoi un peu gros reste bloqué. Trouve la cause racine, puis corrige."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - id: fw
+          type: firewall
+          x: 220
+          y: 120
+          interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.11.1/30"]}]
+          routes: ["default via 10.0.11.2"]
+          firewall:
+            - "-A FORWARD -p icmp -j DROP"
+            - "-A FORWARD -j ACCEPT"
+        - {id: r1, type: router, x: 380, y: 120, interfaces: [{name: eth0, addresses: ["10.0.11.2/30"]}, {name: eth1, addresses: ["10.0.12.1/30"], mtu: 1400}], routes: ["10.1.0.0/24 via 10.0.11.1", "10.2.0.0/24 via 10.0.12.2"]}
+        - {id: r2, type: router, x: 540, y: 120, interfaces: [{name: eth0, addresses: ["10.0.12.2/30"], mtu: 1400}, {name: eth1, addresses: ["10.2.0.1/24"]}], routes: ["default via 10.0.12.1"]}
+        - {id: b1, type: server, icone: web, x: 700, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"], services: [{type: generic, port: 9000}]}
+      links:
+        - {a: "a1:eth0", b: "fw:eth0"}
+        - {a: "fw:eth1", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: fw, champs: [{chemin: firewall, libelle: "Règles de fw", type: regles}]}
+      - {noeud: r1, champs: [{chemin: firewall, libelle: "Règles de r1", type: regles}]}
+    outils: [ping, traceroute, tcp, route, compteurs]
+    diagnostic:
+      noeuds: [a1, fw, r1, r2, b1]
+      causes:
+        - {id: mtu, libelle: "La MTU du lien r1 – r2 est trop petite"}
+        - {id: icmp, libelle: "Les messages ICMP de fragmentation sont jetés"}
+        - {id: route, libelle: "Une route manque"}
+        - {id: service, libelle: "Le service de b1 n'écoute pas"}
+    objectifs:
+      - {id: petit, libelle: "a1 ouvre une connexion vers b1:9000", type: tcp, de: a1, vers: b1, port: 9000}
+      - {id: gros, libelle: "a1 envoie un segment plein vers b1:9000", type: tcp, de: a1, vers: b1, port: 9000, options: {envoi: true}}
+    indices:
+      - "La connexion s'ouvre, mais un segment plein reste bloqué : regarde la taille que chaque lien accepte le long du chemin."
+      - "Un lien plus étroit que les autres est normal ; ce qui ne l'est pas, c'est que l'émetteur n'apprenne jamais qu'il doit réduire. Suis le message qui devrait le prévenir."
+      - "Quel nœud se trouve entre le routeur qui émet ce message et a1, et que font ses règles de ce type de paquet ?"
+    solution:
+      diagnostic: {noeud: fw, cause: icmp}
+      modifications:
+        fw:
+          firewall:
+            - "-A FORWARD -p icmp --icmp-type fragmentation-needed -j ACCEPT"
+            - "-A FORWARD -p icmp -j DROP"
+            - "-A FORWARD -j ACCEPT"
+    erreurs_typiques:
+      - nom: "seul le ping autorisé"
+        modifications: {fw: {firewall: ["-A FORWARD -p icmp --icmp-type echo-request -j ACCEPT", "-A FORWARD -p icmp -j DROP", "-A FORWARD -j ACCEPT"]}}
+        code: MTU_TROU_NOIR
+        objectif: gros
+      - nom: "autorisation placée sous le refus"
+        modifications: {fw: {firewall: ["-A FORWARD -p icmp -j DROP", "-A FORWARD -p icmp --icmp-type fragmentation-needed -j ACCEPT", "-A FORWARD -j ACCEPT"]}}
+        code: MTU_TROU_NOIR
+        objectif: gros
+
+  - id: nat-plein
+    titre: "Le NAT plein"
+    type: calcul
+    types_erreur: [cause-racine]
+    concept: |
+      Une passerelle SNAT distingue les connexions traduites par leur tuple : protocole, adresse et port publics, adresse et port du serveur. Vers un même serveur et un même port, deux connexions ne diffèrent donc que par le port public. Quand tous les ports de la plage sont pris vers cette destination, la passerelle ne peut plus traduire une nouvelle connexion et jette son premier paquet : le client voit des délais dépassés, d'autant plus fréquents que l'heure de pointe approche.
+
+      Une connexion fermée n'est pas libérée tout de suite. Conntrack la garde dans l'état `TIME_WAIT` pendant `net.netfilter.nf_conntrack_tcp_timeout_time_wait` secondes, 120 par défaut, et le tuple reste pris pendant ce temps. Un client qui ouvre et ferme beaucoup de connexions courtes vers une même API remplit donc la plage bien avant d'avoir autant de connexions ouvertes.
+
+      Ce symptôme ne se confond pas avec une table conntrack pleine : `conntrack -C` donne le nombre d'entrées (`-C` : compter les entrées de la table), à comparer avec `net.netfilter.nf_conntrack_max`, et une table pleine fait écrire au noyau « nf_conntrack: table full, dropping packet ».
+    consigne: |
+      À l'heure de pointe, les appels de l'application vers l'API 203.0.113.80:443 échouent par intermittence. Sur la passerelle gw, tu relèves ceci :
+
+      - règle NAT : `-t nat -A POSTROUTING -o eth1 -p tcp -j SNAT --to-source 198.51.100.1:20000-29999` ;
+      - `conntrack -C` : 10 412 ; `sysctl net.netfilter.nf_conntrack_max` : 262 144 ;
+      - `conntrack -L -p tcp --dst 203.0.113.80 --dport 443 | wc -l` : 10 000, dont 9 310 en `TIME_WAIT` (`-L` : lister les entrées ; `-p tcp` : seulement TCP ; `--dst` : adresse de destination d'origine ; `--dport` : port de destination d'origine ; `wc -l` compte les lignes).
+
+      Réponds aux quatre questions.
+    champs:
+      - id: cause
+        libelle: "Quelle est la cause racine ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: table, libelle: "La table conntrack est pleine"}, {valeur: epuisement, libelle: "La plage de ports SNAT est épuisée vers cette destination"}, {valeur: api, libelle: "L'API refuse les connexions"}]
+        indices:
+          DIAGNOSTIC_FAUX: &cause
+            - "Deux limites différentes peuvent être atteintes sur gw : compare chaque compteur relevé à la limite qui lui correspond."
+            - "Le nombre total d'entrées est loin de son maximum ; le nombre d'entrées vers la seule API, lui, est à comparer avec autre chose."
+            - "Combien de connexions la règle NAT permet-elle vers une même adresse et un même port de serveur, et combien y en a-t-il ?"
+          REPONSE_FAUSSE: *cause
+      - id: ports
+        libelle: "Combien de ports compte la plage de la règle ?"
+        question: libre
+        saisie: nombre
+        indices:
+          REPONSE_FAUSSE:
+            - "Une plage compte ses deux bornes."
+            - "Fais la différence entre la borne haute et la borne basse."
+            - "As-tu ajouté la borne de départ à cette différence ?"
+      - id: duree
+        libelle: "Pendant combien de secondes, par défaut, une connexion en TIME_WAIT garde-t-elle son tuple dans conntrack ?"
+        question: libre
+        saisie: nombre
+        indices:
+          REPONSE_FAUSSE:
+            - "La valeur se lit dans un réglage du noyau, cité dans le rappel."
+            - "Il s'agit du délai de l'état TIME_WAIT dans conntrack, pas d'un délai de l'application."
+            - "Relis le nom complet du réglage dans le rappel, et la valeur par défaut qui le suit."
+      - id: remede
+        libelle: "Quelle correction règle le problème sans toucher à l'application ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: max, libelle: "Augmenter nf_conntrack_max"}, {valeur: adresses, libelle: "Donner à --to-source plusieurs adresses publiques ou une plage de ports plus large"}, {valeur: mtu, libelle: "Baisser la MTU de eth1"}]
+        indices:
+          REPONSE_FAUSSE:
+            - "La correction doit agir sur la limite qui est atteinte, pas sur une autre."
+            - "Le nombre de connexions vers une destination est borné par le nombre de couples adresse publique et port disponibles."
+            - "Comment augmenter le nombre de ces couples dans la règle elle-même ?"
+    solution: {cause: epuisement, ports: "10000", duree: "120", remede: adresses}
+    erreurs_typiques:
+      - {nom: "table conntrack crue pleine", reponse: {cause: table}, code: REPONSE_FAUSSE, champ: cause}
+      - {nom: "borne oubliée", reponse: {ports: "9999"}, code: REPONSE_FAUSSE, champ: ports}
+      - {nom: "limite globale relevée au lieu de la plage", reponse: {remede: max}, code: REPONSE_FAUSSE, champ: remede}
+
+  - id: certificat-lundi
+    titre: "Le certificat du lundi"
+    type: panne
+    types_erreur: [tls-chaine]
+    concept: |
+      Un client TLS ne fait confiance qu'aux autorités racines de son magasin. Le serveur doit donc envoyer, avec son certificat, les certificats intermédiaires qui relient ce certificat à une racine. S'il en manque un, le client ne trouve pas l'émetteur du certificat et refuse : curl affiche `SSL certificate problem: unable to get local issuer certificate`, code de sortie 60.
+
+      Les autorités changent parfois d'intermédiaire. Lors d'un renouvellement, le nouveau certificat peut être signé par un autre intermédiaire que l'ancien. Si le serveur continue d'envoyer l'ancien intermédiaire, la chaîne ne se construit plus. Un navigateur qui a déjà vu le bon intermédiaire peut s'en sortir grâce à son cache, alors que curl, un script ou une sonde échouent : « ça marche chez moi » n'est pas une preuve.
+
+      `curl -v` montre la poignée de main TLS et l'erreur de vérification (`-v` : mode bavard, qui affiche les étapes de la connexion). Il faut comparer l'émetteur (issuer) de chaque certificat avec le sujet du suivant.
+    consigne: "Le certificat de www.exemple.test a été renouvelé dimanche. Lundi, curl depuis a1 refuse la connexion, alors que le navigateur de l'administrateur affiche le site. Trouve la cause, puis corrige."
+    topologie:
+      date: "2026-12-07T09:00:00Z"
+      pki:
+        certificates:
+          - {id: racine, subject: "CN=Racine Exemple", ca: true, notBefore: "2020-01-01T00:00:00Z", notAfter: "2040-01-01T00:00:00Z"}
+          - {id: inter-r10, subject: "CN=Exemple R10", issuer: racine, ca: true, notBefore: "2024-01-01T00:00:00Z", notAfter: "2027-06-01T00:00:00Z"}
+          - {id: inter-r11, subject: "CN=Exemple R11", issuer: racine, ca: true, notBefore: "2024-01-01T00:00:00Z", notAfter: "2027-06-01T00:00:00Z"}
+          - {id: www-2026, subject: "CN=www.exemple.test", san: ["DNS:www.exemple.test"], issuer: inter-r11, notBefore: "2026-12-06T00:00:00Z", notAfter: "2027-03-06T00:00:00Z"}
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"], trust: [racine], dns: {hosts: ["10.2.0.10 www.exemple.test"]}}
+        - {id: r1, type: router, x: 260, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}]}
+        - {id: b1, type: server, icone: web, x: 460, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"], services: [{type: https, port: 443, tls: {cert: www-2026, chain: [inter-r10]}}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: b1, champs: [{chemin: services.0.tls.chain, libelle: "Intermédiaires envoyés par b1", type: liste}]}
+    outils: [ping, tcp, getent, curl]
+    diagnostic:
+      noeuds: [a1, r1, b1]
+      causes:
+        - {id: expire, libelle: "Le certificat est expiré"}
+        - {id: nom, libelle: "Le certificat ne couvre pas ce nom"}
+        - {id: chaine, libelle: "La chaîne envoyée ne mène pas à la racine"}
+        - {id: confiance, libelle: "La racine manque dans le magasin du client"}
+    objectifs:
+      - {id: site, libelle: "curl https://www.exemple.test/ répond 200 depuis a1", type: http, de: a1, url: "https://www.exemple.test/", statut: 200}
+    indices:
+      - "Le réseau répond : la connexion TCP aboutit. Lis l'erreur exacte de curl, c'est elle qui dit quelle étape de la vérification échoue."
+      - "La vérification remonte de certificat en émetteur jusqu'à une racine du magasin du client. Note l'émetteur de chaque certificat reçu."
+      - "L'émetteur du certificat du site figure-t-il parmi les certificats que le serveur envoie avec lui ?"
+    solution:
+      diagnostic: {noeud: b1, cause: chaine}
+      modifications: {b1: {services.0.tls.chain: [inter-r11]}}
+    erreurs_typiques:
+      - {nom: "chaîne vidée", modifications: {b1: {services.0.tls.chain: []}}, code: TLS_CHAINE_INCOMPLETE, noeud: b1}
+
+  - id: asymetrie-etat
+    titre: "Asymétrie et état"
+    type: panne
+    types_erreur: [route-manquante-retour, retour-non-autorise]
+    concept: |
+      Un pare-feu à état n'accepte une réponse que s'il a vu la requête : conntrack lie le SYN-ACK au SYN qui l'a précédé. Quand l'aller et le retour passent par deux pare-feu différents, aucun des deux ne voit la connexion entière. Celui du retour reçoit un SYN-ACK sans SYN connu : conntrack le classe `INVALID`, la règle `ESTABLISHED,RELATED` ne le reconnaît pas, et la politique le jette.
+
+      Ce cas apparaît souvent après l'ajout d'un lien : un routeur se met à préférer le nouveau chemin pour une destination, sans que l'autre sens change. `traceroute` dans chaque sens, et `ip route get` sur chaque routeur pour les deux adresses, montrent l'asymétrie. Ouvrir le pare-feu aux paquets `INVALID` masquerait le symptôme et affaiblirait le filtrage ; la correction est de rendre le chemin symétrique.
+    consigne: "Le lien de secours via fw2 a été ajouté hier. Depuis, a1 n'ouvre plus de connexion web vers b1. fw1 reste le chemin principal : les deux sens doivent passer par lui, fw2 ne sert qu'en secours. Trouve la cause racine, puis corrige par le routage : les règles des pare-feu ne se touchent pas."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 200, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 220, y: 200, interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.13.1/30"]}, {name: eth2, addresses: ["10.0.14.1/30"]}], routes: ["10.2.0.0/24 via 10.0.13.2"]}
+        - id: fw1
+          type: firewall
+          x: 400
+          y: 90
+          interfaces: [{name: eth0, addresses: ["10.0.13.2/30"]}, {name: eth1, addresses: ["10.0.23.1/30"]}]
+          routes: ["10.1.0.0/24 via 10.0.13.1", "10.2.0.0/24 via 10.0.23.2"]
+          firewall: &fwetat
+            - "-P FORWARD DROP"
+            - "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+            - "-A FORWARD -s 10.1.0.0/24 -d 10.2.0.0/24 -p tcp --dport 80 -m conntrack --ctstate NEW -j ACCEPT"
+        - id: fw2
+          type: firewall
+          x: 400
+          y: 310
+          interfaces: [{name: eth0, addresses: ["10.0.14.2/30"]}, {name: eth1, addresses: ["10.0.24.1/30"]}]
+          routes: ["10.1.0.0/24 via 10.0.14.1", "10.2.0.0/24 via 10.0.24.2"]
+          firewall: *fwetat
+        - {id: r2, type: router, x: 580, y: 200, interfaces: [{name: eth0, addresses: ["10.0.23.2/30"]}, {name: eth1, addresses: ["10.0.24.2/30"]}, {name: eth2, addresses: ["10.2.0.1/24"]}], routes: ["10.1.0.0/24 via 10.0.24.1"]}
+        - {id: b1, type: server, icone: web, x: 740, y: 200, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"], services: [{type: http, port: 80}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "fw1:eth0"}
+        - {a: "r1:eth2", b: "fw2:eth0"}
+        - {a: "fw1:eth1", b: "r2:eth0"}
+        - {a: "fw2:eth1", b: "r2:eth1"}
+        - {a: "r2:eth2", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [routes]}
+      - {noeud: r2, champs: [routes]}
+    outils: [traceroute, tcp, route, routes, conntrack, compteurs]
+    diagnostic:
+      noeuds: [a1, r1, fw1, fw2, r2, b1]
+      causes:
+        - {id: regle, libelle: "Une règle de pare-feu manque pour le port web"}
+        - {id: asymetrie, libelle: "La réponse revient par un autre chemin que la requête"}
+        - {id: forward, libelle: "Le routage est désactivé"}
+        - {id: service, libelle: "Le service web ne répond pas"}
+    objectifs:
+      - {id: web, libelle: "a1 ouvre une connexion vers b1:80", type: tcp, de: a1, vers: b1, port: 80}
+      - {id: chemin, libelle: "L'aller passe par fw1", type: chemin, de: a1, vers: b1, passe_par: [r1, fw1, r2], options: {proto: tcp, port: 80}}
+    indices:
+      - "Le pare-feu qui jette n'est pas forcément celui qui est en cause : regarde d'abord par où passe chaque sens de la connexion."
+      - "Compare la décision de chaque routeur pour l'adresse d'en face, dans les deux sens : traversent-ils le même pare-feu ?"
+      - "Quel routeur envoie la réponse vers le pare-feu qui n'a jamais vu la requête, et quelle ligne de sa table le décide ?"
+    solution:
+      diagnostic: {noeud: r2, cause: asymetrie}
+      modifications: {r2: {routes: ["10.1.0.0/24 via 10.0.23.1"]}}
+    erreurs_typiques:
+      - nom: "les deux routes inversées : l'asymétrie change seulement de sens"
+        modifications: {r1: {routes: ["10.2.0.0/24 via 10.0.14.2"]}}
+        code: PARE_FEU_POLITIQUE
+        noeud: fw1
+        objectif: web
+      - nom: "chemin rendu symétrique par le lien de secours"
+        modifications: {r1: {routes: ["10.2.0.0/24 via 10.0.14.2"]}, r2: {routes: ["10.1.0.0/24 via 10.0.24.1"]}}
+        code: OBJ_CHEMIN
+        noeud: r1
+        objectif: chemin
+
+  - id: vpc-injoignable
+    titre: "Le VPC injoignable"
+    type: panne
+    types_erreur: [recouvrement, route-manquante-aller]
+    concept: |
+      Dans un cluster Kubernetes, chaque nœud reçoit une partie du réseau des Pods et route ce réseau vers ses Pods locaux ou vers l'overlay. Si ce réseau des Pods recouvre le bloc d'un VPC appairé, le nœud croit que l'adresse de la base de données est celle d'un Pod : il cherche la machine sur son pont local au lieu de l'envoyer au routeur. La requête ARP reste sans réponse, et la base paraît injoignable depuis les Pods alors qu'elle répond aux autres machines.
+
+      Le diagnostic se fait avec `ip route get <adresse de la base>` sur le nœud : la route choisie sort par le pont des Pods au lieu de la passerelle. La vraie correction est de choisir un réseau des Pods qui ne recouvre aucun réseau joint par le cluster. En attendant, une route plus précise vers le bloc du VPC, par la passerelle, l'emporte par la règle du préfixe le plus long.
+    consigne: "Le Pod pod1, sur le nœud node1, doit joindre la base db (TCP 5432) dans le VPC appairé 10.2.0.0/24. La base répond aux autres machines, pas aux Pods. Trouve la cause, puis corrige sur node1. La route du réseau des Pods sert aussi aux Pods des autres nœuds, absents du schéma : garde-la."
+    topologie:
+      nodes:
+        - {id: pod1, x: 60, y: 120, label: pod1, interfaces: [{name: eth0, addresses: ["10.2.5.10/24"]}], routes: ["default via 10.2.5.1"]}
+        - {id: node1, type: router, x: 240, y: 120, interfaces: [{name: cni0, addresses: ["10.2.5.1/24"]}, {name: eth0, addresses: ["10.0.12.1/30"]}], routes: ["10.2.0.0/16 dev cni0", "default via 10.0.12.2"]}
+        - {id: r2, type: router, icone: vpc, x: 420, y: 120, interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}], routes: ["10.2.5.0/24 via 10.0.12.1"]}
+        - {id: db, type: server, x: 600, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"], services: [{type: generic, port: 5432}]}
+      links:
+        - {a: "pod1:eth0", b: "node1:cni0"}
+        - {a: "node1:eth0", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "db:eth0"}
+    modifiable:
+      - {noeud: node1, champs: [routes]}
+    outils: [ping, traceroute, tcp, route, routes, arp]
+    diagnostic:
+      noeuds: [pod1, node1, r2, db]
+      causes:
+        - {id: recouvrement, libelle: "Le réseau des Pods recouvre le bloc du VPC"}
+        - {id: retour, libelle: "Une route retour manque dans le VPC"}
+        - {id: pare-feu, libelle: "Un pare-feu jette le trafic"}
+        - {id: service, libelle: "La base n'écoute pas"}
+    objectifs:
+      - {id: base, libelle: "pod1 ouvre une connexion vers db:5432", type: tcp, de: pod1, vers: db, port: 5432}
+      - {id: ping, libelle: "pod1 joint db (ping)", type: ping, de: pod1, vers: db}
+    indices:
+      - "Suis le premier saut où le paquet ne va pas là où tu l'attends : la décision de chaque nœud pour l'adresse de la base."
+      - "Une route choisie qui sort par une interface sans passerelle veut dire « la destination est sur ce lien » : le nœud cherche alors la machine par ARP sur ce lien."
+      - "Quel bloc de la table de ce nœud contient aussi l'adresse de la base, et comment faire gagner un chemin par la passerelle pour le seul bloc du VPC ?"
+    solution:
+      diagnostic: {noeud: node1, cause: recouvrement}
+      modifications: {node1: {routes: ["10.2.0.0/16 dev cni0", "default via 10.0.12.2", "10.2.0.0/24 via 10.0.12.2"]}}
+    erreurs_typiques:
+      - {nom: "route vers le même bloc que celui des Pods, refusée par le noyau", modifications: {node1: {routes: ["10.2.0.0/16 dev cni0", "default via 10.0.12.2", "10.2.0.0/16 via 10.0.12.2"]}}, code: ARP_SANS_REPONSE, noeud: node1}

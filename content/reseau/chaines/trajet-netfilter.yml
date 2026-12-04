@@ -1,0 +1,166 @@
+id: trajet-netfilter
+titre: "Le trajet d'un paquet dans netfilter"
+resume: "Dans sb-gw, un paquet traverse des crochets (hooks) netfilter dans un ordre fixe : prerouting, puis la décision de routage, puis input s'il est pour la machine ou forward s'il la traverse, et enfin postrouting ; un paquet émis par la machine part d'output. Les chaînes nftables s'accrochent à ces crochets avec une priorité. On suit trois paquets réels : un ping qui transite, un ping reçu par sb-gw, un ping émis par sb-gw."
+verifie: "2026-12-04 ; rejoué dans une copie du labo lab/reseau (netns, noyau Linux 6.8, nftables 1.0.9, nping 7.94, tcpdump) : traces « nft monitor trace », compteurs nft, nstat et ip route get recopiés tels quels ; man nft(8) (Table 6 « Standard priority names », ct state), wiki nftables « Netfilter hooks », documentation du noyau ip-sysctl (rp_filter)."
+colonnes:
+  - {id: entree, titre: "Entrée carte", sous_titre: "le paquet arrive sur une interface"}
+  - {id: prerouting, titre: "prerouting", sous_titre: "tout paquet reçu"}
+  - {id: routage, titre: "Décision de routage", sous_titre: "pour moi ou à transmettre ?"}
+  - {id: local, titre: "input / processus / output", sous_titre: "paquets de la machine elle-même"}
+  - {id: forward, titre: "forward", sous_titre: "paquets qui traversent"}
+  - {id: postrouting, titre: "postrouting", sous_titre: "tout paquet qui sort"}
+  - {id: sortie, titre: "Sortie carte", sous_titre: "le paquet part sur une interface"}
+noeuds:
+  - id: carte_in
+    col: entree
+    type: source
+    titre: "Paquet reçu sur to-r1"
+    sous: "ping de sb-a1 vers 203.0.113.10 (transit)"
+    lignes:
+      - {k: "IP", v: "10.1.0.10 → 203.0.113.10, ttl 63"}
+      - {k: "tcpdump", v: "capture ici, avant netfilter : il voit même ce que le pare-feu jettera"}
+    voir: "sudo ip netns exec sb-gw tcpdump -ni to-r1 icmp"
+    voir_options:
+      - {o: "ip netns exec sb-gw", d: "lance la commande dans le netns de la passerelle sb-gw"}
+      - {o: "-n", d: "pas de résolution de noms"}
+      - {o: "-i to-r1", d: "écoute l'interface de sb-gw côté sb-r1"}
+      - {o: "icmp", d: "filtre : seulement les paquets ICMP"}
+  - id: pre
+    col: prerouting
+    type: geste
+    titre: "Crochet prerouting"
+    sous: "avant toute décision"
+    lignes:
+      - {k: "-300 raw", v: "notrack, marquage de trace (meta nftrace)"}
+      - {k: "-200", v: "conntrack : rattache le paquet à une connexion (ct state)"}
+      - {k: "-150 mangle", v: "modification d'en-têtes, marques"}
+      - {k: "-100 dstnat", v: "DNAT ; dé-traduction des réponses d'une connexion masquée"}
+    voir: "sudo ip netns exec sb-gw nft list hooks"
+    voir_options:
+      - {o: "list hooks", d: "liste, crochet par crochet, les chaînes accrochées et leur priorité ; plus petite priorité = passe en premier"}
+  - id: rpf
+    col: prerouting
+    type: config
+    titre: "Contrôle de la source (rp_filter)"
+    sous: "fait pendant la décision de routage"
+    lignes:
+      - {k: "réglage", v: "net.ipv4.conf.*.rp_filter = 2 dans le labo (souple)"}
+      - {k: "1 strict", v: "la source doit se joindre par l'interface d'arrivée"}
+      - {k: "2 souple", v: "la source doit se joindre par une interface quelconque"}
+    voir: "sudo ip netns exec sb-gw sysctl net.ipv4.conf.all.rp_filter net.ipv4.conf.to-r1.rp_filter"
+    voir_options:
+      - {o: "sysctl", d: "affiche un réglage du noyau ; la valeur appliquée à une interface est le maximum de « all » et de l'interface"}
+  - id: decision
+    col: routage
+    type: geste
+    titre: "Décision de routage"
+    sous: "adresse locale ? sinon, quelle sortie ?"
+    lignes:
+      - {k: "transit", v: "203.0.113.10 dev to-inet : vers forward"}
+      - {k: "local", v: "10.0.13.2 est à sb-gw : vers input"}
+    voir: "sudo ip netns exec sb-gw ip route get 203.0.113.10 from 10.1.0.10 iif to-r1"
+    voir_options:
+      - {o: "route get 203.0.113.10", d: "décision du noyau pour cette destination"}
+      - {o: "from 10.1.0.10 iif to-r1", d: "simule un paquet de cette source arrivé par to-r1 (applique aussi rp_filter)"}
+  - id: input
+    col: local
+    type: geste
+    titre: "Crochet input"
+    sous: "paquet destiné à sb-gw"
+    lignes:
+      - {k: "trace", v: "inet obs c_in packet: iif \"to-r1\" … ip daddr 10.0.13.2"}
+      - {k: "0 filter", v: "le pare-feu de la machine elle-même"}
+  - id: processus
+    col: local
+    type: acteur
+    titre: "Pile locale de sb-gw"
+    sous: "ici, le noyau répond à l'echo request"
+  - id: output
+    col: local
+    type: geste
+    titre: "Crochet output"
+    sous: "paquet émis par sb-gw"
+    lignes:
+      - {k: "trace", v: "inet obs c_out packet: oif \"to-r1\" ip saddr 10.0.13.2 …"}
+      - {k: "avant", v: "le routage du paquet local est déjà fait"}
+  - id: fwd
+    col: forward
+    type: geste
+    titre: "Crochet forward"
+    sous: "seul crochet de filtrage du transit"
+    lignes:
+      - {k: "trace", v: "inet obs c_fwd packet: iif \"to-r1\" oif \"to-inet\" … ip ttl 62"}
+      - {k: "TTL", v: "déjà diminué : 63 en prerouting, 62 ici"}
+    voir: "sudo ip netns exec sb-gw nft monitor trace"
+    voir_options:
+      - {o: "monitor trace", d: "affiche chaque chaîne traversée par les paquets marqués « meta nftrace set 1 », avec le verdict de chaque règle"}
+  - id: post
+    col: postrouting
+    type: geste
+    titre: "Crochet postrouting"
+    sous: "dernier passage avant la carte"
+    lignes:
+      - {k: "0 filter", v: "filtrage de sortie"}
+      - {k: "100 srcnat", v: "masquerade de la table ip nat"}
+      - {k: "nat", v: "la chaîne nat ne voit que le premier paquet d'une connexion ; la suite suit conntrack"}
+    voir: "sudo ip netns exec sb-gw nft list ruleset"
+    voir_options:
+      - {o: "list ruleset", d: "affiche toutes les tables, chaînes et règles de sb-gw"}
+  - id: carte_out
+    col: sortie
+    type: paquet
+    titre: "Paquet émis sur to-inet"
+    sous: "source 203.0.113.1 après masquerade"
+    lignes:
+      - {k: "tcpdump", v: "capture ici, après netfilter : il voit l'adresse déjà traduite"}
+liens:
+  - {de: carte_in, a: pre, type: envoie, etape: 1, label: "tout paquet reçu", recit: "Paquet transité. Le ping de sb-a1 arrive sur to-r1. tcpdump l'a déjà capturé ; netfilter commence au crochet prerouting, où conntrack le rattache à une connexion."}
+  - {de: pre, a: rpf, type: lit, etape: 2, label: "source joignable ?", recit: "Pendant la décision de routage, le noyau vérifie que la source 10.1.0.10 est joignable (rp_filter). Elle l'est, par sb-r1."}
+  - {de: rpf, a: decision, type: declenche, etape: 2, label: "source acceptée", recit: "203.0.113.10 n'est pas une adresse de sb-gw : le paquet est à transmettre, par to-inet."}
+  - {de: decision, a: fwd, type: envoie, etape: 3, label: "à transmettre", recit: "Le paquet passe par forward, et seulement par forward : une règle placée en input ne le verra jamais. La trace le montre avec iif to-r1 et oif to-inet."}
+  - {de: fwd, a: post, type: envoie, etape: 4, label: "accepté", recit: "Après forward, postrouting : le filtrage de sortie, puis la chaîne nat (priorité srcnat) où la règle masquerade remplace la source par 203.0.113.1."}
+  - {de: post, a: carte_out, type: envoie, etape: 5, label: "source 203.0.113.1", recit: "Le paquet quitte sb-gw. tcpdump sur to-inet le voit avec la source traduite. La réponse refera prerouting, où conntrack rétablit la destination 10.1.0.10, puis forward et postrouting, sans repasser par la chaîne nat."}
+  - {de: decision, a: input, type: envoie, etape: 6, label: "pour moi", recit: "Paquet local. sb-r1 pingue 10.0.13.2, une adresse de sb-gw : après prerouting, la décision de routage l'envoie vers input, pas vers forward."}
+  - {de: input, a: processus, type: envoie, etape: 7, label: "livré", recit: "Accepté par input, le paquet est livré à la pile locale, qui prépare l'echo reply."}
+  - {de: processus, a: output, type: cree, etape: 8, label: "réponse émise", recit: "Paquet émis. La réponse de sb-gw ne passe ni par prerouting ni par input : elle naît au crochet output, une fois sa route choisie (oif to-r1)."}
+  - {de: output, a: post, type: envoie, etape: 9, label: "vers la sortie", recit: "Comme tout ce qui sort, le paquet émis traverse postrouting avant la carte. Paquet reçu : prerouting, input. Paquet transité : prerouting, forward, postrouting. Paquet émis : output, postrouting."}
+pannes:
+  - id: regle-input-transit
+    titre: "Une règle placée en input pour filtrer du transit"
+    casse: ["noeud:input"]
+    aval: ["lien:input>processus", "lien:processus>output", "lien:output>post"]
+    symptome: "On voulait bloquer le ping de sb-a1 vers Internet : il passe toujours (« 64 bytes from 203.0.113.10: icmp_seq=1 ttl=62 »). En revanche, le ping de sb-r1 vers 10.0.13.2 échoue (100 % packet loss)."
+    diagnostic: "sudo ip netns exec sb-gw nft list table ip f"
+    diagnostic_options:
+      - {o: "list table ip f", d: "affiche la table de test avec ses compteurs : « icmp type echo-request counter packets 1 bytes 84 drop » en input, compteur qui ne monte qu'avec les pings adressés à sb-gw"}
+    explication: "Le crochet input ne voit que les paquets destinés à la machine. Un paquet qui la traverse passe par forward. La règle doit être écrite dans une chaîne « type filter hook forward »."
+  - id: drop-avant-accept
+    titre: "Un drop placé avant l'accept"
+    casse: ["noeud:fwd"]
+    aval: ["lien:fwd>post", "lien:post>carte_out"]
+    symptome: "ping depuis sb-a1 : « 1 packets transmitted, 0 received, 100% packet loss », alors qu'une règle accepte explicitement 10.1.0.10."
+    diagnostic: "sudo ip netns exec sb-gw nft -a list chain ip f forward"
+    diagnostic_options:
+      - {o: "-a", d: "affiche le numéro (handle) de chaque règle, utile pour en insérer une avant une autre"}
+      - {o: "list chain ip f forward", d: "on lit « ip saddr 10.1.0.0/24 counter packets 1 bytes 84 drop # handle 2 » puis « ip saddr 10.1.0.10 counter packets 0 bytes 0 accept # handle 3 »"}
+    explication: "Les règles d'une chaîne s'évaluent dans l'ordre, et le premier verdict définitif l'emporte. Le drop du /24 attrape le paquet ; l'accept de 10.1.0.10, placé après, n'est jamais atteint (compteur à 0). L'exception doit précéder la règle générale (nft insert … position, ou réécrire l'ordre)."
+  - id: paquet-invalid
+    titre: "Un paquet sans connexion connue est INVALID"
+    casse: ["noeud:fwd"]
+    aval: ["lien:fwd>post", "lien:post>carte_out"]
+    symptome: "Un « echo reply » envoyé sans requête préalable (nping --icmp --icmp-type echo-reply) n'arrive jamais à sb-inet ; le compteur « ct state invalid counter packets 1 bytes 28 drop » de forward augmente."
+    diagnostic: "sudo ip netns exec sb-gw nft list chain ip f forward"
+    diagnostic_options:
+      - {o: "list chain ip f forward", d: "affiche la chaîne et ses compteurs ; la règle « ct state invalid » compte les paquets que conntrack n'a pu rattacher à rien de cohérent"}
+    explication: "En prerouting, conntrack classe chaque paquet : new, established, related ou invalid. Une réponse ICMP sans requête correspondante est invalid, et la règle classique « ct state invalid drop » la jette. À l'inverse, un TCP ACK isolé passe : avec nf_conntrack_tcp_loose = 1 (valeur par défaut), conntrack accepte de prendre une connexion en cours de route."
+  - id: rp-filter-strict
+    titre: "rp_filter strict jette une source qui arrive par la « mauvaise » interface"
+    casse: ["noeud:rpf"]
+    aval: ["lien:rpf>decision", "lien:decision>fwd", "lien:fwd>post", "lien:post>carte_out"]
+    symptome: "Un paquet de source 203.0.113.50 entré par to-r1 disparaît : la trace nft le montre en c_pre, puis plus rien (ni c_fwd ni c_post). Le compteur TcpExtIPReversePathFilter augmente de 1."
+    diagnostic: "sudo ip netns exec sb-gw ip route get 203.0.113.10 from 203.0.113.50 iif to-r1\nsudo ip netns exec sb-gw nstat -az TcpExtIPReversePathFilter"
+    diagnostic_options:
+      - {o: "from 203.0.113.50 iif to-r1", d: "simule le paquet ; avec rp_filter = 1 la réponse est « RTNETLINK answers: Invalid cross-device link »"}
+      - {o: "nstat -az", d: "compteurs du noyau ; -a valeurs absolues, -z montre aussi les zéros"}
+      - {o: "TcpExtIPReversePathFilter", d: "paquets jetés par le contrôle de la source, malgré son nom en « Tcp »"}
+    explication: "En mode strict (all et to-r1 à 1), sb-gw exige que la source soit joignable par l'interface d'arrivée. Or 203.0.113.50 se joint par to-inet : le paquet est jeté pendant la décision de routage, entre prerouting et forward, sans aucune règle nft. En mode souple (2, la valeur du labo), il passe, car une route vers 203.0.113.50 existe. Une route asymétrique légitime produit le même effet que cette usurpation."

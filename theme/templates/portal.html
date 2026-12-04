@@ -1,0 +1,75 @@
+<section class="hero portal-hero">
+  <p class="eyebrow">{{ site.nom }} · site pédagogique</p>
+  <h1>Boucher les trous d'un ingénieur cloud, un terrain après l'autre.</h1>
+  <p class="lead">{{ site.accroche }}</p>
+</section>
+
+<section class="block" aria-labelledby="carte-titre">
+  <h2 id="carte-titre">La carte</h2>
+  <p>Chaque bloc est un onglet. Linux porte tout le reste, le réseau et le stockage relient les machines, Kubernetes orchestre par-dessus, et la sécurité traverse toutes les couches.</p>
+  <div class="stackmap">
+{% for s in summaries %}
+    <a class="sm-block sm-{{ s.id }}{% if s.etat == 'a-venir' %} is-later{% endif %}" href="{{ url('accueil', d=s.id) }}" style="--c:{{ s.accent }};--cd:{{ s.accent_sombre }}">
+      <span class="sm-icon" aria-hidden="true">{{ s.icone }}</span>
+      <span class="sm-name">{{ s.titre }}</span>
+      <span class="sm-state">{% if s.etat == 'a-venir' %}à venir{% elif s.prepa %}en préparation{% else %}{{ s.nq }} questions{% endif %}</span>
+    </a>
+{% endfor %}
+  </div>
+</section>
+
+<section class="block" aria-labelledby="dom-titre">
+  <h2 id="dom-titre">Les domaines</h2>
+  <ul class="dom-cards">
+{% for s in summaries %}
+    <li class="dom-card{% if s.etat == 'a-venir' %} is-later{% endif %}" style="--c:{{ s.accent }};--cd:{{ s.accent_sombre }}">
+      <div class="dc-head">
+        <span class="dc-icon" aria-hidden="true">{{ s.icone }}</span>
+        <h3><a href="{{ url('accueil', d=s.id) }}">{{ s.titre }}</a></h3>
+        <span class="pill">{% if s.etat == 'a-venir' %}à venir{% elif s.prepa %}en préparation{% else %}ouvert{% endif %}</span>
+      </div>
+      <p>{{ s.description }}</p>
+{% if s.etat == 'actif' %}
+      <dl class="dc-stats">
+{% if s.nq %}
+        <div><dt>questions</dt><dd>{{ s.nq }}</dd></div>
+        <div><dt>chapitres</dt><dd>{{ s.nch }}</dd></div>
+{% endif %}
+{% if s.ne %}
+        <div><dt>entretiens</dt><dd>{{ s.ne }}</dd></div>
+{% endif %}
+{% if s.nlabo %}
+        <div><dt>modules labo</dt><dd>{{ s.nlabo }}</dd></div>
+{% endif %}
+{% if s.nchaines %}
+        <div><dt>chaînes</dt><dd>{{ s.nchaines }}</dd></div>
+{% endif %}
+{% if s.nprevus %}
+        <div><dt>chapitres prévus</dt><dd>{{ s.nprevus }}</dd></div>
+{% endif %}
+      </dl>
+{% if s.nq %}
+      <div class="dc-progress" data-progress-dom="{{ s.id }}" data-total="{{ s.nq }}"><span class="bar"><i></i></span><span class="txt">0 acquise sur {{ s.nq }}</span></div>
+{% endif %}
+{% else %}
+      <ul class="dc-prog">
+{% for p in s.programme[:3] %}
+        <li>{{ p }}</li>
+{% endfor %}
+{% if s.programme|length > 3 %}
+        <li class="more">et {{ s.programme|length - 3 }} autres thèmes</li>
+{% endif %}
+      </ul>
+{% endif %}
+      <a class="dc-go" href="{{ url('accueil', d=s.id) }}">{% if s.etat == 'a-venir' %}Voir le programme{% else %}Ouvrir l'onglet {{ s.onglet }}{% endif %} →</a>
+    </li>
+{% endfor %}
+  </ul>
+</section>
+
+<section class="block">
+  <h2>À revoir aujourd'hui, tous domaines confondus</h2>
+  <div class="review" data-kb="review">
+    <p class="empty">Aucune question notée pour l'instant. Dans chaque onglet, note tes réponses : celles à retravailler reviendront ici le bon jour. Tes notes restent dans ce navigateur.</p>
+  </div>
+</section>

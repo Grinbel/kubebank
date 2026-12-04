@@ -1,0 +1,361 @@
+id: dns
+numero: 10
+titre: "DNS de bout en bout"
+resume: "Choisir le bon type d'enregistrement, suivre une résolution récursive, réparer le résolveur d'un client, une délégation et une zone, planifier une migration par les TTL et laisser passer le DNS sur TCP."
+exercices:
+
+  - id: types-enregistrements
+    titre: "Le bon type d'enregistrement"
+    type: calcul
+    types_erreur: [dns-enregistrement]
+    concept: |
+      Une zone DNS est une liste d'enregistrements : un nom, une durée de vie (TTL), une classe (`IN`), un type et une donnée. Le type dit ce que la donnée signifie :
+
+      - `A` : une adresse IPv4 ; `AAAA` : une adresse IPv6 (RFC 3596) ;
+      - `CNAME` : ce nom est un alias d'un autre nom, le nom canonique (RFC 1034) ;
+      - `MX` : le serveur qui reçoit le courrier du domaine, avec une préférence (RFC 5321) ;
+      - `NS` : un serveur qui fait autorité pour la zone, ce qui sert aussi à déléguer une sous-zone ;
+      - `TXT` : du texte libre, utilisé par SPF, DKIM ou les preuves de propriété d'un domaine ;
+      - `PTR` : le nom d'une adresse, dans l'arbre inverse `in-addr.arpa` ;
+      - `SRV` : l'hôte et le port d'un service nommé `_service._proto.domaine` (RFC 2782) ;
+      - `SOA` : l'en-tête de la zone (serveur primaire, contact, numéro de série, minuteries).
+
+      Demander un type qui n'existe pas pour un nom qui existe donne une réponse vide sans erreur, NOERROR sans enregistrement : c'est ce qu'on appelle NODATA.
+    consigne: "Pour chaque besoin, choisis le type d'enregistrement à créer dans la zone lab.test."
+    champs:
+      - {id: v6, libelle: "a) web.lab.test doit aussi être joignable en IPv6", question: libre, saisie: choix, choix: &types [{valeur: A, libelle: A}, {valeur: AAAA, libelle: AAAA}, {valeur: CNAME, libelle: CNAME}, {valeur: MX, libelle: MX}, {valeur: NS, libelle: NS}, {valeur: TXT, libelle: TXT}, {valeur: PTR, libelle: PTR}, {valeur: SRV, libelle: SRV}, {valeur: SOA, libelle: SOA}]}
+      - {id: courrier, libelle: "b) Le courrier pour @lab.test doit arriver sur mail.lab.test", question: libre, saisie: choix, choix: *types}
+      - {id: alias, libelle: "c) www.lab.test doit désigner la même machine que web.lab.test, et suivre ses changements d'adresse", question: libre, saisie: choix, choix: *types}
+      - {id: inverse, libelle: "d) Une recherche inverse sur 10.2.0.10 doit répondre web.lab.test", question: libre, saisie: choix, choix: *types}
+      - {id: preuve, libelle: "e) Un fournisseur demande une chaîne de vérification pour prouver que lab.test est à toi", question: libre, saisie: choix, choix: *types}
+      - {id: delegation, libelle: "f) La sous-zone dev.lab.test est confiée à un autre serveur", question: libre, saisie: choix, choix: *types}
+      - {id: service, libelle: "g) Les clients SIP doivent trouver l'hôte et le port du service SIP sur TCP du domaine", question: libre, saisie: choix, choix: *types}
+    indices:
+      '*':
+        - "Relis le besoin : qu'est-ce que la donnée de l'enregistrement doit contenir, une adresse, un nom, un texte ?"
+        - "Plusieurs types portent un nom en donnée. Ils se distinguent par ce que le client fait de ce nom : le suivre comme alias, y envoyer du courrier, y chercher la zone, y trouver un port."
+        - "Si la donnée est une adresse, de quelle version d'IP s'agit-il ? Si c'est un nom, quel programme va le demander, et pour quoi faire ?"
+    solution: {v6: AAAA, courrier: MX, alias: CNAME, inverse: PTR, preuve: TXT, delegation: NS, service: SRV}
+    erreurs_typiques:
+      - {nom: "A pour une adresse IPv6", reponse: {v6: A}, code: REPONSE_FAUSSE, champ: v6}
+      - {nom: "CNAME vers le serveur de courrier", reponse: {courrier: CNAME}, code: REPONSE_FAUSSE, champ: courrier}
+      - {nom: "adresse recopiée au lieu d'un alias", reponse: {alias: A}, code: REPONSE_FAUSSE, champ: alias}
+      - {nom: "A pour la recherche inverse", reponse: {inverse: A}, code: REPONSE_FAUSSE, champ: inverse}
+      - {nom: "SOA pour la délégation", reponse: {delegation: SOA}, code: REPONSE_FAUSSE, champ: delegation}
+
+  - id: resolution-recursive
+    titre: "Une résolution récursive, pas à pas"
+    type: ordre
+    types_erreur: [dns-delegation]
+    concept: |
+      L'application de a1 appelle la bibliothèque C (glibc), dont la partie DNS est un résolveur minimal, le *stub*. Il envoie une seule requête, avec le drapeau RD (récursion demandée), au serveur de `/etc/resolv.conf`. Ce serveur, le résolveur récursif, fait tout le travail.
+
+      Cache vide, il part de la racine, dont il connaît les adresses par avance (le fichier des indications de racine). Chaque serveur qui ne fait pas autorité pour le nom répond par un **renvoi** : les serveurs NS de la zone plus proche du nom, et leurs adresses (la colle). Le serveur qui fait autorité répond enfin avec le drapeau AA. Le résolveur met chaque réponse en cache pour son TTL et rend le résultat au stub.
+
+      `dig +trace web.lab.test` refait ce chemin depuis la racine et affiche chaque renvoi. L'option `+trace` fait faire l'itération par dig lui-même, sans passer par le résolveur récursif.
+    consigne: "Cache vide, a1 cherche l'adresse de web.lab.test. Range les échanges dans l'ordre où ils se produisent, du premier (en haut) au dernier."
+    elements:
+      - {id: auth, libelle: "Le résolveur interroge un serveur de lab.test", detail: "réponse avec autorité (AA) : l'adresse"}
+      - {id: stub, libelle: "a1 interroge le résolveur de son resolv.conf", detail: "une requête, drapeau RD"}
+      - {id: rend, libelle: "Le résolveur met en cache et répond à a1", detail: "réponse récursive (RA)"}
+      - {id: racine, libelle: "Le résolveur interroge un serveur racine", detail: "renvoi : NS de la zone test et leur colle"}
+      - {id: tld, libelle: "Le résolveur interroge un serveur de la zone test", detail: "renvoi : NS de lab.test et leur colle"}
+    rendu: liste
+    indices:
+      - "Commence par te demander qui pose la toute première question, et à qui."
+      - "Le résolveur descend l'arbre des noms : chaque serveur ne connaît que la zone qu'on lui a confiée et renvoie vers la zone fille."
+      - "Lis le nom de droite à gauche : quelle zone est la plus haute, laquelle vient juste en dessous, et laquelle connaît enfin l'adresse ?"
+    solution: [stub, racine, tld, auth, rend]
+
+  - id: mauvais-serveur
+    titre: "Un client qui interroge le mauvais serveur"
+    type: topologie
+    oracle: true
+    types_erreur: [dns-mauvais-serveur]
+    concept: |
+      `/etc/resolv.conf` dit au stub de la glibc quels serveurs interroger, dans l'ordre (au plus trois lignes `nameserver`). Chaque essai attend `timeout` secondes (5 par défaut), et la liste est parcourue `attempts` fois (2 par défaut) : voir `man 5 resolv.conf`.
+
+      Un serveur qui ne répond pas du tout coûte donc ce délai à chaque essai. Une machine qui existe mais où rien n'écoute sur le port 53 renvoie un ICMP « port unreachable », et l'échec est immédiat. Dans les deux cas, `getent ahostsv4 web.lab.test` ne rend rien et sort avec le code 2 (clé introuvable, voir `man getent`).
+
+      La commande `getent` interroge les bases de nsswitch comme le ferait une application ; `ahostsv4` demande les adresses IPv4 du nom par `getaddrinfo`, donc par `/etc/hosts` puis le DNS.
+    consigne: "a1 ne résout pas web.lab.test. Le serveur DNS du labo écoute sur dns, dans le LAN B. Corrige le resolv.conf de a1."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 140, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"],
+           dns: {nameservers: ["10.2.0.54"]}}
+        - {id: r1, type: router, x: 230, y: 140, interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}]}
+        - {id: sw, type: switch, x: 400, y: 140, ports: [p1, p2, p3]}
+        - {id: dns, type: server, icone: dns, x: 570, y: 50, interfaces: [{name: eth0, addresses: ["10.2.0.53/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: dns, zones: ["$ORIGIN lab.test.\n$TTL 300\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\nns IN A 10.2.0.53\nweb IN A 10.2.0.10\n"]}]}
+        - {id: b1, type: server, icone: web, x: 570, y: 230, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: http, port: 80}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "sw:p1"}
+        - {a: "dns:eth0", b: "sw:p2"}
+        - {a: "b1:eth0", b: "sw:p3"}
+    modifiable:
+      - {noeud: a1, champs: [dns.nameservers]}
+    objectifs:
+      - {id: resolu, libelle: "getent ahostsv4 web.lab.test sur a1 donne l'adresse de b1", type: dns, de: a1, nom: web.lab.test, outil: getent, attendu: ["10.2.0.10"]}
+    envois:
+      - {libelle: "getent ahostsv4 web.lab.test (a1)", op: resolve, de: a1, nom: web.lab.test}
+      - {libelle: "ping a1 → dns", op: ping, de: a1, vers: dns}
+    indices:
+      ARP_SANS_REPONSE:
+        - "La requête DNS ne trouve personne au bout : suis-la jusqu'au dernier nœud qu'elle atteint."
+        - "Le routeur cherche sur le LAN B une machine qui porte l'adresse demandée, et personne ne répond : cette adresse n'existe pas."
+        - "Quelle machine du LAN B fait tourner le serveur de noms, et quelle adresse porte-t-elle ?"
+      PORT_FERME:
+        - "La requête arrive à une machine, mais celle-ci répond qu'aucun programme n'écoute sur le port du DNS."
+        - "Une machine joignable n'est pas forcément un serveur de noms : regarde quels services tournent sur celle que tu as choisie."
+        - "Sur le schéma, quel nœud porte un service DNS ?"
+      '*':
+        - "Lance la résolution et suis la requête DNS saut par saut."
+        - "Le resolv.conf de a1 désigne un serveur : vérifie qu'il existe et qu'il est bien un serveur de noms."
+        - "Quelle adresse porte le nœud du schéma qui sert la zone ?"
+    solution:
+      modifications: {a1: {dns.nameservers: ["10.2.0.53"]}}
+    erreurs_typiques:
+      - {nom: "le serveur web pris pour le serveur de noms", modifications: {a1: {dns.nameservers: ["10.2.0.10"]}}, code: PORT_FERME, noeud: b1}
+      - {nom: "la passerelle prise pour le serveur de noms", modifications: {a1: {dns.nameservers: ["10.1.0.1"]}}, code: PORT_FERME, noeud: r1}
+
+  - id: delegation
+    titre: "Déléguer une sous-zone"
+    type: topologie
+    types_erreur: [dns-delegation]
+    concept: |
+      Une zone parente délègue une sous-zone en publiant, à la coupure, des enregistrements `NS` qui nomment les serveurs de la fille. Le résolveur qui arrive chez le parent reçoit alors un **renvoi** vers ces serveurs au lieu d'un NXDOMAIN.
+
+      Quand le nom d'un serveur NS est lui-même dans la sous-zone déléguée (`ns.dev.lab.test` pour `dev.lab.test`), le résolveur ne peut pas trouver son adresse sans… interroger ce serveur. Le parent doit donc publier aussi son adresse : c'est la **colle** (glue), un enregistrement `A` placé dans la zone parente à côté des NS (RFC 1034 §4.2.1).
+
+      Les NS publiés par le parent doivent être les mêmes que ceux que la zone fille déclare à son apex (RFC 1034 §4.2.2) : sinon les résolveurs reçoivent deux listes différentes selon le serveur qu'ils interrogent.
+
+      Dans un fichier de zone au format BIND, un nom sans point final est relatif à `$ORIGIN` : dans la zone `lab.test.`, `dev` vaut `dev.lab.test.`, et `ns.dev` vaut `ns.dev.lab.test.`.
+    consigne: "res est le résolveur récursif de a1, racine sert la racine, nslab la zone lab.test. nsdev fait autorité pour dev.lab.test, mais personne ne trouve api.dev.lab.test. Corrige la zone lab.test, servie par nslab, pour déléguer la sous-zone à nsdev, sous le nom de serveur que la zone de nsdev se donne elle-même (son NS)."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 260, interfaces: [{name: eth0, addresses: ["10.2.0.20/24"]}], dns: {nameservers: ["10.2.0.53"]}}
+        - {id: sw, type: switch, x: 300, y: 260, ports: [p1, p2, p3, p4, p5]}
+        - {id: res, type: server, icone: dns, label: "res", x: 60, y: 40, interfaces: [{name: eth0, addresses: ["10.2.0.53/24"]}],
+           services: [{type: dns, recursion: true, roots: [{name: racine, ip: "10.2.0.2"}]}]}
+        - {id: racine, type: server, icone: dns, x: 300, y: 30, interfaces: [{name: eth0, addresses: ["10.2.0.2/24"]}],
+           services: [{type: dns, zones: ["$ORIGIN .\n$TTL 3600\n@ IN SOA racine. admin.racine. 1 3600 600 86400 300\n@ IN NS racine.\nracine. IN A 10.2.0.2\nlab.test. IN NS ns.lab.test.\nns.lab.test. IN A 10.2.0.3\n"]}]}
+        - {id: nslab, type: server, icone: dns, label: "nslab", x: 540, y: 40, interfaces: [{name: eth0, addresses: ["10.2.0.3/24"]}],
+           services: [{type: dns, zones: ["$ORIGIN lab.test.\n$TTL 3600\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\nns IN A 10.2.0.3\nweb IN A 10.2.0.10\n"]}]}
+        - {id: nsdev, type: server, icone: dns, label: "nsdev", x: 540, y: 260, interfaces: [{name: eth0, addresses: ["10.2.0.4/24"]}],
+           services: [{type: dns, zones: ["$ORIGIN dev.lab.test.\n$TTL 3600\n@ IN SOA ns.dev.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.dev.lab.test.\nns IN A 10.2.0.4\napi IN A 10.2.0.40\n"]}]}
+      links:
+        - {a: "a1:eth0", b: "sw:p1"}
+        - {a: "res:eth0", b: "sw:p2"}
+        - {a: "racine:eth0", b: "sw:p3"}
+        - {a: "nslab:eth0", b: "sw:p4"}
+        - {a: "nsdev:eth0", b: "sw:p5"}
+    modifiable:
+      - {noeud: nslab, champs: [{chemin: services.0.zones.0, libelle: "Zone lab.test (nslab)", type: zone}]}
+    objectifs:
+      - {id: lint, libelle: "Les zones sont cohérentes", type: lint}
+      - {id: api, libelle: "a1 résout api.dev.lab.test (A)", type: dns, de: a1, nom: api.dev.lab.test, rtype: A, attendu: ["10.2.0.40"]}
+      - {id: ns, libelle: "dev.lab.test est bien déléguée : sa liste NS désigne le serveur de nsdev", type: dns, de: a1, nom: dev.lab.test, rtype: NS, attendu: ["ns.dev.lab.test."]}
+    envois:
+      - {libelle: "dig api.dev.lab.test (a1)", op: dig, de: a1, nom: api.dev.lab.test, rtype: A}
+      - {libelle: "dig +trace api.dev.lab.test (a1)", op: dig, de: a1, nom: api.dev.lab.test, rtype: A, options: {trace: true}}
+    indices:
+      DNS_NXDOMAIN:
+        - "Lance le dig avec suivi depuis la racine : quel serveur répond que le nom n'existe pas ?"
+        - "nslab fait autorité pour lab.test et ne sait rien de la sous-zone : il répond donc qu'elle n'existe pas, au lieu de renvoyer ailleurs."
+        - "Quel type d'enregistrement, placé dans la zone parente, dit « cette sous-zone est servie par un autre serveur » ?"
+      DNS_COLLE_MANQUANTE:
+        - "Le renvoi existe, mais le résolveur ne peut pas contacter le serveur désigné."
+        - "Le nom du serveur de la sous-zone est situé dans cette sous-zone même : pour le trouver, il faudrait déjà pouvoir l'interroger."
+        - "Que doit publier la zone parente, à côté du renvoi, pour casser ce cercle ?"
+      OBJ_LINT:
+        - "Le contrôle des zones signale une incohérence : le souligné rouge te montre où."
+        - "Une délégation dont le serveur est nommé dans la sous-zone a besoin d'un complément dans la zone parente."
+        - "Quel enregistrement manque à côté de la ligne de délégation ?"
+      DNS_CACHE_PERIME:
+        - "La sous-zone se résout, mais sa liste de serveurs ne correspond pas à celle que nsdev publie."
+        - "Compare le nom de serveur de ta ligne de délégation avec le NS écrit à l'apex de la zone de nsdev."
+        - "La délégation doit nommer exactement le serveur que la zone fille déclare, colle comprise."
+      DNS_SERVFAIL:
+        - "Le résolveur abandonne : il a reçu un renvoi, mais n'arrive pas à trouver l'adresse du serveur désigné."
+        - "Regarde le nom complet que ta ligne de délégation désigne une fois $ORIGIN appliqué : un nom sans point final reçoit le suffixe de la zone."
+        - "Un nom complet s'écrit avec un point final ; un nom relatif, sans le domaine de la zone."
+      DNS_SERVEUR_INJOIGNABLE:
+        - "Le renvoi et la colle existent, mais personne ne répond à l'adresse donnée par la colle."
+        - "La colle doit porter l'adresse de la machine qui sert la sous-zone, pas celle d'un nom de la sous-zone."
+        - "Quelle adresse porte le nœud nsdev sur le schéma ?"
+      DNS_DELEGATION_BOITEUSE:
+        - "Le renvoi mène à un serveur qui ne fait pas autorité pour la sous-zone."
+        - "La colle donne une adresse : c'est elle que le résolveur contacte. Vérifie à quelle machine elle correspond."
+        - "Quelle machine du schéma porte vraiment la zone dev.lab.test ?"
+      DNS_MAUVAISE_REPONSE:
+        - "Le nom se résout peut-être, mais la sous-zone n'est pas déléguée : sa liste de serveurs est vide."
+        - "Écrire l'adresse du nom dans la zone parente contourne la délégation au lieu de la faire."
+        - "Que doit contenir la zone parente pour que la sous-zone, tous ses noms compris, soit servie par nsdev ?"
+      '*':
+        - "Lance le dig avec suivi et regarde à quelle étape la descente s'arrête."
+        - "Chaque zone renvoie vers ses filles par des enregistrements de serveur."
+        - "Que doit savoir la zone parente pour renvoyer vers la fille ?"
+    solution:
+      modifications:
+        nslab:
+          services.0.zones.0: "$ORIGIN lab.test.\n$TTL 3600\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\nns IN A 10.2.0.3\nweb IN A 10.2.0.10\ndev IN NS ns.dev\nns.dev IN A 10.2.0.4\n"
+    erreurs_typiques:
+      - nom: "délégation sans colle"
+        modifications: {nslab: {services.0.zones.0: "$ORIGIN lab.test.\n$TTL 3600\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\nns IN A 10.2.0.3\nweb IN A 10.2.0.10\ndev IN NS ns.dev\n"}}
+        code: OBJ_LINT
+        objectif: lint
+      - nom: "colle vers le serveur parent"
+        modifications: {nslab: {services.0.zones.0: "$ORIGIN lab.test.\n$TTL 3600\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\nns IN A 10.2.0.3\nweb IN A 10.2.0.10\ndev IN NS ns.dev\nns.dev IN A 10.2.0.3\n"}}
+        code: DNS_DELEGATION_BOITEUSE
+        objectif: api
+      - nom: "serveur nommé autrement que dans la zone fille"
+        modifications: {nslab: {services.0.zones.0: "$ORIGIN lab.test.\n$TTL 3600\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\nns IN A 10.2.0.3\nweb IN A 10.2.0.10\ndev IN NS nsdev\nnsdev IN A 10.2.0.4\n"}}
+        code: DNS_CACHE_PERIME
+        objectif: ns
+      - nom: "nom complet sans point final"
+        modifications: {nslab: {services.0.zones.0: "$ORIGIN lab.test.\n$TTL 3600\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\nns IN A 10.2.0.3\nweb IN A 10.2.0.10\ndev IN NS ns.dev.lab.test\nns.dev IN A 10.2.0.4\n"}}
+        code: DNS_SERVFAIL
+        objectif: api
+      - nom: "adresse posée dans le parent au lieu de déléguer"
+        modifications: {nslab: {services.0.zones.0: "$ORIGIN lab.test.\n$TTL 3600\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\nns IN A 10.2.0.3\nweb IN A 10.2.0.10\napi.dev IN A 10.2.0.40\n"}}
+        code: DNS_MAUVAISE_REPONSE
+        objectif: ns
+
+  - id: cname-apex
+    titre: "Un CNAME à l'apex"
+    type: topologie
+    types_erreur: [dns-enregistrement]
+    concept: |
+      Un nom qui porte un `CNAME` ne peut porter **aucune autre donnée** : il est entièrement un alias (RFC 1034 §3.6.2, rappelé par la RFC 1912 §2.4). Or l'apex d'une zone, son nom même (`@`, ici `lab.test.`), porte toujours le `SOA` et les `NS`. Un CNAME à l'apex est donc interdit, et BIND refuse de charger une telle zone (`named-checkzone` signale « CNAME and other data ») : le serveur répond alors SERVFAIL pour tous les noms de la zone, y compris ceux qui étaient justes.
+
+      À l'apex, on pose directement les enregistrements `A` (et `AAAA`). Les alias se mettent sur des noms sous l'apex, comme `www`.
+    consigne: "La zone lab.test donne à son apex un alias vers web. Corrige-la pour qu'elle soit valide et que lab.test se résolve vers la même adresse que web.lab.test."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.20/24"]}], dns: {nameservers: ["10.2.0.53"]}}
+        - {id: dns, type: server, icone: dns, x: 300, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.53/24"]}],
+           services: [{type: dns, zones: ["$ORIGIN lab.test.\n$TTL 300\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\n@ IN CNAME web.lab.test.\nns IN A 10.2.0.53\nweb IN A 10.2.0.10\n"]}]}
+      links:
+        - {a: "a1:eth0", b: "dns:eth0"}
+    modifiable:
+      - {noeud: dns, champs: [{chemin: services.0.zones.0, libelle: "Zone lab.test", type: zone}]}
+    objectifs:
+      - {id: apex, libelle: "a1 résout lab.test (A) vers l'adresse de web", type: dns, de: a1, nom: lab.test, rtype: A, attendu: ["10.2.0.10"]}
+      - {id: lint, libelle: "La zone est valide", type: lint}
+    envois:
+      - {libelle: "dig lab.test (a1)", op: dig, de: a1, nom: lab.test, rtype: A}
+    indices:
+      DNS_SERVFAIL:
+        - "dns répond SERVFAIL pour tout nom de lab.test : il n'a pas pu charger la zone. Le souligné rouge montre la ligne en cause."
+        - "Un alias ne peut pas partager son nom avec d'autres enregistrements, et l'apex en porte forcément d'autres (SOA, NS) : BIND refuse alors toute la zone."
+        - "Quel type d'enregistrement donne directement une adresse, sans passer par un autre nom ?"
+      OBJ_LINT:
+        - "La zone est refusée : le souligné rouge montre le nom en cause."
+        - "Un alias ne peut pas partager son nom avec d'autres enregistrements, et l'apex en porte forcément d'autres."
+        - "Quel type d'enregistrement donne directement une adresse, sans passer par un autre nom ?"
+      DNS_NODATA:
+        - "Le nom lab.test existe, mais il ne porte plus d'adresse."
+        - "En retirant l'alias, il faut le remplacer par quelque chose qui donne l'adresse."
+        - "Quel enregistrement poser sur l'apex pour qu'il rende la même adresse que web ?"
+      '*':
+        - "Lance le dig et regarde ce que la zone répond pour son apex."
+        - "Relis les enregistrements que porte l'apex."
+        - "Lesquels peuvent cohabiter sur un même nom ?"
+    solution:
+      modifications:
+        dns:
+          services.0.zones.0: "$ORIGIN lab.test.\n$TTL 300\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\n@ IN A 10.2.0.10\nns IN A 10.2.0.53\nweb IN A 10.2.0.10\n"
+    erreurs_typiques:
+      - nom: "adresse ajoutée sans retirer l'alias"
+        modifications: {dns: {services.0.zones.0: "$ORIGIN lab.test.\n$TTL 300\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\n@ IN CNAME web.lab.test.\n@ IN A 10.2.0.10\nns IN A 10.2.0.53\nweb IN A 10.2.0.10\n"}}
+        code: DNS_SERVFAIL
+        noeud: dns
+        objectif: apex
+      - nom: "alias déplacé sur www, apex sans adresse"
+        modifications: {dns: {services.0.zones.0: "$ORIGIN lab.test.\n$TTL 300\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\nwww IN CNAME web.lab.test.\nns IN A 10.2.0.53\nweb IN A 10.2.0.10\n"}}
+        code: DNS_NODATA
+        objectif: apex
+
+  - id: ttl-migration
+    titre: "Migrer une adresse avec les TTL"
+    type: calcul
+    types_erreur: [dns-cache-ttl]
+    concept: |
+      Un résolveur garde une réponse en cache pendant le TTL qu'elle porte, puis redemande (RFC 1035 §3.2.1, RFC 2181 §8). Tant que l'entrée n'a pas expiré, il sert l'ancienne valeur, même si la zone a changé.
+
+      Pour changer l'adresse de web.lab.test sans attendre une journée, on procède en trois temps. D'abord on baisse le TTL, longtemps avant la bascule. Ensuite on change l'adresse le jour J. Enfin on remonte le TTL une fois la bascule confirmée. La baisse ne prend effet partout qu'après expiration des entrées déjà en cache, qui portent encore l'ancien TTL.
+
+      Ce calcul suppose des résolveurs qui respectent le TTL. Certains imposent un TTL minimal ou gardent une réponse périmée quand le serveur d'autorité ne répond pas (RFC 8767) : c'est pourquoi on parle de la grande majorité des clients, pas de tous.
+    consigne: "web.lab.test a un TTL de 86400 s. Tu dois changer son adresse et vouloir que la nouvelle adresse soit vue au plus une heure après la bascule."
+    champs:
+      - {id: ttl_max, libelle: "a) TTL maximal, en secondes, à poser avant la bascule", question: libre, saisie: nombre, aide: "nombre seul"}
+      - {id: avance, libelle: "b) Au plus tard combien d'heures avant la bascule faut-il baisser le TTL ?", question: libre, saisie: nombre, aide: "nombre seul"}
+      - {id: pire, libelle: "c) TTL baissé à 300 s : au pire, combien de secondes un cache sert-il encore l'ancienne adresse après la bascule ?", question: libre, saisie: nombre, aide: "nombre seul"}
+    indices:
+      '*':
+        - "Un cache garde une réponse exactement le temps du TTL qu'elle portait quand il l'a reçue, ni plus ni moins."
+        - "Un cache qui a reçu la réponse juste avant un changement la garde encore pendant tout son TTL : c'est le pire cas."
+        - "Pour ce champ, quel TTL portait la réponse que le cache a reçue juste avant le changement : l'ancien ou le nouveau ?"
+    solution: {ttl_max: "3600", avance: "24", pire: "300"}
+    erreurs_typiques:
+      - {nom: "TTL donné en minutes", reponse: {ttl_max: "60"}, code: REPONSE_FAUSSE, champ: ttl_max}
+      - {nom: "baisse faite une heure avant seulement", reponse: {avance: "1"}, code: REPONSE_FAUSSE, champ: avance}
+      - {nom: "ancien TTL pris pour le pire cas", reponse: {pire: "86400"}, code: REPONSE_FAUSSE, champ: pire}
+
+  - id: dns-tcp
+    titre: "Le DNS passe aussi par TCP"
+    type: topologie
+    types_erreur: [mauvais-protocole]
+    concept: |
+      Le DNS utilise UDP pour les petites réponses. Quand une réponse ne tient pas dans le datagramme, le serveur la tronque et pose le drapeau TC ; le client doit alors reposer la même question sur **TCP**, port 53. Les transferts de zone (AXFR) passent aussi par TCP. Depuis la RFC 7766, tout serveur et tout client DNS doivent savoir utiliser TCP.
+
+      Un pare-feu qui n'ouvre que UDP 53 casse donc les grosses réponses (DNSSEC, nombreux enregistrements TXT) : le client reçoit la réponse tronquée, retente en TCP, et sa connexion est jetée.
+
+      Le simulateur n'envoie pas de réponse tronquée : il montre ici directement la connexion TCP 53 que ferait le client, et l'exercice vérifie qu'elle passe.
+    consigne: "fw ne laisse passer que l'UDP 53 de a1 vers dns. Ajoute ce qu'il faut pour que les réponses tronquées puissent être reprises sur TCP, sans ouvrir les autres services de dns."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"], dns: {nameservers: ["10.2.0.53"]}}
+        - {id: fw, type: firewall, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -p udp --dport 53 -j ACCEPT"]}
+        - {id: dns, type: server, icone: dns, x: 460, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.53/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: dns, zones: ["$ORIGIN lab.test.\n$TTL 300\n@ IN SOA ns.lab.test. admin.lab.test. 1 3600 600 86400 300\n@ IN NS ns.lab.test.\nns IN A 10.2.0.53\nweb IN A 10.2.0.10\n"]}, {type: generic, port: 22, name: ssh}, {type: generic, port: 953, name: rndc}]}
+      links:
+        - {a: "a1:eth0", b: "fw:eth0"}
+        - {a: "fw:eth1", b: "dns:eth0"}
+    modifiable:
+      - {noeud: fw, champs: [firewall]}
+    objectifs:
+      - {id: udp, libelle: "a1 interroge toujours dns en UDP 53", type: udp, de: a1, vers: dns, port: 53}
+      - {id: tcp, libelle: "a1 ouvre une connexion TCP vers dns, port 53", type: tcp, de: a1, vers: dns, port: 53}
+      - {id: ssh, libelle: "le port 22 de dns reste fermé à a1", type: tcp, de: a1, vers: dns, port: 22, attendu: false}
+      - {id: rndc, libelle: "le port 953 de dns (canal de contrôle rndc) reste fermé à a1", type: tcp, de: a1, vers: dns, port: 953, attendu: false}
+    envois:
+      - {libelle: "dig web.lab.test (a1, UDP)", op: dig, de: a1, nom: web.lab.test, rtype: A}
+      - {libelle: "TCP a1 → dns:53", op: tcp, de: a1, vers: dns, port: 53}
+    indices:
+      PARE_FEU_POLITIQUE:
+        - "La connexion est jetée par la politique d'une chaîne de fw : aucune règle ne l'a acceptée."
+        - "La règle existante ne vise qu'un protocole de transport. Regarde aussi dans quelle chaîne et dans quel sens tu as écrit la tienne."
+        - "Le paquet qui doit passer va de a1 vers dns, traverse fw, et vise le port du DNS : quel protocole porte-t-il ?"
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "Ta règle laisse passer plus que le DNS : un autre service de dns est maintenant joignable."
+        - "Une règle sans protocole ni port accepte tout le trafic qui traverse fw ; en fermer un seul port à la main ne ferme pas les autres."
+        - "Comment restreindre ta règle au seul service dont le client a besoin ?"
+      '*':
+        - "Envoie la connexion TCP et suis-la jusqu'à l'endroit où elle s'arrête."
+        - "Compare la règle existante et le paquet qui est jeté."
+        - "Qu'est-ce qui distingue ce paquet de celui que la règle accepte déjà ?"
+    solution:
+      modifications:
+        fw:
+          firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -p udp --dport 53 -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -p tcp --dport 53 -j ACCEPT"]
+    erreurs_typiques:
+      - {nom: "port source au lieu du port destination", modifications: {fw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -p udp --dport 53 -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -p tcp --sport 53 -j ACCEPT"]}}, code: PARE_FEU_POLITIQUE, noeud: fw, objectif: tcp}
+      - {nom: "règle écrite dans INPUT", modifications: {fw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -p udp --dport 53 -j ACCEPT", "-A INPUT -p tcp --dport 53 -j ACCEPT"]}}, code: PARE_FEU_POLITIQUE, noeud: fw, objectif: tcp}
+      - {nom: "interfaces inversées", modifications: {fw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -p udp --dport 53 -j ACCEPT", "-A FORWARD -i eth1 -o eth0 -p tcp --dport 53 -j ACCEPT"]}}, code: PARE_FEU_POLITIQUE, noeud: fw, objectif: tcp}
+      - {nom: "SSH fermé, tout le reste ouvert", modifications: {fw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -p udp --dport 53 -j ACCEPT", "-A FORWARD -p tcp --dport 22 -j DROP", "-A FORWARD -i eth0 -o eth1 -j ACCEPT"]}}, code: OBJ_DEVRAIT_ETRE_BLOQUE, objectif: rndc}
+      - {nom: "tout le transit ouvert", modifications: {fw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -p udp --dport 53 -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -j ACCEPT"]}}, code: OBJ_DEVRAIT_ETRE_BLOQUE, noeud: fw, objectif: ssh}

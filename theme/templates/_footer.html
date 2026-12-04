@@ -1,8 +1,14 @@
 <footer class="foot">
   <div class="foot-in">
-    <span>kubebank · {{ questions|length }} questions</span>
-    <span>rejoué sur Kubernetes {{ book.k8s }} (kind {{ book.kind }})</span>
+{% if dom and questions %}
+    <span>{{ site.nom }} · {{ dom.titre }} · {{ questions|length }} questions</span>
+{% if dom.k8s %}
+    <span>rejoué sur Kubernetes {{ dom.k8s }} (kind {{ dom.kind }})</span>
+{% endif %}
+{% else %}
+    <span>{{ site.nom }} · {{ domains|length }} domaines</span>
+{% endif %}
     <span>mis à jour le {{ today }}</span>
-    <a href="{{ book.depot }}">source sur GitHub</a>
+    <a href="{{ site.depot }}">source sur GitHub</a>
   </div>
 </footer>

@@ -12,7 +12,7 @@
     </ul>
   </div>
   <div class="ch-tools">
-    <span data-progress-long="{{ ch.page }}" data-total="{{ ch.questions|length }}">{{ ch.questions|length }} questions, de la plus simple à la plus dure</span>
+    <span data-progress-long="{{ pkey(ch.page) }}" data-total="{{ ch.questions|length }}">{{ ch.questions|length }} questions, de la plus simple à la plus dure</span>
     <button type="button" class="btn" data-open-all>Tout déplier</button>
   </div>
 </header>

@@ -1,0 +1,375 @@
+id: cloud-vpc
+numero: 13
+titre: "Réseau cloud : VPC, groupes de sécurité, ACL, passerelle NAT"
+resume: "Faire entrer et sortir le trafic d'un VPC : table de routage, passerelle Internet, passerelle NAT, groupe de sécurité à état, ACL sans état, appairage, points de terminaison, et leur équivalent Linux."
+exercices:
+
+  - id: sous-reseau-public
+    titre: "Le sous-réseau public"
+    type: cloud
+    types_erreur: [route-igw]
+    concept: |
+      Un VPC (Virtual Private Cloud) est un réseau privé que tu découpes en sous-réseaux. Chaque sous-réseau est associé à une table de routage. Cette table contient toujours la route `local`, qui couvre le bloc du VPC entier et permet aux instances de se joindre entre elles.
+
+      Pour parler à Internet, il faut une passerelle Internet (IGW, Internet Gateway) attachée au VPC, et une route qui envoie vers elle tout ce qui n'est pas local. La passerelle traduit l'adresse privée de l'instance en son adresse publique, une pour une, à l'aller comme au retour.
+
+      Le mot « public » ne vient pas de l'instance : un sous-réseau est public parce que sa table mène à une passerelle Internet. Une instance qui a une adresse publique dans un sous-réseau sans cette route reste injoignable, parce que ses réponses ne trouvent pas la sortie.
+    consigne: "L'instance web a une adresse publique, son groupe de sécurité autorise le port 443, et pourtant Internet ne la joint pas. Corrige la table de routage rt-pub."
+    modele:
+      vpcs: [{id: vpc-1, cidr: "10.0.0.0/16"}]
+      igws: [{id: igw-1, vpc: vpc-1}]
+      subnets: [{id: sn-pub, vpc: vpc-1, cidr: "10.0.1.0/24", routeTable: rt-pub}]
+      routeTables: [{id: rt-pub, routes: []}]
+      securityGroups: [{id: sg-web, inbound: [{proto: tcp, ports: "443", source: "0.0.0.0/0"}]}]
+      instances: [{id: web, subnet: sn-pub, ip: "10.0.1.10", publicIp: "198.51.100.10", securityGroups: [sg-web], services: [{proto: tcp, port: 443}]}]
+    modifiable:
+      - {objet: rt-pub, champs: [{chemin: routes, libelle: "Routes de rt-pub (la route local est implicite)", type: table, colonnes: [destination, target]}]}
+    objectifs:
+      - {id: entrant, libelle: "Internet joint web en HTTPS", type: cloud, flux: {from: internet, to: web, proto: tcp, port: 443}, attendu: true}
+      - {id: sortant, libelle: "web sort vers Internet en HTTPS", type: cloud, flux: {from: web, to: internet, proto: tcp, port: 443}, attendu: true}
+    indices:
+      RT_PAS_DE_ROUTE:
+        - "L'aller arrive jusqu'à web ; c'est la réponse qui ne repart pas. Regarde la table de routage du sous-réseau."
+        - "La table de rt-pub ne connaît que le bloc du VPC : pour toute autre destination, elle n'a aucune route."
+        - "Quelle destination couvre toutes les adresses d'Internet, et quelle ressource du VPC sait les atteindre ?"
+      RETOUR_ASYMETRIQUE:
+        - "Une route existe, mais la réponse ne sort pas par la passerelle qui a traduit l'aller."
+        - "La cible de ta route doit être la passerelle Internet attachée à ce VPC, celle qui connaît la traduction de l'adresse publique."
+        - "Compare l'identifiant écrit dans la colonne target avec celui des passerelles du modèle."
+      '*':
+        - "Suis le paquet : passerelle Internet, ACL, groupe de sécurité, instance, puis la réponse par la table de routage."
+        - "La table d'un sous-réseau choisit la route au préfixe le plus long ; la route local gagne pour le bloc du VPC."
+        - "Pour une adresse hors du VPC, quelle ligne de la table s'applique, et vers quelle cible ?"
+    solution:
+      modifications: {rt-pub: {routes: [{destination: "0.0.0.0/0", target: igw-1}]}}
+    erreurs_typiques:
+      - {nom: "identifiant de passerelle mal recopié", modifications: {rt-pub: {routes: [{destination: "0.0.0.0/0", target: igw-2}]}}, code: RETOUR_ASYMETRIQUE, noeud: sn-pub}
+      - {nom: "route vers la passerelle pour le seul bloc du VPC", modifications: {rt-pub: {routes: [{destination: "10.0.0.0/16", target: igw-1}]}}, code: RT_PAS_DE_ROUTE, noeud: sn-pub}
+
+  - id: instance-privee-sort
+    titre: "L'instance privée qui sort"
+    type: cloud
+    types_erreur: [nat-gw-sous-reseau]
+    concept: |
+      Une instance sans adresse publique ne peut pas passer seule par la passerelle Internet : celle-ci ne traduit que les instances qui ont une adresse publique. Pour la laisser sortir sans la rendre joignable, on passe par une passerelle NAT (NAT Gateway).
+
+      La passerelle NAT remplace l'adresse source privée par sa propre adresse publique, puis envoie le paquet vers Internet. Elle doit donc elle-même pouvoir sortir : on la place dans un sous-réseau public, dont la table mène à la passerelle Internet. Le sous-réseau privé, lui, envoie son trafic vers Internet à la passerelle NAT.
+
+      Elle n'accepte aucune connexion entrante : seules les réponses aux connexions ouvertes de l'intérieur reviennent.
+    consigne: "L'instance app, dans le sous-réseau privé, doit télécharger ses mises à jour en HTTPS sans recevoir d'adresse publique. Les deux tables de routage sont modifiables, mais l'erreur peut se trouver ailleurs : corrige ce qui empêche app de sortir, en touchant le moins de choses possible."
+    modele:
+      vpcs: [{id: vpc-1, cidr: "10.0.0.0/16"}]
+      igws: [{id: igw-1, vpc: vpc-1}]
+      subnets:
+        - {id: sn-pub, vpc: vpc-1, cidr: "10.0.1.0/24", routeTable: rt-pub}
+        - {id: sn-priv, vpc: vpc-1, cidr: "10.0.2.0/24", routeTable: rt-priv}
+      routeTables:
+        - {id: rt-pub, routes: [{destination: "0.0.0.0/0", target: igw-1}]}
+        - {id: rt-priv, routes: [{destination: "0.0.0.0/0", target: nat-1}]}
+      natGateways: [{id: nat-1, subnet: sn-priv, ip: "10.0.2.5", publicIp: "198.51.100.99"}]
+      securityGroups: [{id: sg-app, inbound: []}]
+      instances: [{id: app, subnet: sn-priv, ip: "10.0.2.20", securityGroups: [sg-app], services: []}]
+    modifiable:
+      - {objet: nat-1, champs: [{chemin: subnet, libelle: "Sous-réseau de nat-1", type: texte}, {chemin: ip, libelle: "Adresse privée de nat-1", type: texte}]}
+      - {objet: rt-priv, champs: [{chemin: routes, libelle: "Routes de rt-priv", type: table, colonnes: [destination, target]}]}
+      - {objet: rt-pub, champs: [{chemin: routes, libelle: "Routes de rt-pub", type: table, colonnes: [destination, target]}]}
+    objectifs:
+      - {id: maj, libelle: "app joint Internet en HTTPS", type: cloud, flux: {from: app, to: internet, proto: tcp, port: 443}, attendu: true}
+      - {id: entrant, libelle: "Internet ne peut pas ouvrir de connexion vers la passerelle NAT", type: cloud, flux: {from: internet, to: "198.51.100.99", proto: tcp, port: 443}, attendu: false}
+    indices:
+      NATGW_SANS_SORTIE:
+        - "Le paquet arrive bien à la passerelle NAT ; c'est elle qui ne trouve pas la sortie."
+        - "Une passerelle NAT suit la table de routage du sous-réseau où elle est placée, pas celle de l'instance qui l'utilise."
+        - "Dans quel sous-réseau la table mène-t-elle à la passerelle Internet, et la passerelle NAT y est-elle ?"
+      IGW_SANS_IP_PUBLIQUE:
+        - "Le sous-réseau privé envoie maintenant son trafic directement à la passerelle Internet."
+        - "La passerelle Internet ne traduit que les instances qui ont une adresse publique, et app n'en a pas."
+        - "Quel intermédiaire sait prêter son adresse publique à une instance privée, et quelle table doit le viser ?"
+      CONFIG_CLOUD:
+        - "Une des ressources que tu as modifiées ne correspond plus au modèle."
+        - "Vérifie que le sous-réseau nommé existe et que l'adresse de la passerelle tombe dans son bloc."
+        - "L'adresse privée d'une passerelle doit appartenir au sous-réseau où tu la places, hors des adresses réservées."
+      CLOUD_ADRESSE_RESERVEE:
+        - "La passerelle NAT n'a pas pu être créée : son adresse privée fait partie de celles que le fournisseur garde pour lui."
+        - "Dans chaque sous-réseau, AWS réserve les quatre premières adresses et la dernière (réseau, routeur du VPC, DNS, usage futur, diffusion)."
+        - "Quelle adresse du bloc public reste libre pour la passerelle, hors de ces cinq-là ?"
+      '*':
+        - "Suis la sortie de app : table du sous-réseau privé, passerelle NAT, table du sous-réseau de la passerelle, passerelle Internet."
+        - "Chaque sous-réseau a sa table ; la passerelle NAT dépend de celle de son propre sous-réseau."
+        - "Quelle table mène à la passerelle Internet, et la passerelle NAT y est-elle soumise ?"
+    solution:
+      modifications: {nat-1: {subnet: sn-pub, ip: "10.0.1.5"}}
+    erreurs_typiques:
+      - {nom: "sous-réseau privé envoyé directement à la passerelle Internet", modifications: {rt-priv: {routes: [{destination: "0.0.0.0/0", target: igw-1}]}}, code: IGW_SANS_IP_PUBLIQUE, noeud: app}
+      - {nom: "table publique dirigée vers la passerelle NAT", modifications: {rt-pub: {routes: [{destination: "0.0.0.0/0", target: nat-1}]}}, code: NATGW_SANS_SORTIE, noeud: nat-1}
+      - {nom: "passerelle déplacée sans changer son adresse", modifications: {nat-1: {subnet: sn-pub, ip: "10.0.2.5"}}, code: CONFIG_CLOUD, noeud: nat-1}
+      - {nom: "adresse réservée par le fournisseur", modifications: {nat-1: {subnet: sn-pub, ip: "10.0.1.2"}}, code: CLOUD_ADRESSE_RESERVEE, noeud: nat-1}
+
+  - id: groupe-securite
+    titre: "Le groupe de sécurité"
+    type: cloud
+    types_erreur: [sg-entrant, regle-trop-large]
+    concept: |
+      Un groupe de sécurité (security group) est un pare-feu attaché à l'instance elle-même. Il ne contient que des règles d'autorisation : tout ce qu'aucune règle n'autorise est refusé, et les règles s'additionnent. Il a un état : quand une connexion entrante est autorisée, sa réponse sort sans règle supplémentaire.
+
+      La source d'une règle est soit un bloc d'adresses, soit un autre groupe de sécurité. Viser un groupe veut dire « toute instance qui porte ce groupe », quelle que soit son adresse. C'est la façon propre de dire « seulement le répartiteur de charge » : la règle reste juste même si le répartiteur change d'adresse ou se multiplie.
+
+      Ouvrir à 0.0.0.0/0 ou au bloc d'un sous-réseau entier fonctionne, mais laisse entrer bien plus que prévu : c'est l'erreur de la règle trop large.
+    consigne: "Le serveur web écoute sur 443 dans le sous-réseau privé. Son groupe sg-web n'a aucune règle entrante. Ouvre le port 443 au répartiteur lb, et à lui seul : le bastion, dans le même sous-réseau que lb, ne doit pas joindre web sur ce port. N'ouvre aucun autre port : sshd écoute aussi sur web."
+    modele:
+      vpcs: [{id: vpc-1, cidr: "10.0.0.0/16"}]
+      igws: [{id: igw-1, vpc: vpc-1}]
+      subnets:
+        - {id: sn-pub, vpc: vpc-1, cidr: "10.0.1.0/24", routeTable: rt-pub}
+        - {id: sn-priv, vpc: vpc-1, cidr: "10.0.2.0/24", routeTable: rt-priv}
+      routeTables:
+        - {id: rt-pub, routes: [{destination: "0.0.0.0/0", target: igw-1}]}
+        - {id: rt-priv, routes: []}
+      securityGroups:
+        - {id: sg-lb, inbound: [{proto: tcp, ports: "443", source: "0.0.0.0/0"}]}
+        - {id: sg-bastion, inbound: [{proto: tcp, ports: "22", source: "203.0.113.0/24"}]}
+        - {id: sg-web, inbound: []}
+      instances:
+        - {id: lb, subnet: sn-pub, ip: "10.0.1.20", publicIp: "198.51.100.20", securityGroups: [sg-lb], services: [{proto: tcp, port: 443}]}
+        - {id: bastion, subnet: sn-pub, ip: "10.0.1.30", publicIp: "198.51.100.30", securityGroups: [sg-bastion], services: [{proto: tcp, port: 22}]}
+        - {id: web, subnet: sn-priv, ip: "10.0.2.10", securityGroups: [sg-web], services: [{proto: tcp, port: 443}, {proto: tcp, port: 22}]}
+    modifiable:
+      - {objet: sg-web, champs: [{chemin: inbound, libelle: "Règles entrantes de sg-web", type: table, colonnes: [proto, ports, source]}]}
+    objectifs:
+      - {id: lb-web, libelle: "lb joint web sur 443", type: cloud, flux: {from: lb, to: web, proto: tcp, port: 443}, attendu: true}
+      - {id: bastion-web, libelle: "bastion ne joint pas web sur 443", type: cloud, flux: {from: bastion, to: web, proto: tcp, port: 443}, attendu: false}
+      - {id: internet-lb, libelle: "Internet joint lb en HTTPS", type: cloud, flux: {from: internet, to: lb, proto: tcp, port: 443}, attendu: true}
+      - {id: lb-ssh, libelle: "lb ne joint pas le SSH de web", type: cloud, flux: {from: lb, to: web, proto: tcp, port: 22}, attendu: false}
+    indices:
+      SG_ENTRANT:
+        - "Le paquet traverse le réseau et arrive à web ; c'est le pare-feu attaché à web qui le refuse."
+        - "Un groupe de sécurité refuse tout ce qu'aucune de ses règles entrantes n'autorise, protocole, port et source compris."
+        - "Quelle règle de sg-web autorise ce protocole, sur ce port, depuis cette source précise ?"
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "Le trafic utile passe, mais une machine qui ne devrait pas entrer entre aussi : la règle est trop large."
+        - "Une source écrite comme un bloc d'adresses laisse entrer toutes les machines de ce bloc, quel que soit leur rôle."
+        - "Comment désigner le répartiteur par ce qu'il est, plutôt que par les adresses qu'il partage avec d'autres ? Et ta règle n'ouvre-t-elle que le port demandé ?"
+      '*':
+        - "Regarde les règles entrantes de sg-web, une par une."
+        - "Une règle compte trois choses : le protocole, le port, la source."
+        - "Laquelle de ces trois choses écarte le bastion tout en gardant lb ?"
+    solution:
+      modifications: {sg-web: {inbound: [{proto: tcp, ports: "443", source: sg-lb}]}}
+    erreurs_typiques:
+      - {nom: "443 ouvert au monde", modifications: {sg-web: {inbound: [{proto: tcp, ports: "443", source: "0.0.0.0/0"}]}}, code: OBJ_DEVRAIT_ETRE_BLOQUE, noeud: web}
+      - {nom: "443 ouvert au sous-réseau public entier", modifications: {sg-web: {inbound: [{proto: tcp, ports: "443", source: "10.0.1.0/24"}]}}, code: OBJ_DEVRAIT_ETRE_BLOQUE, noeud: web}
+      - {nom: "mauvais port", modifications: {sg-web: {inbound: [{proto: tcp, ports: "80", source: sg-lb}]}}, code: SG_ENTRANT, noeud: web}
+      - {nom: "tous les ports ouverts au répartiteur", modifications: {sg-web: {inbound: [{proto: tcp, ports: "0-65535", source: sg-lb}]}}, code: OBJ_DEVRAIT_ETRE_BLOQUE, noeud: web, objectif: lb-ssh}
+
+  - id: nacl
+    titre: "L'ACL réseau sans état"
+    type: cloud
+    types_erreur: [nacl-ephemeres, regle-ordre]
+    concept: |
+      Une ACL réseau (network ACL) filtre à la frontière d'un sous-réseau. Contrairement au groupe de sécurité, elle n'a pas d'état : elle juge chaque paquet seul, à l'entrée et à la sortie, sans savoir s'il répond à une connexion déjà autorisée.
+
+      Ses règles sont numérotées. Elles sont lues par numéro croissant et la première qui correspond décide, qu'elle autorise ou refuse. Une règle finale `*` refuse tout le reste. Une règle de refus placée avec un petit numéro masque donc toutes les autorisations qui la suivent.
+
+      Comme elle n'a pas d'état, la réponse doit être autorisée explicitement. Une réponse revient vers le port source du client, un port éphémère choisi par son système : de 32768 à 60999 pour Linux, de 49152 à 65535 pour Windows. AWS conseille d'autoriser de 1024 à 65535 quand le client est sur Internet, parce qu'on ne connaît pas son système. Une plage trop étroite donne des échecs intermittents, selon le port que le client a tiré.
+    consigne: "web sert du HTTPS à Internet et télécharge lui-même ses mises à jour en HTTPS. L'ACL acl-pub autorise le 443 en entrée et rien en sortie. Complète-la pour que les deux flux aboutissent, en n'ouvrant que le nécessaire."
+    modele:
+      vpcs: [{id: vpc-1, cidr: "10.0.0.0/16"}]
+      igws: [{id: igw-1, vpc: vpc-1}]
+      subnets: [{id: sn-pub, vpc: vpc-1, cidr: "10.0.1.0/24", routeTable: rt-pub, nacl: acl-pub}]
+      routeTables: [{id: rt-pub, routes: [{destination: "0.0.0.0/0", target: igw-1}]}]
+      nacls:
+        - id: acl-pub
+          inbound: [{rule: 100, proto: tcp, ports: "443", cidr: "0.0.0.0/0", action: allow}]
+          outbound: []
+      securityGroups: [{id: sg-web, inbound: [{proto: tcp, ports: "443", source: "0.0.0.0/0"}]}]
+      instances: [{id: web, subnet: sn-pub, ip: "10.0.1.10", publicIp: "198.51.100.10", securityGroups: [sg-web], services: [{proto: tcp, port: 443}], os: linux}]
+    modifiable:
+      - objet: acl-pub
+        champs:
+          - {chemin: inbound, libelle: "Règles entrantes de acl-pub", type: table, colonnes: [rule, proto, ports, cidr, action]}
+          - {chemin: outbound, libelle: "Règles sortantes de acl-pub", type: table, colonnes: [rule, proto, ports, cidr, action]}
+    objectifs:
+      - {id: servir, libelle: "Internet joint web en HTTPS", type: cloud, flux: {from: internet, to: web, proto: tcp, port: 443}, attendu: true}
+      - {id: maj, libelle: "web télécharge en HTTPS depuis Internet", type: cloud, flux: {from: web, to: internet, proto: tcp, port: 443}, attendu: true}
+      - {id: smtp, libelle: "web n'ouvre pas de connexion SMTP (TCP 25) vers Internet", type: cloud, flux: {from: web, to: internet, proto: tcp, port: 25}, attendu: false}
+    indices:
+      ACL_RETOUR:
+        - "La requête passe ; c'est la réponse qui est refusée par l'ACL du sous-réseau."
+        - "Une ACL n'a pas d'état : la réponse est un paquet comme un autre, qui doit trouver sa propre règle d'autorisation, dans le sens où elle circule."
+        - "Vers quel port revient une réponse, qui choisit ce port, et toute la plage possible est-elle couverte ?"
+      ACL_SORTANTE:
+        - "Le paquet ne quitte même pas le sous-réseau : l'ACL le refuse à la sortie."
+        - "Les règles sortantes sont lues par numéro croissant, et la règle finale refuse tout ce qui n'a pas été autorisé avant."
+        - "Quelle règle sortante autorise ce port de destination, et une règle de plus petit numéro la devance-t-elle ?"
+      ACL_ENTRANTE:
+        - "Le paquet est refusé en entrant dans le sous-réseau."
+        - "La première règle entrante qui correspond décide, qu'elle autorise ou qu'elle refuse."
+        - "Une règle de refus de plus petit numéro masque-t-elle ton autorisation ?"
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "Les deux flux utiles passent, mais l'ACL laisse aussi sortir un flux que personne n'a demandé : elle est trop ouverte."
+        - "En sortie, l'ACL doit laisser passer deux choses seulement : les requêtes de web vers le port du service qu'il consomme, et ses réponses vers les ports éphémères des clients."
+        - "Ta règle sortante couvre-t-elle des ports de service qui ne sont ni celui des mises à jour, ni dans la plage des ports éphémères ?"
+      '*':
+        - "Écris les quatre passages du paquet à la frontière du sous-réseau : requête et réponse, pour chaque flux."
+        - "Chacun de ces passages doit trouver sa règle, dans le bon sens, avec le bon port."
+        - "Pour chaque passage, quel est le port visé : un port de service, ou un port éphémère ?"
+    solution:
+      modifications:
+        acl-pub:
+          inbound:
+            - {rule: 100, proto: tcp, ports: "443", cidr: "0.0.0.0/0", action: allow}
+            - {rule: 110, proto: tcp, ports: "32768-60999", cidr: "0.0.0.0/0", action: allow}
+          outbound:
+            - {rule: 100, proto: tcp, ports: "1024-65535", cidr: "0.0.0.0/0", action: allow}
+            - {rule: 110, proto: tcp, ports: "443", cidr: "0.0.0.0/0", action: allow}
+    erreurs_typiques:
+      - nom: "sortie limitée aux ports éphémères de Linux"
+        modifications: {acl-pub: {outbound: [{rule: 100, proto: tcp, ports: "32768-60999", cidr: "0.0.0.0/0", action: allow}, {rule: 110, proto: tcp, ports: "443", cidr: "0.0.0.0/0", action: allow}]}}
+        code: ACL_RETOUR
+        noeud: sn-pub
+      - nom: "refus général placé avant l'autorisation"
+        modifications: {acl-pub: {outbound: [{rule: 50, proto: all, ports: "", cidr: "0.0.0.0/0", action: deny}, {rule: 100, proto: tcp, ports: "1024-65535", cidr: "0.0.0.0/0", action: allow}, {rule: 110, proto: tcp, ports: "443", cidr: "0.0.0.0/0", action: allow}]}}
+        code: ACL_RETOUR
+        noeud: sn-pub
+      - nom: "réponses des mises à jour oubliées en entrée"
+        modifications: {acl-pub: {inbound: [{rule: 100, proto: tcp, ports: "443", cidr: "0.0.0.0/0", action: allow}]}}
+        code: ACL_RETOUR
+        noeud: sn-pub
+        objectif: maj
+      - nom: "sortie ouverte à tout"
+        modifications: {acl-pub: {outbound: [{rule: 100, proto: all, ports: "", cidr: "0.0.0.0/0", action: allow}]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        objectif: smtp
+
+  - id: appairage
+    titre: "L'appairage de VPC"
+    type: calcul
+    types_erreur: [recouvrement, route-manquante-aller]
+    concept: |
+      Un appairage (VPC peering) relie deux VPC pour que leurs instances se parlent en adresses privées. Trois règles d'AWS, écrites dans sa documentation sur l'appairage, en font un objet à part.
+
+      D'abord, l'appairage n'est pas transitif : si A est appairé à B et B à C, A ne joint pas C à travers B. Pour que trois VPC se parlent tous, il faut un appairage par paire. Ensuite, deux VPC dont les blocs se chevauchent ne peuvent pas être appairés, car une même adresse désignerait deux machines. Enfin, créer l'appairage ne suffit pas : chaque côté doit ajouter dans sa table de routage une route vers le bloc de l'autre, avec l'appairage pour cible (`pcx-…`).
+
+      Voici les VPC de l'exercice : A en 10.10.0.0/16, B en 10.20.0.0/16, C en 10.30.0.0/16, et D, qu'une autre équipe propose d'appairer à B, en 10.20.128.0/20. A–B et B–C sont appairés.
+    consigne: "Réponds aux cinq questions sur ces quatre VPC."
+    champs:
+      - {id: ac, libelle: "Les blocs de A et de C se chevauchent-ils ?", question: chevauchement, entree: {a: "10.10.0.0/16", b: "10.30.0.0/16"}, saisie: ouinon}
+      - {id: bd, libelle: "Les blocs de B et de D se chevauchent-ils ?", question: chevauchement, entree: {a: "10.20.0.0/16", b: "10.20.128.0/20"}, saisie: ouinon, visuel: [{paire: ["10.20.0.0/16", "10.20.128.0/20"]}]}
+      - id: transit
+        libelle: "Avec les appairages A–B et B–C, une instance de A joint-elle une instance de C ?"
+        question: libre
+        saisie: ouinon
+        indices:
+          REPONSE_FAUSSE:
+            - "La question porte sur le passage par un VPC intermédiaire."
+            - "Relis la première des trois règles du rappel."
+            - "Un appairage relie exactement deux VPC : relaie-t-il le trafic d'un troisième ?"
+      - id: nb
+        libelle: "Combien d'appairages faut-il au minimum pour que A, B et C se joignent tous deux à deux ?"
+        question: libre
+        saisie: nombre
+        indices:
+          REPONSE_FAUSSE:
+            - "Compte les paires de VPC, pas les VPC."
+            - "Puisque rien n'est transitif, chaque paire qui doit se parler a besoin de son propre lien."
+            - "Écris toutes les paires possibles entre trois éléments, sans compter deux fois la même."
+      - id: route
+        libelle: "Après l'appairage A–C, quelle destination faut-il ajouter dans la table de routage de A (bloc CIDR) ?"
+        question: libre
+        aide: "bloc CIDR"
+        indices:
+          REPONSE_FAUSSE:
+            - "La route se lit depuis A : elle dit où envoyer les paquets destinés à l'autre côté."
+            - "La destination d'une route d'appairage est le bloc entier du VPC d'en face."
+            - "Quel VPC est en face de A dans cet appairage, et quel est son bloc ?"
+    indices:
+      CALC_CHEVAUCHEMENT:
+        - "Deux blocs se chevauchent quand ils ont au moins une adresse en commun."
+        - "Compare-les sur la longueur du plus court des deux préfixes : c'est la partie qu'ils doivent avoir en commun pour que l'un contienne l'autre."
+        - "Le plus petit des deux blocs commence-t-il à l'intérieur du plus grand ?"
+    solution: {ac: "non", bd: "oui", transit: "non", nb: "3", route: "10.30.0.0/16"}
+    erreurs_typiques:
+      - {nom: "appairage cru transitif", reponse: {transit: "oui"}, code: REPONSE_FAUSSE, champ: transit}
+      - {nom: "deux appairages en chaîne crus suffisants", reponse: {nb: "2"}, code: REPONSE_FAUSSE, champ: nb}
+      - {nom: "blocs crus distincts parce que le préfixe diffère", reponse: {bd: "non"}, code: CALC_CHEVAUCHEMENT, champ: bd}
+      - {nom: "bloc de A au lieu de celui d'en face", reponse: {route: "10.10.0.0/16"}, code: REPONSE_FAUSSE, champ: route}
+
+  - id: point-de-terminaison
+    titre: "Le point de terminaison privé"
+    type: calcul
+    types_erreur: [route-manquante-aller, dns-mauvais-serveur]
+    concept: |
+      Une instance privée sans passerelle NAT ne sort pas du VPC. Pour qu'elle joigne quand même un service du fournisseur, comme le stockage objet S3, on crée un point de terminaison de VPC (VPC endpoint). Le trafic reste alors sur le réseau du fournisseur, sans passer par Internet. Il en existe deux sortes, décrites dans la documentation AWS PrivateLink.
+
+      Le point de terminaison de type passerelle (gateway endpoint) existe pour S3 et DynamoDB et ne coûte rien à l'heure. Il ne crée aucune interface : il ajoute dans les tables de routage choisies une route dont la destination est la liste de préfixes du service (`pl-…`, l'ensemble de ses adresses publiques) et la cible le point de terminaison (`vpce-…`).
+
+      Le point de terminaison de type interface (interface endpoint, PrivateLink) crée une interface réseau avec une adresse privée dans un sous-réseau. Pour que le nom habituel du service mène à cette adresse privée, on active le DNS privé du point de terminaison. Comme c'est une interface, un groupe de sécurité filtre ce qui peut la joindre.
+    consigne: "L'instance batch, dans un sous-réseau privé sans passerelle NAT, doit lire un compartiment S3. Réponds aux quatre questions."
+    champs:
+      - id: type
+        libelle: "Quel type de point de terminaison passe par la table de routage, sans interface créée ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: interface, libelle: "Interface (PrivateLink)"}, {valeur: passerelle, libelle: "Passerelle (gateway)"}]
+        indices:
+          REPONSE_FAUSSE:
+            - "Les deux types ne s'accrochent pas au même endroit du VPC."
+            - "L'un ajoute une interface avec une adresse privée, l'autre ajoute une route."
+            - "Lequel des deux n'a pas d'adresse à lui dans le sous-réseau ?"
+      - id: destination
+        libelle: "Quelle destination prend la route ajoutée par ce point de terminaison ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: "defaut", libelle: "La route par défaut, vers toute adresse"}, {valeur: "bloc-vpc", libelle: "Le bloc du VPC"}, {valeur: "pl", libelle: "La liste de préfixes du service"}]
+        indices:
+          REPONSE_FAUSSE:
+            - "La route ne doit attirer que le trafic destiné au service, rien d'autre."
+            - "Le service a des adresses publiques, que le fournisseur regroupe sous un seul identifiant."
+            - "Quelle destination couvre toutes les adresses du service, sans détourner le reste du trafic ?"
+      - id: dns
+        libelle: "Avec un point de terminaison d'interface, qu'active-t-on pour que le nom habituel du service mène à l'adresse privée ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: "hosts", libelle: "Une ligne dans /etc/hosts de chaque instance"}, {valeur: "dns-prive", libelle: "Le DNS privé du point de terminaison"}, {valeur: "nat", libelle: "Une passerelle NAT"}]
+        indices:
+          REPONSE_FAUSSE:
+            - "Le problème est de nommage, pas de routage."
+            - "Le nom public du service se résout vers ses adresses publiques, que l'instance ne peut pas joindre."
+            - "Quelle fonction du point de terminaison fait répondre l'adresse privée de l'interface au nom habituel, pour tout le VPC ?"
+      - id: filtre
+        libelle: "Avec un point de terminaison d'interface, qu'est-ce qui filtre les instances qui peuvent le joindre ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: "rien", libelle: "Rien, il est ouvert à tout le VPC"}, {valeur: "sg", libelle: "Un groupe de sécurité attaché à son interface"}, {valeur: "igw", libelle: "La passerelle Internet"}]
+        indices:
+          REPONSE_FAUSSE:
+            - "Ce point de terminaison possède une interface réseau, comme une instance."
+            - "Ce qui protège une interface d'instance protège aussi celle-ci."
+            - "Quel pare-feu à état s'attache à une interface, dans un VPC ?"
+    solution: {type: passerelle, destination: pl, dns: dns-prive, filtre: sg}
+    erreurs_typiques:
+      - {nom: "type interface cru routé", reponse: {type: interface}, code: REPONSE_FAUSSE, champ: type}
+      - {nom: "route par défaut vers le point de terminaison", reponse: {destination: defaut}, code: REPONSE_FAUSSE, champ: destination}
+      - {nom: "nom réglé machine par machine", reponse: {dns: hosts}, code: REPONSE_FAUSSE, champ: dns}
+
+  - id: console-netns
+    titre: "De la console au labo Linux"
+    type: calcul
+    types_erreur: [cause-racine]
+    concept: |
+      Chaque objet réseau d'un VPC a un équivalent dans le labo Linux, avec ses namespaces, ses routes et ses règles iptables. Le fournisseur cache ces mécanismes derrière une console, mais ce sont les mêmes idées.
+
+      Un sous-réseau est un segment de niveau 2 auquel on donne un préfixe, et une table de routage est la table `ip route` des machines de ce segment. La passerelle Internet fait une traduction fixe, une pour une, entre adresse privée et adresse publique. La passerelle NAT fait partager une seule adresse publique à plusieurs machines, en changeant aussi le port source. Le groupe de sécurité est un pare-feu à état. L'ACL réseau est un filtre sans état, qui doit écrire l'aller et le retour.
+    consigne: "Associe chaque objet du VPC à son équivalent dans le labo Linux."
+    champs:
+      - {id: igw, libelle: "Passerelle Internet (IGW)", question: libre, saisie: choix, indices: &ixlx {REPONSE_FAUSSE: ["Commence par la question de l'état : cet objet se souvient-il des connexions, ou juge-t-il chaque paquet seul ?", "Puis la question de la traduction : change-t-il une adresse, et combien de machines partagent l'adresse publique ?", "Relis dans le rappel la phrase qui décrit cet objet, et cherche l'option qui fait exactement cela, ni plus ni moins."]}, choix: &lx [{valeur: lx-segment, libelle: "Un pont Linux avec un préfixe, où se branchent des veth"}, {valeur: lx-iproute, libelle: "La table « ip route » des machines du segment"}, {valeur: lx-fixe, libelle: "Une route par défaut vers le routeur de bord, qui fait SNAT et DNAT fixes, une adresse pour une"}, {valeur: lx-masq, libelle: "Une règle « -t nat -A POSTROUTING -o eth1 -j MASQUERADE »"}, {valeur: lx-suivi, libelle: "Une règle « -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT » en tête, puis des ACCEPT pour le trafic NEW"}, {valeur: lx-nu, libelle: "Des règles sans suivi d'état, une pour l'aller et une pour le retour, ports éphémères compris"}]}
+      - {id: natgw, libelle: "Passerelle NAT", question: libre, saisie: choix, choix: *lx, indices: *ixlx}
+      - {id: sg, libelle: "Groupe de sécurité", question: libre, saisie: choix, choix: *lx, indices: *ixlx}
+      - {id: nacl, libelle: "ACL réseau", question: libre, saisie: choix, choix: *lx, indices: *ixlx}
+      - {id: rt, libelle: "Table de routage du sous-réseau", question: libre, saisie: choix, choix: *lx, indices: *ixlx}
+      - {id: subnet, libelle: "Sous-réseau", question: libre, saisie: choix, choix: *lx, indices: *ixlx}
+    solution: {igw: lx-fixe, natgw: lx-masq, sg: lx-suivi, nacl: lx-nu, rt: lx-iproute, subnet: lx-segment}
+    erreurs_typiques:
+      - {nom: "groupe de sécurité pris pour un filtre sans état", reponse: {sg: lx-nu}, code: REPONSE_FAUSSE, champ: sg}
+      - {nom: "passerelle Internet prise pour du masquerade", reponse: {igw: lx-masq}, code: REPONSE_FAUSSE, champ: igw}
+      - {nom: "ACL réseau prise pour un pare-feu à état", reponse: {nacl: lx-suivi}, code: REPONSE_FAUSSE, champ: nacl}

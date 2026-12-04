@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Aperçu des schémas d'une question : rend chaque bloc ```diagram du fichier dans une image.
 
-  python3 tools/preview.py content/05-services-dns/headless.md
+  python3 tools/preview.py content/kubernetes/05-services-dns/headless.md
 
 L'image est écrite dans dist/preview/<nom-du-fichier>.png. Il faut un Chromium sans
 interface : celui de Playwright s'il est installé, sinon chromium ou google-chrome.

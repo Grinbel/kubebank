@@ -1,0 +1,22 @@
+<section class="hero dom-hero">
+  <p class="eyebrow"><span class="dom-dot" aria-hidden="true"></span>{{ dom.titre }} · à venir</p>
+  <h1>{{ dom.titre }} : bientôt dans {{ site.nom }}.</h1>
+  <p class="lead">{{ dom.description }}</p>
+</section>
+<section class="block">
+  <h2>Le programme annoncé</h2>
+  <p>Voici les thèmes que l'onglet couvrira, dans l'ordre où un ingénieur cloud les rencontre. Chacun aura ses questions vérifiées, ses schémas et ses exercices.</p>
+  <ol class="programme">
+{% for p in dom.programme %}
+    <li><span class="pg-num">{{ '%02d' % loop.index }}</span><span class="pg-txt">{{ p }}</span></li>
+{% endfor %}
+  </ol>
+</section>
+<section class="block">
+  <h2>En attendant</h2>
+  <ul class="dom-links">
+{% for s in domains if s.etat == 'actif' %}
+    <li style="--c:{{ s.accent }};--cd:{{ s.accent_sombre }}"><a href="{{ url('accueil', d=s.id) }}"><span class="dc-icon" aria-hidden="true">{{ s.icone }}</span>{{ s.titre }}{% if s.nq %} · {{ s.nq }} questions{% endif %}</a></li>
+{% endfor %}
+  </ul>
+</section>

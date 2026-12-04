@@ -1,0 +1,141 @@
+id: arp-commutation
+titre: "ARP et commutation : comment une trame trouve son port"
+resume: "sb-a1 veut joindre sb-a2 (10.1.0.11) sur le même LAN : il ne connaît que l'adresse IP, il diffuse une requête ARP que le pont sb-swa inonde sur tous ses ports en apprenant au passage la MAC de sb-a1 ; sb-a2 répond en unicast, le pont apprend sa MAC, et les trames suivantes ne vont plus qu'au bon port."
+verifie: "2026-12-04 ; rejoué dans une copie du labo lab/reseau (netns, pont Linux, noyau 6.8, iputils arping 20240117, tcpdump, bridge de iproute2) : sorties de tcpdump -e, bridge fdb, ip neigh, arping et bridge monitor recopiées telles quelles (MAC remplacées par leur rôle) ; RFC 826 (ARP), man ip-neighbour(8), bridge(8), arping(8) ; documentation du noyau ip-sysctl (base_reachable_time_ms)."
+colonnes:
+  - {id: a1, titre: "sb-a1", sous_titre: "10.1.0.10/24, eth0"}
+  - {id: pont, titre: "Pont sb-swa", sous_titre: "br0 : ports p-a1, p-a2, p-r1"}
+  - {id: autres, titre: "sb-a2 et sb-r1", sous_titre: "10.1.0.11 et 10.1.0.1"}
+noeuds:
+  - id: ping
+    col: a1
+    type: source
+    titre: "ping 10.1.0.11"
+    sous: "même réseau : pas de passerelle"
+    lignes:
+      - {k: "route", v: "10.1.0.0/24 dev eth0 (directement connecté)"}
+    voir: "sudo ip netns exec sb-a1 ping -c 1 10.1.0.11"
+    voir_options:
+      - {o: "ip netns exec sb-a1", d: "lance la commande dans le netns sb-a1"}
+      - {o: "-c 1", d: "une seule requête"}
+  - id: cache
+    col: a1
+    type: objet
+    titre: "Cache ARP de sb-a1"
+    sous: "vide au départ"
+    lignes:
+      - {k: "pendant", v: "10.1.0.11 dev eth0 INCOMPLETE (requête en cours)"}
+      - {k: "après", v: "10.1.0.11 dev eth0 lladdr <MAC de sb-a2> REACHABLE"}
+      - {k: "~30 s plus tard", v: "STALE : gardée, revérifiée à la prochaine utilisation"}
+    voir: "sudo ip netns exec sb-a1 ip neigh show 10.1.0.11"
+    voir_options:
+      - {o: "neigh show 10.1.0.11", d: "affiche l'entrée du cache des voisins pour cette adresse : MAC (lladdr) et état"}
+  - id: requete
+    col: a1
+    type: paquet
+    titre: "Requête ARP diffusée"
+    sous: "Ethernet vers ff:ff:ff:ff:ff:ff"
+    lignes:
+      - {k: "tcpdump", v: "Request who-has 10.1.0.11 tell 10.1.0.10"}
+      - {k: "source", v: "MAC de sb-a1"}
+    voir: "sudo ip netns exec sb-a2 tcpdump -eni eth0 arp"
+    voir_options:
+      - {o: "-e", d: "affiche les adresses MAC source et destination de chaque trame"}
+      - {o: "-n", d: "pas de résolution de noms"}
+      - {o: "-i eth0", d: "écoute l'interface de sb-a2"}
+      - {o: "arp", d: "filtre : seulement les trames ARP"}
+  - id: fdb
+    col: pont
+    type: objet
+    titre: "Table fdb du pont"
+    sous: "MAC → port, apprise sur la source des trames"
+    lignes:
+      - {k: "apprend", v: "<MAC de sb-a1> dev p-a1 master br0"}
+      - {k: "puis", v: "<MAC de sb-a2> dev p-a2 master br0"}
+      - {k: "vieillissement", v: "entrée oubliée après 300 s sans trame (ageing_time)"}
+    voir: "sudo ip netns exec sb-swa bridge fdb show br br0 dynamic"
+    voir_options:
+      - {o: "fdb show", d: "affiche la table de commutation (forwarding database) du pont"}
+      - {o: "br br0", d: "limite l'affichage au pont br0"}
+      - {o: "dynamic", d: "seulement les entrées apprises, sans les adresses propres aux ports"}
+  - id: inondation
+    col: pont
+    type: geste
+    titre: "Inondation"
+    sous: "diffusion, ou MAC de destination inconnue"
+    lignes:
+      - {k: "règle", v: "copie sur tous les ports sauf celui d'entrée"}
+    voir: "sudo ip netns exec sb-r1 tcpdump -eni lana arp"
+    voir_options:
+      - {o: "-i lana", d: "écoute sb-r1 : il reçoit aussi la requête, qui ne le concerne pas"}
+  - id: a2
+    col: autres
+    type: acteur
+    titre: "sb-a2 reconnaît son adresse"
+    sous: "répond en unicast"
+    lignes:
+      - {k: "tcpdump", v: "Reply 10.1.0.11 is-at <MAC de sb-a2>"}
+      - {k: "au passage", v: "note 10.1.0.10 → MAC de sb-a1 dans son propre cache"}
+    voir: "sudo ip netns exec sb-a2 ip neigh"
+    voir_options:
+      - {o: "neigh", d: "le cache de sb-a2 contient déjà sb-a1, appris grâce à la requête"}
+  - id: r1
+    col: autres
+    type: acteur
+    titre: "sb-r1 ignore la requête"
+    sous: "10.1.0.11 n'est pas à lui"
+    lignes:
+      - {k: "cache", v: "pas d'entrée créée : Linux ne crée pas d'entrée pour l'émetteur d'une requête qui ne le vise pas (il ne ferait que mettre à jour une entrée déjà présente)"}
+    voir: "sudo ip netns exec sb-r1 ip neigh"
+    voir_options:
+      - {o: "neigh", d: "aucune entrée nouvelle pour 10.1.0.10"}
+  - id: reponse
+    col: pont
+    type: paquet
+    titre: "Réponse ARP unicast"
+    sous: "MAC de sb-a2 → MAC de sb-a1"
+    lignes:
+      - {k: "commutée", v: "uniquement vers p-a1, grâce à la fdb"}
+    voir: "sudo ip netns exec sb-a1 tcpdump -eni eth0 arp"
+    voir_options:
+      - {o: "-i eth0", d: "écoute sb-a1 : on voit sa requête puis la réponse qui lui est adressée"}
+liens:
+  - {de: ping, a: cache, type: lit, etape: 1, label: "MAC de 10.1.0.11 ?", recit: "10.1.0.11 est sur le réseau de sb-a1 : pas de passerelle, il faut la MAC de sb-a2 elle-même. Le cache ARP est vide, l'entrée passe à INCOMPLETE."}
+  - {de: cache, a: requete, type: cree, etape: 2, label: "who-has 10.1.0.11", recit: "sb-a1 émet une requête ARP vers l'adresse de diffusion ff:ff:ff:ff:ff:ff : qui a 10.1.0.11 ? Répondez à 10.1.0.10."}
+  - {de: requete, a: fdb, type: cree, etape: 3, label: "apprend MAC de sb-a1 sur p-a1", recit: "En recevant la trame sur p-a1, le pont note que la MAC source de sb-a1 se trouve derrière ce port."}
+  - {de: requete, a: inondation, type: declenche, etape: 3, label: "destination de diffusion", recit: "La destination est la diffusion : le pont copie la trame sur tous ses autres ports, p-a2 et p-r1."}
+  - {de: inondation, a: a2, type: envoie, etape: 4, label: "copie sur p-a2", recit: "sb-a2 reçoit la requête, reconnaît son adresse et retient au passage la MAC de sb-a1."}
+  - {de: inondation, a: r1, type: envoie, etape: 4, label: "copie sur p-r1", recit: "sb-r1 reçoit aussi la requête ; elle ne vise pas son adresse, il l'ignore."}
+  - {de: a2, a: reponse, type: repond, etape: 5, label: "is-at MAC de sb-a2", recit: "sb-a2 répond directement à la MAC de sb-a1, en unicast."}
+  - {de: reponse, a: fdb, type: cree, etape: 6, label: "apprend MAC de sb-a2 sur p-a2", recit: "Le pont apprend à son tour la MAC de sb-a2 derrière p-a2. Il connaît déjà celle de sb-a1 : la réponse part sur p-a1 seulement."}
+  - {de: fdb, a: cache, type: envoie, etape: 7, label: "réponse livrée à sb-a1", recit: "sb-a1 inscrit la MAC de sb-a2 : l'entrée passe à REACHABLE et le ping part. Faute d'usage confirmé, elle deviendra STALE au bout d'une trentaine de secondes, puis sera revérifiée."}
+pannes:
+  - id: mauvais-masque
+    titre: "Masque trop large sur sb-a1 (/8 au lieu de /24)"
+    casse: ["noeud:ping"]
+    aval: ["lien:inondation>a2", "lien:a2>reponse", "lien:reponse>fdb", "lien:fdb>cache"]
+    symptome: "ping 10.2.0.10 depuis sb-a1 affiche « From 10.1.0.10 icmp_seq=1 Destination Host Unreachable », et ip neigh montre « 10.2.0.10 dev eth0 FAILED »."
+    diagnostic: "sudo ip netns exec sb-a1 ip route get 10.2.0.10\nsudo ip netns exec sb-a1 ip neigh show 10.2.0.10"
+    diagnostic_options:
+      - {o: "route get 10.2.0.10", d: "répond « 10.2.0.10 dev eth0 src 10.1.0.10 », sans « via » : sb-a1 croit la machine sur son propre LAN"}
+      - {o: "neigh show 10.2.0.10", d: "FAILED : les requêtes ARP sont restées sans réponse"}
+    explication: "Avec 10.1.0.10/8, sb-a1 pense que tout 10.0.0.0/8 est sur son lien : au lieu de passer par 10.1.0.1, il diffuse who-has 10.2.0.10 sur le LAN A. Personne n'y porte cette adresse, aucune réponse ne vient et ping signale l'hôte injoignable. Remettre le masque /24 (et la route par défaut, supprimée avec l'ancienne adresse) corrige."
+  - id: ip-dupliquee
+    titre: "Deux machines portent 10.1.0.10"
+    casse: ["noeud:a2"]
+    symptome: "La connexion vers 10.1.0.10 marche, puis se coupe, selon la machine qui a répondu en dernier. arping reçoit deux réponses de MAC différentes."
+    diagnostic: "sudo ip netns exec sb-a1 arping -D -c 2 -I eth0 10.1.0.10\nsudo ip netns exec sb-r1 arping -c 2 -I lana 10.1.0.10"
+    diagnostic_options:
+      - {o: "-D", d: "détection de doublon : envoie des sondes de source 0.0.0.0 ; une réponse signifie que l'adresse est déjà prise (code de sortie 1)"}
+      - {o: "-c 2", d: "deux sondes"}
+      - {o: "-I eth0", d: "interface d'émission"}
+      - {o: "arping sans -D", d: "depuis un tiers : « Received 3 response(s) » pour 2 sondes, avec deux MAC différentes, trahit le doublon"}
+    explication: "ARP n'authentifie rien : une réponse reçue remplace l'entrée du cache (Linux ignore seulement celles qui arrivent moins d'une seconde après la précédente, réglage locktime). Les voisins envoient donc leurs trames tantôt à l'une, tantôt à l'autre machine. arping -D, lancé avant de configurer une adresse, répond « Unicast reply from 10.1.0.10 » si quelqu'un la porte déjà ; c'est la détection de conflit d'adresse décrite par la RFC 5227, que certains clients DHCP, comme dhcpcd, font d'eux-mêmes."
+  - id: mac-dupliquee
+    titre: "Deux ports présentent la même MAC"
+    casse: ["noeud:fdb"]
+    symptome: "Pertes intermittentes sur les deux machines, plus ou moins fortes selon le trafic (dans le labo, deux ping simultanés depuis sb-r1 ont perdu 10 % et 85 % des paquets), alors que le câblage et les adresses IP sont justes."
+    diagnostic: "sudo ip netns exec sb-swa bridge monitor fdb"
+    diagnostic_options:
+      - {o: "monitor fdb", d: "affiche en direct chaque changement de la table fdb ; ici la même MAC passe sans cesse de p-a1 à p-a2 et retour"}
+    explication: "Le pont n'admet qu'un port par MAC. Chaque trame émise par l'une des deux machines déplace l'entrée vers son port ; les trames destinées à l'autre partent alors au mauvais endroit jusqu'au prochain déplacement. Cause classique : deux machines virtuelles clonées avec la même adresse MAC. Il faut donner une MAC unique à chaque interface."

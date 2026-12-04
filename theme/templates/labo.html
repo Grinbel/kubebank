@@ -1,0 +1,16 @@
+<header class="ch-head">
+  <p class="eyebrow">{{ dom.titre }} · laboratoire</p>
+  <h1>Simulateur réseau</h1>
+  <p class="lead">Tu construis, tu configures, tu envoies un paquet. Quand l'objectif échoue, le simulateur montre où le trajet casse et quel type d'erreur tu as commise, avec des indices de plus en plus précis, sans jamais donner la valeur attendue.</p>
+</header>
+<script type="application/json" id="labo-data">{{ labo_json }}</script>
+<div id="labo-root">
+{% if not assets.sim %}
+  <p class="placeholder">Le moteur du simulateur n'est pas encore installé. Les modules prévus :</p>
+  <ol class="labo-fallback">
+{% for m in labo %}
+    <li><strong>{{ m.titre }}</strong> · {{ m.exercices|length }} exercice{{ 's' if m.exercices|length > 1 }}</li>
+{% endfor %}
+  </ol>
+{% endif %}
+</div>

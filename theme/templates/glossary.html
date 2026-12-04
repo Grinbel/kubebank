@@ -5,7 +5,7 @@
 </header>
 <dl class="glossary">
 {% for e in book.glossaire.entries %}
-  <div id="g-{{ e.slug }}">
+  <div id="{{ gid(e.slug) }}">
     <dt>{{ e.terme }}</dt>
     <dd>{{ e.definition }}{% for q in e.questions %} <a class="xref" href="{{ url(q.chapter.page, q.id) }}">{{ q.num }} · {{ q.titre_html }}</a>{% endfor %}</dd>
   </div>

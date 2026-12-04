@@ -1,0 +1,296 @@
+id: nat
+numero: 9
+titre: "NAT"
+resume: "Faire sortir un réseau privé derrière une seule adresse, lire la table conntrack, publier un service, traiter l'épingle et compter les ports disponibles."
+exercices:
+
+  - id: masquerade
+    titre: "Sortir par masquerade"
+    type: topologie
+    oracle: true
+    types_erreur: [nat-mauvaise-interface, nat-mauvaise-chaine]
+    concept: |
+      Une adresse privée (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, RFC 1918) n'est pas routée sur Internet : aucun routeur public n'a de route pour la réponse. Pour sortir, la passerelle remplace l'adresse source des paquets par sa propre adresse publique. C'est la traduction d'adresse source, ou SNAT.
+
+      Sous Linux, on l'écrit dans la table `nat`, chaîne `POSTROUTING`, la dernière étape avant l'émission, quand l'interface de sortie est connue. La cible `MASQUERADE` prend l'adresse de l'interface de sortie ; `SNAT --to-source` prend une adresse fixe. Par exemple, `iptables -t nat -A POSTROUTING -o wan0 -j MASQUERADE` se lit ainsi :
+
+      - `-t nat` : la table de traduction d'adresses, au lieu de `filter` par défaut ;
+      - `-A POSTROUTING` : ajoute la règle à la fin de la chaîne `POSTROUTING` ;
+      - `-o wan0` : seulement les paquets qui sortent par l'interface `wan0` ;
+      - `-j MASQUERADE` : remplace la source par l'adresse de cette interface de sortie.
+
+      Conntrack retient chaque traduction : la réponse, adressée à la passerelle, est retraduite vers la machine privée sans règle supplémentaire. Seul le premier paquet d'une connexion traverse la table `nat`.
+    consigne: "a1 ne joint pas inet, qui n'a aucune route vers les réseaux privés. Ajoute à gw la règle de traduction qui fait sortir le LAN A derrière l'adresse publique de gw."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: gw, type: router, icone: nat, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["203.0.113.1/24"]}]}
+        - {id: inet, type: server, icone: internet, x: 460, y: 120,
+           interfaces: [{name: eth0, addresses: ["203.0.113.10/24"]}], services: [{type: http, port: 80}]}
+      links:
+        - {id: lan, a: "a1:eth0", b: "gw:eth0"}
+        - {id: wan, a: "gw:eth1", b: "inet:eth0"}
+    modifiable:
+      - {noeud: gw, champs: [firewall]}
+    objectifs:
+      - {id: lint, libelle: "Les règles de gw sont acceptées par iptables", type: lint}
+      - {id: ping, libelle: "a1 joint inet (ping)", type: ping, de: a1, vers: inet}
+      - {id: source, libelle: "inet voit la connexion TCP de a1 arriver de l'adresse publique de gw", type: source, de: a1, vers: inet, port: 80, proto: tcp, source: "203.0.113.1"}
+    envois:
+      - {libelle: "TCP a1 → inet:80", op: tcp, de: a1, vers: inet, port: 80}
+    indices:
+      PAS_DE_ROUTE_RETOUR:
+        - "La requête arrive bien à inet : c'est la réponse qui n'a nulle part où aller. Regarde l'adresse source du paquet sur le lien entre gw et inet."
+        - "inet ne connaît que son propre réseau. Tant que le paquet porte une adresse privée en source, la réponse ne peut pas revenir : il faut que gw la remplace."
+        - "Sur quelle interface de gw le paquet sort-il vers inet ? La traduction de source doit viser cette sortie-là, dans la table de traduction."
+      CONFIG_REGLE:
+        - "iptables refuse une de tes lignes : le souligné rouge te dit laquelle."
+        - "Chaque cible de la table de traduction n'est permise que dans certaines chaînes, et l'option d'interface dépend du moment où la chaîne est parcourue."
+        - "À quel moment du trajet l'interface de sortie est-elle connue : à l'arrivée du paquet, ou juste avant son émission ?"
+      '*':
+        - "Envoie un ping et suis le paquet saut par saut : où s'arrête-t-il ?"
+        - "Compare les adresses du paquet avant et après gw."
+        - "Que doit voir inet en source pour pouvoir répondre ?"
+    solution:
+      modifications: {gw: {firewall: ["-t nat -A POSTROUTING -o eth1 -j MASQUERADE"]}}
+    erreurs_typiques:
+      - {nom: "traduction sur l'interface du LAN", modifications: {gw: {firewall: ["-t nat -A POSTROUTING -o eth0 -j MASQUERADE"]}}, code: PAS_DE_ROUTE_RETOUR, noeud: inet, objectif: ping}
+      - {nom: "masquerade dans PREROUTING", modifications: {gw: {firewall: ["-t nat -A PREROUTING -i eth0 -j MASQUERADE"]}}, code: OBJ_LINT, noeud: gw, objectif: lint}
+      - {nom: "règle écrite dans la table filter", modifications: {gw: {firewall: ["-A POSTROUTING -o eth1 -j MASQUERADE"]}}, code: OBJ_LINT, noeud: gw, objectif: lint}
+
+  - id: lire-conntrack
+    titre: "Lire une entrée conntrack"
+    type: calcul
+    types_erreur: [nat-mauvaise-interface]
+    concept: |
+      `conntrack -L` affiche la table de suivi des connexions du noyau (paquet `conntrack-tools`, root nécessaire). Chaque ligne décrit une connexion par deux tuples. Le premier est le sens d'origine, tel que le premier paquet est arrivé. Le second est le sens de la réponse attendue, déjà traduit : c'est ce que le noyau s'attend à recevoir en retour.
+
+      Sur la passerelle gw du labo, après une connexion de a1 vers le port 80 de inet, on lit :
+
+      ```
+      tcp      6 431999 ESTABLISHED src=10.1.0.10 dst=203.0.113.10 sport=32768 dport=80 src=203.0.113.10 dst=203.0.113.1 sport=80 dport=32768 [ASSURED] mark=0 use=1
+      ```
+
+      Le port source (32768 ici) est tiré au hasard par le noyau de a1 : sur une vraie machine, il change à chaque connexion. Dans l'ordre : le protocole et son numéro, les secondes avant expiration de l'entrée, l'état TCP du suivi, le tuple d'origine, le tuple de réponse, puis `[ASSURED]` (des paquets ont été vus dans les deux sens, l'entrée ne sera pas évincée en premier si la table se remplit). Quand le `dst` du tuple de réponse n'est pas le `src` du tuple d'origine, il y a eu une traduction de source.
+    consigne: "Dans le labo du premier exercice, a1 ouvre une connexion TCP vers le port 80 de inet. À partir de l'entrée conntrack ci-dessus, donne les adresses et le port que portent les paquets sur chaque lien."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: gw, type: router, icone: nat, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["203.0.113.1/24"]}],
+           firewall: ["-t nat -A POSTROUTING -o eth1 -j MASQUERADE"]}
+        - {id: inet, type: server, icone: internet, x: 460, y: 120,
+           interfaces: [{name: eth0, addresses: ["203.0.113.10/24"]}], services: [{type: http, port: 80}]}
+      links:
+        - {id: lan, a: "a1:eth0", b: "gw:eth0"}
+        - {id: wan, a: "gw:eth1", b: "inet:eth0"}
+    champs:
+      - {id: src_wan, libelle: "Adresse source du SYN sur le lien gw → inet", question: trace-champ, saisie: texte, aide: "adresse IPv4",
+         entree: {operation: {op: tcp, de: a1, vers: inet, port: 80}, lien: wan, sens: aller, couche: IPv4, champ: src}}
+      - {id: sport_wan, libelle: "Port source du SYN sur le lien gw → inet, d'après la ligne", question: libre, saisie: nombre, aide: "nombre seul"}
+      - {id: dst_wan, libelle: "Adresse destination du SYN-ACK de inet, sur le lien inet → gw", question: trace-champ, saisie: texte, aide: "adresse IPv4",
+         entree: {operation: {op: tcp, de: a1, vers: inet, port: 80}, lien: wan, sens: retour, couche: IPv4, champ: dst}}
+      - {id: dst_lan, libelle: "Adresse destination du même SYN-ACK, réémis par gw vers a1", question: trace-champ, saisie: texte, aide: "adresse IPv4",
+         entree: {operation: {op: tcp, de: a1, vers: inet, port: 80}, lien: lan, sens: retour, couche: IPv4, champ: dst}}
+    indices:
+      '*':
+        - "Repère d'abord les deux tuples de la ligne : chacun commence par son propre src=."
+        - "Le premier tuple montre le paquet tel qu'il est arrivé sur gw, avant traduction. Le second montre la réponse telle qu'inet l'envoie, donc après traduction."
+        - "Pour ce champ, demande-toi de quel côté de gw se trouve le lien, puis quel tuple décrit un paquet vu de ce côté-là."
+    solution: {src_wan: "203.0.113.1", sport_wan: "32768", dst_wan: "203.0.113.1", dst_lan: "10.1.0.10"}
+    erreurs_typiques:
+      - {nom: "source d'origine recopiée", reponse: {src_wan: "10.1.0.10"}, code: PREDICTION_FAUSSE, champ: src_wan}
+      - {nom: "port de service pris pour le port source", reponse: {sport_wan: "80"}, code: REPONSE_FAUSSE, champ: sport_wan}
+      - {nom: "réponse adressée à la machine privée", reponse: {dst_wan: "10.1.0.10"}, code: PREDICTION_FAUSSE, champ: dst_wan}
+      - {nom: "traduction oubliée au retour", reponse: {dst_lan: "203.0.113.1"}, code: PREDICTION_FAUSSE, champ: dst_lan}
+
+  - id: dnat
+    titre: "Publier un service (DNAT)"
+    type: topologie
+    oracle: true
+    types_erreur: [nat-mauvaise-chaine, dnat-sans-forward]
+    concept: |
+      Pour qu'une machine d'Internet joigne un serveur privé, la passerelle traduit l'adresse de destination : c'est le DNAT, ou « redirection de port ». Il se fait dans la table `nat`, chaîne `PREROUTING`, avant la décision de routage : c'est la nouvelle destination qui choisit la route.
+
+      Par exemple, `iptables -t nat -A PREROUTING -i wan0 -p tcp --dport 2222 -j DNAT --to-destination 192.168.1.5:22` se lit ainsi :
+
+      - `-t nat -A PREROUTING` : ajoute la règle à la table de traduction, chaîne `PREROUTING` (à l'arrivée du paquet) ;
+      - `-i wan0` : seulement les paquets entrés par l'interface `wan0` ;
+      - `-p tcp --dport 2222` : seulement le TCP vers le port 2222 ;
+      - `-j DNAT --to-destination 192.168.1.5:22` : réécrit la destination en 192.168.1.5, port 22.
+
+      Le paquet traduit traverse ensuite la chaîne `FORWARD` de la table `filter` avec sa **nouvelle** destination, adresse et port. Si la politique de `FORWARD` est `DROP`, il faut une règle qui l'accepte, écrite avec l'adresse et le port du serveur, pas ceux qu'a visés le client.
+    consigne: "Publie le serveur web de b1 (port 80) sur le port 8080 de l'adresse publique de gw, pour qu'inet le joigne. La politique de FORWARD de gw est DROP : garde-la, et n'ouvre en transit que ce service. inet a une route vers le LAN B, comme un voisin malveillant du même segment."
+    topologie:
+      nodes:
+        - {id: b1, type: server, icone: web, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}],
+           routes: ["default via 10.2.0.1"], services: [{type: http, port: 80}, {type: generic, port: 22, name: ssh}]}
+        - {id: gw, type: firewall, icone: nat, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.1/24"]}, {name: eth1, addresses: ["203.0.113.1/24"]}],
+           firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
+                      "-A FORWARD -i eth0 -o eth1 -j ACCEPT", "-t nat -A POSTROUTING -o eth1 -j MASQUERADE"]}
+        - {id: inet, icone: internet, x: 460, y: 120, interfaces: [{name: eth0, addresses: ["203.0.113.10/24"]}],
+           routes: ["10.2.0.0/24 via 203.0.113.1"]}
+      links:
+        - {id: lanb, a: "b1:eth0", b: "gw:eth0"}
+        - {id: wan, a: "gw:eth1", b: "inet:eth0"}
+    modifiable:
+      - {noeud: gw, champs: [firewall]}
+    objectifs:
+      - {id: lint, libelle: "Les règles de gw sont acceptées par iptables", type: lint}
+      - {id: web, libelle: "inet ouvre une connexion TCP vers le port 8080 de l'adresse publique de gw", type: tcp, de: inet, vers: "203.0.113.1", port: 8080}
+      - {id: sortie, libelle: "b1 sort toujours sur Internet (ping inet)", type: ping, de: b1, vers: inet}
+      - {id: ferme, libelle: "Le transit reste fermé : inet, qui a une route vers le LAN B, n'atteint pas le SSH de b1", type: tcp, de: inet, vers: b1, port: 22, attendu: false}
+    envois:
+      - {libelle: "TCP inet → 203.0.113.1:8080", op: tcp, de: inet, vers: "203.0.113.1", port: 8080}
+    indices:
+      PORT_FERME:
+        - "Le SYN est arrivé jusqu'à un nœud où rien n'écoute sur le port visé : regarde lequel."
+        - "Si c'est gw, aucune traduction de destination n'a eu lieu. Si c'est b1, la traduction a eu lieu mais n'a pas changé le port."
+        - "À quel moment du trajet la destination doit-elle être réécrite pour que la décision de routage envoie le paquet vers b1 ?"
+      PARE_FEU_POLITIQUE:
+        - "La traduction fonctionne : le paquet est maintenant jeté par la politique d'une chaîne de filtrage de gw."
+        - "Un paquet qui traverse gw passe par la chaîne de transit, et il y passe après la traduction de destination."
+        - "Quelle adresse et quel port porte le paquet quand il atteint la chaîne de transit ? Ta règle d'acceptation doit décrire ce paquet-là."
+      CONFIG_REGLE:
+        - "iptables refuse une de tes lignes : le souligné rouge te dit laquelle."
+        - "La cible de traduction de destination n'est permise que dans certaines chaînes."
+        - "La destination doit-elle être changée avant ou après le choix de la route ?"
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "Ta configuration laisse passer en transit plus que le service publié : le SSH de b1 est joignable depuis inet."
+        - "Une politique ACCEPT, ou une règle de transit sans port, accepte tout ce qui traverse gw."
+        - "Ta règle d'acceptation doit décrire un seul paquet : celui qui vise le service web de b1, après traduction."
+      '*':
+        - "Envoie la connexion d'inet et suis le SYN saut par saut."
+        - "Regarde l'adresse et le port de destination avant et après gw."
+        - "Que doit faire gw du paquet après l'avoir traduit ?"
+    solution:
+      modifications:
+        gw:
+          firewall:
+            - "-P FORWARD DROP"
+            - "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT"
+            - "-A FORWARD -i eth0 -o eth1 -j ACCEPT"
+            - "-A FORWARD -i eth1 -o eth0 -p tcp -d 10.2.0.10 --dport 80 -m conntrack --ctstate NEW -j ACCEPT"
+            - "-t nat -A POSTROUTING -o eth1 -j MASQUERADE"
+            - "-t nat -A PREROUTING -i eth1 -p tcp --dport 8080 -j DNAT --to-destination 10.2.0.10:80"
+    erreurs_typiques:
+      - nom: "DNAT sans règle de transit"
+        modifications: {gw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -j ACCEPT", "-t nat -A POSTROUTING -o eth1 -j MASQUERADE", "-t nat -A PREROUTING -i eth1 -p tcp --dport 8080 -j DNAT --to-destination 10.2.0.10:80"]}}
+        code: PARE_FEU_POLITIQUE
+        noeud: gw
+        objectif: web
+      - nom: "règle de transit écrite avec le port public"
+        modifications: {gw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -j ACCEPT", "-A FORWARD -i eth1 -o eth0 -p tcp -d 10.2.0.10 --dport 8080 -j ACCEPT", "-t nat -A POSTROUTING -o eth1 -j MASQUERADE", "-t nat -A PREROUTING -i eth1 -p tcp --dport 8080 -j DNAT --to-destination 10.2.0.10:80"]}}
+        code: PARE_FEU_POLITIQUE
+        noeud: gw
+        objectif: web
+      - nom: "DNAT dans POSTROUTING"
+        modifications: {gw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -j ACCEPT", "-A FORWARD -i eth1 -o eth0 -p tcp -d 10.2.0.10 --dport 80 -j ACCEPT", "-t nat -A POSTROUTING -o eth1 -j MASQUERADE", "-t nat -A POSTROUTING -p tcp --dport 8080 -j DNAT --to-destination 10.2.0.10:80"]}}
+        code: OBJ_LINT
+        noeud: gw
+        objectif: lint
+      - nom: "politique de transit passée à ACCEPT"
+        modifications: {gw: {firewall: ["-P FORWARD ACCEPT", "-t nat -A POSTROUTING -o eth1 -j MASQUERADE", "-t nat -A PREROUTING -i eth1 -p tcp --dport 8080 -j DNAT --to-destination 10.2.0.10:80"]}}
+        code: OBJ_DEVRAIT_ETRE_BLOQUE
+        objectif: ferme
+      - nom: "DNAT sans le nouveau port"
+        modifications: {gw: {firewall: ["-P FORWARD DROP", "-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT", "-A FORWARD -i eth0 -o eth1 -j ACCEPT", "-A FORWARD -i eth1 -o eth0 -p tcp -d 10.2.0.10 --dport 8080 -j ACCEPT", "-t nat -A POSTROUTING -o eth1 -j MASQUERADE", "-t nat -A PREROUTING -i eth1 -p tcp --dport 8080 -j DNAT --to-destination 10.2.0.10"]}}
+        code: PORT_FERME
+        noeud: b1
+        objectif: web
+
+  - id: epingle
+    titre: "L'épingle (hairpin NAT)"
+    type: topologie
+    types_erreur: [nat-mauvaise-interface]
+    concept: |
+      Le serveur web et le poste a1 sont dans le même LAN. Le service est publié sur l'adresse publique de gw, et a1 l'utilise aussi par cette adresse (par exemple parce que le DNS ne donne que l'adresse publique). Deux pièges se suivent.
+
+      D'abord, une règle DNAT limitée à `-i` (interface d'entrée côté Internet) ne voit pas le paquet de a1, qui arrive par le LAN. Il faut décrire le paquet par sa destination publique (`-d`), pas par son interface d'entrée.
+
+      Ensuite, même traduit, le paquet arrive au serveur avec la source de a1. Le serveur voit un voisin de son LAN et lui répond **directement**, sans repasser par gw. a1 reçoit alors une réponse venant de l'adresse privée du serveur, alors qu'il attend l'adresse publique : aucune socket ne correspond, il répond par un RST. Pour que la réponse repasse par gw, qui seule sait la retraduire, gw doit aussi traduire la **source** de ces paquets-là (SNAT ou MASQUERADE limité au trafic du LAN vers le serveur).
+    consigne: "Le service web est publié sur 203.0.113.1:8080 et inet le joint. a1 doit lui aussi joindre le service par cette adresse publique. Corrige les règles de gw sans casser l'accès d'inet."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 50, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: web, type: server, icone: web, x: 60, y: 230, interfaces: [{name: eth0, addresses: ["10.1.0.20/24"]}],
+           routes: ["default via 10.1.0.1"], services: [{type: http, port: 80}]}
+        - {id: sw, type: switch, x: 240, y: 140, ports: [p1, p2, p3]}
+        - {id: gw, type: router, icone: nat, x: 420, y: 140,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["203.0.113.1/24"]}],
+           firewall: ["-t nat -A PREROUTING -i eth1 -p tcp --dport 8080 -j DNAT --to-destination 10.1.0.20:80",
+                      "-t nat -A POSTROUTING -o eth1 -j MASQUERADE"]}
+        - {id: inet, icone: internet, x: 600, y: 140, interfaces: [{name: eth0, addresses: ["203.0.113.10/24"]}]}
+      links:
+        - {a: "a1:eth0", b: "sw:p1"}
+        - {a: "web:eth0", b: "sw:p2"}
+        - {a: "sw:p3", b: "gw:eth0"}
+        - {a: "gw:eth1", b: "inet:eth0"}
+    modifiable:
+      - {noeud: gw, champs: [firewall]}
+    objectifs:
+      - {id: interne, libelle: "a1 ouvre une connexion TCP vers 203.0.113.1:8080", type: tcp, de: a1, vers: "203.0.113.1", port: 8080}
+      - {id: externe, libelle: "inet ouvre toujours une connexion TCP vers 203.0.113.1:8080", type: tcp, de: inet, vers: "203.0.113.1", port: 8080}
+    envois:
+      - {libelle: "TCP a1 → 203.0.113.1:8080", op: tcp, de: a1, vers: "203.0.113.1", port: 8080}
+    indices:
+      PORT_FERME:
+        - "Le SYN de a1 s'arrête sur gw sans être traduit : la règle de traduction de destination ne le reconnaît pas."
+        - "Compare le paquet de a1 et celui d'inet : même destination, mais pas la même interface d'arrivée sur gw."
+        - "Par quel critère décrire le paquet pour que la règle reconnaisse les deux clients à la fois ?"
+      TCP_REPONSE_INATTENDUE:
+        - "La traduction de destination marche : regarde le trajet de la réponse du serveur, saut par saut."
+        - "Le serveur répond directement à a1, sans repasser par gw, donc la réponse n'est jamais retraduite."
+        - "Quelle adresse source le serveur devrait-il voir pour que sa réponse repasse par gw ? Limite cette traduction au trafic interne vers le serveur."
+      '*':
+        - "Envoie la connexion de a1 et suis le paquet aller puis la réponse."
+        - "Compare l'adresse visée par a1 et l'adresse d'où vient la réponse."
+        - "Quel nœud sait annuler la traduction, et la réponse passe-t-elle par lui ?"
+    solution:
+      modifications:
+        gw:
+          firewall:
+            - "-t nat -A PREROUTING -d 203.0.113.1 -p tcp --dport 8080 -j DNAT --to-destination 10.1.0.20:80"
+            - "-t nat -A POSTROUTING -s 10.1.0.0/24 -d 10.1.0.20 -p tcp --dport 80 -j MASQUERADE"
+            - "-t nat -A POSTROUTING -o eth1 -j MASQUERADE"
+    erreurs_typiques:
+      - nom: "DNAT corrigé, réponse directe du serveur"
+        modifications: {gw: {firewall: ["-t nat -A PREROUTING -d 203.0.113.1 -p tcp --dport 8080 -j DNAT --to-destination 10.1.0.20:80", "-t nat -A POSTROUTING -o eth1 -j MASQUERADE"]}}
+        code: TCP_REPONSE_INATTENDUE
+        noeud: a1
+        objectif: interne
+      - nom: "SNAT ajouté, DNAT encore limité à l'interface Internet"
+        modifications: {gw: {firewall: ["-t nat -A PREROUTING -i eth1 -p tcp --dport 8080 -j DNAT --to-destination 10.1.0.20:80", "-t nat -A POSTROUTING -s 10.1.0.0/24 -d 10.1.0.20 -p tcp --dport 80 -j MASQUERADE", "-t nat -A POSTROUTING -o eth1 -j MASQUERADE"]}}
+        code: PORT_FERME
+        noeud: gw
+        objectif: interne
+
+  - id: ports-epuises
+    titre: "Combien de ports derrière une adresse ?"
+    type: calcul
+    types_erreur: [calcul-bits]
+    concept: |
+      Conntrack identifie une connexion traduite par son tuple de réponse : protocole, adresse et port du serveur, adresse et port publics de la passerelle. Deux connexions simultanées vers **le même** serveur et le même port ne se distinguent donc que par le port public choisi par la passerelle. Le nombre de ports disponibles dans la plage borne le nombre de connexions simultanées vers une même destination, pour une adresse publique.
+
+      Vers une **autre** destination (autre adresse ou autre port de serveur), le tuple change : la même adresse et le même port publics peuvent servir à nouveau.
+
+      La plage se fixe dans la règle : `-t nat -A POSTROUTING -o eth1 -p tcp -j SNAT --to-source 203.0.113.1:1024-65535`, où `-p tcp` est obligatoire pour donner des ports et `--to-source adresse:min-max` donne l'adresse publique et la plage de ports, bornes comprises. Une plage de `min` à `max` compte `max - min + 1` ports.
+    consigne: "Une application ouvre 70 000 connexions TCP simultanées vers le même serveur, même adresse et même port, à travers une passerelle SNAT."
+    champs:
+      - {id: ports, libelle: "a) Nombre de ports dans la plage 1024-65535", question: libre, saisie: nombre, aide: "nombre seul"}
+      - {id: ip_large, libelle: "b) Nombre minimal d'adresses publiques avec cette plage", question: libre, saisie: nombre, aide: "nombre seul"}
+      - {id: ip_etroite, libelle: "c) Nombre minimal d'adresses publiques avec la plage 32768-60999", question: libre, saisie: nombre, aide: "nombre seul"}
+      - {id: deux_dest, libelle: "d) Connexions simultanées possibles pour une seule adresse publique et la plage 1024-65535, réparties sur deux serveurs différents", question: libre, saisie: nombre, aide: "nombre seul"}
+    indices:
+      '*':
+        - "Une plage compte ses deux bornes : fais la soustraction, puis n'oublie pas la borne de départ."
+        - "Une adresse publique ne fournit, vers une même destination, qu'autant de connexions que la plage a de ports. Au-delà, il faut une adresse de plus, et on arrondit toujours vers le haut."
+        - "Pour deux destinations, demande-toi si le tuple de réponse change : si oui, le même port public peut-il servir une fois vers chacune ?"
+    solution: {ports: "64512", ip_large: "2", ip_etroite: "3", deux_dest: "129024"}
+    erreurs_typiques:
+      - {nom: "borne oubliée", reponse: {ports: "64511"}, code: REPONSE_FAUSSE, champ: ports}
+      - {nom: "division arrondie vers le bas", reponse: {ip_large: "1"}, code: REPONSE_FAUSSE, champ: ip_large}
+      - {nom: "plage étroite arrondie vers le bas", reponse: {ip_etroite: "2"}, code: REPONSE_FAUSSE, champ: ip_etroite}
+      - {nom: "ports partagés entre destinations", reponse: {deux_dest: "64512"}, code: REPONSE_FAUSSE, champ: deux_dest}

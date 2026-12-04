@@ -1,0 +1,195 @@
+id: binaire-ipv4
+numero: 1
+titre: "Le binaire et l'adresse IPv4"
+resume: "Lire un octet, écrire une adresse sur 32 bits, poser un masque et trouver le réseau, la diffusion et les adresses spéciales."
+exercices:
+
+  - id: lire-octet
+    titre: "Lire un octet"
+    type: calcul
+    types_erreur: [calcul-bits]
+    concept: |
+      Un octet est un groupe de huit bits. Chaque bit a un poids fixe qui dépend de sa place : de gauche à droite, 128, 64, 32, 16, 8, 4, 2 et 1. La grille affiche ces poids sous chaque case.
+
+      La valeur décimale d'un octet est la somme des poids de ses bits à 1, et les bits à 0 ne comptent pas. Par exemple, `10100000` vaut 128 + 32, donc 160. Un octet va donc de 0 (huit zéros) à 255 (huit uns), parce que 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = 255.
+
+      Pour écrire un nombre en binaire, tu pars du poids le plus fort. Si le poids tient dans ce qui reste à placer, tu mets 1 et tu le retires ; sinon tu mets 0. Puis tu passes au poids suivant, jusqu'au dernier.
+    consigne: "Donne la valeur décimale des octets a et c, et écris 77 en binaire en cliquant sur les bits de la grille b."
+    visuel:
+      - {bits: "10101100", libelle: "octet a : 10101100"}
+      - {bits: "11110000", libelle: "octet c : 11110000"}
+    champs:
+      - {id: a, libelle: "a) 10101100 en décimal", question: octet-decimal, entree: {bits: "10101100"}, saisie: nombre}
+      - {id: b, libelle: "b) 77 en binaire", question: octet-binaire, entree: {valeur: 77}, saisie: bits8}
+      - {id: c, libelle: "c) 11110000 en décimal", question: octet-decimal, entree: {bits: "11110000"}, saisie: nombre}
+    indices:
+      CALC_BINAIRE:
+        - "La valeur d'un octet est la somme des poids de ses bits à 1, et seulement d'eux."
+        - "Les bits marqués en rouge sont ceux où ta réponse et l'énoncé ne concordent pas : reprends leur poids un par un."
+        - "Pour écrire un nombre en binaire, pars du plus grand poids : s'il tient dans ce qui reste, mets un et retire-le, sinon mets zéro, puis passe au poids suivant."
+    solution: {a: "172", b: "01001101", c: "240"}
+    erreurs_typiques:
+      - {nom: "un poids compté en trop", reponse: {a: "173"}, code: CALC_BINAIRE, champ: a}
+      - {nom: "bits écrits à l'envers", reponse: {b: "10110010"}, code: CALC_BINAIRE, champ: b}
+      - {nom: "octet lu de droite à gauche", reponse: {c: "15"}, code: CALC_BINAIRE, champ: c}
+      - {nom: "valeur hors octet", reponse: {a: "300"}, code: CALC_SYNTAXE, champ: a}
+
+  - id: adresse-32-bits
+    titre: "Une adresse sur 32 bits"
+    type: calcul
+    types_erreur: [calcul-bits]
+    concept: |
+      Une adresse IPv4 est un nombre de 32 bits. Pour la lire plus facilement, on la découpe en quatre octets et on écrit chaque octet en décimal, séparé du suivant par un point : c'est la notation décimale pointée.
+
+      La conversion se fait donc octet par octet, et chaque octet occupe toujours exactement huit bits, même quand il vaut zéro. Les zéros de tête comptent : sans eux, les bits glisseraient d'un octet à l'autre et l'adresse changerait.
+
+      C'est cette écriture en 32 bits qui permet ensuite de poser un masque, de calculer un réseau ou de comparer deux adresses.
+    consigne: "Écris 10.1.0.10, l'adresse de a1 dans le LAN A du labo, sur 32 bits en cliquant sur les cases."
+    champs:
+      - {id: adresse, libelle: "10.1.0.10 en binaire", question: binaire, entree: {adresse: "10.1.0.10"}, saisie: bits32}
+    indices:
+      CALC_BINAIRE:
+        - "Chaque octet se convertit séparément, sur huit bits, de gauche à droite."
+        - "L'octet encadré en rouge est faux, les autres sont justes : ne touche qu'à lui et compare la valeur affichée au-dessus avec celle de l'adresse."
+        - "Dans cet octet, cherche le plus grand poids qui tient dans la valeur, mets-le à un, puis continue avec ce qui reste."
+    solution: {adresse: "00001010.00000001.00000000.00001010"}
+    erreurs_typiques:
+      - {nom: "octet écrit à l'envers", reponse: {adresse: "00001010.10000000.00000000.00001010"}, code: CALC_BINAIRE, champ: adresse}
+      - {nom: "dernier octet décalé", reponse: {adresse: "00001010.00000001.00000000.00010100"}, code: CALC_BINAIRE, champ: adresse}
+
+  - id: masque
+    titre: "Le masque"
+    type: calcul
+    types_erreur: [masque-incoherent]
+    concept: |
+      Le masque dit quels bits de l'adresse désignent le réseau. Il compte toujours une suite de bits à 1 en tête, puis uniquement des bits à 0, sans trou. La notation /n, appelée longueur de préfixe, donne simplement le nombre de bits à 1.
+
+      On écrit le masque en décimal pointé comme une adresse. Un octet entièrement à 1 vaut 255, un octet entièrement à 0 vaut 0, et l'octet où la suite de 1 s'arrête additionne les poids de ses bits à 1, qui sont toujours ceux de gauche. Ainsi /12 donne huit bits à 1 dans le premier octet et quatre dans le deuxième : 255.240.0.0.
+
+      Dans l'autre sens, la longueur de préfixe d'un masque est le nombre total de ses bits à 1. La grille sous chaque case de masque te montre les bits de ce que tu écris.
+    consigne: "Écris les masques des préfixes /26 et /20, puis donne la longueur de préfixe du masque 255.255.255.248."
+    champs:
+      - {id: m26, libelle: "Masque d'un /26", question: masque, entree: {adresse: "10.1.0.0/26"}, saisie: adresse}
+      - {id: m20, libelle: "Masque d'un /20", question: masque, entree: {adresse: "10.1.0.0/20"}, saisie: adresse}
+      - id: p
+        libelle: "Préfixe de 255.255.255.248"
+        question: prefixe
+        entree: {masque: "255.255.255.248"}
+        saisie: nombre
+        aide: "/n"
+        indices:
+          CALC_PREFIXE:
+            - "La longueur de préfixe est le nombre de bits à un du masque."
+            - "Chaque octet qui vaut le maximum compte huit bits à un ; convertis en binaire le dernier octet qui n'est pas nul."
+            - "Ajoute les bits à un de chaque octet, de gauche à droite, sans oublier ceux de l'octet partiel."
+    indices:
+      masque-incoherent:
+        - "Un masque, c'est une suite de bits à un en tête, puis uniquement des bits à zéro : jamais de zéro au milieu des uns."
+        - "Compte les octets entièrement à un, puis le nombre de bits à un qui restent pour l'octet suivant."
+        - "Dans l'octet partiel, les bits à un occupent les poids les plus forts : additionne ces poids-là en partant de la gauche."
+    solution: {m26: "255.255.255.192", m20: "255.255.240.0", p: "29"}
+    erreurs_typiques:
+      - {nom: "un bit de trop", reponse: {m26: "255.255.255.224"}, code: CALC_MASQUE, champ: m26, sous_type: masque-incoherent}
+      - {nom: "bits à 1 en fin d'octet", reponse: {m20: "255.255.15.0"}, code: CALC_MASQUE, champ: m20, sous_type: masque-incoherent}
+      - {nom: "octet oublié", reponse: {m20: "255.240.0.0"}, code: CALC_MASQUE, champ: m20}
+      - {nom: "préfixe mal compté", reponse: {p: "28"}, code: CALC_PREFIXE, champ: p}
+
+  - id: reseau-diffusion
+    titre: "Réseau et diffusion"
+    type: calcul
+    types_erreur: [calcul-bits, adresse-reseau-ou-diffusion]
+    concept: |
+      Le masque coupe l'adresse en deux : à gauche la partie réseau, commune à toutes les machines du sous-réseau, à droite la partie hôte, propre à chacune. La grille colore ces deux parties et trace la coupure.
+
+      L'adresse de réseau garde la partie réseau et met tous les bits d'hôte à zéro : c'est un ET logique entre l'adresse et le masque. L'adresse de diffusion garde la même partie réseau et met tous les bits d'hôte à un : un paquet envoyé vers elle s'adresse à toutes les machines du sous-réseau.
+
+      Ces deux adresses sont réservées et ne se donnent pas à un hôte. Les adresses utilisables sont donc celles qui se trouvent strictement entre elles : la première suit l'adresse de réseau, la dernière précède la diffusion.
+    consigne: "Pour 10.1.0.77/26, donne l'adresse de réseau, l'adresse de diffusion, la première et la dernière adresse utilisables."
+    visuel:
+      - {adresse: "10.1.0.77", prefixe: 26, libelle: "10.1.0.77/26"}
+    champs:
+      - {id: reseau, libelle: "Adresse de réseau", question: reseau, entree: {adresse: "10.1.0.77/26"}}
+      - {id: diffusion, libelle: "Adresse de diffusion", question: broadcast, entree: {adresse: "10.1.0.77/26"}}
+      - {id: premiere, libelle: "Première adresse utilisable", question: premiere, entree: {adresse: "10.1.0.77/26"}}
+      - {id: derniere, libelle: "Dernière adresse utilisable", question: derniere, entree: {adresse: "10.1.0.77/26"}}
+    indices:
+      CALC_RESEAU:
+        - "Regarde l'octet où le masque coupe : c'est le seul qui demande un calcul."
+        - "Les octets entièrement à gauche de la coupure se recopient tels quels ; dans l'octet coupé, lis les bits de l'adresse sur la grille."
+        - "Garde les bits situés à gauche de la coupure et remplace tous ceux de droite par des zéros : c'est le ET logique avec le masque."
+      CALC_BROADCAST:
+        - "Regarde l'octet où le masque coupe : c'est là que la diffusion diffère de l'adresse."
+        - "La partie réseau ne change pas ; seule la partie hôte, à droite de la coupure, est concernée."
+        - "Garde les bits situés à gauche de la coupure et mets tous ceux de droite à un, puis reconvertis cet octet en décimal."
+      adresse-reseau-ou-diffusion:
+        - "La première et la dernière adresse du bloc ont un rôle réservé."
+        - "L'adresse dont tous les bits d'hôte sont à zéro désigne le réseau ; celle dont ils sont tous à un sert à la diffusion."
+        - "Une adresse utilisable par un hôte se trouve strictement entre ces deux bornes : décale-toi d'un cran vers l'intérieur du bloc."
+    solution: {reseau: "10.1.0.64", diffusion: "10.1.0.127", premiere: "10.1.0.65", derniere: "10.1.0.126"}
+    erreurs_typiques:
+      - {nom: "masque /24 appliqué par réflexe", reponse: {reseau: "10.1.0.0"}, code: CALC_RESEAU, champ: reseau}
+      - {nom: "adresse de départ recopiée", reponse: {reseau: "10.1.0.77"}, code: CALC_RESEAU, champ: reseau}
+      - {nom: "diffusion d'un /24", reponse: {diffusion: "10.1.0.255"}, code: CALC_BROADCAST, champ: diffusion}
+      - {nom: "adresse de réseau donnée comme première", reponse: {premiere: "10.1.0.64"}, code: CALC_PREMIERE, champ: premiere, sous_type: adresse-reseau-ou-diffusion}
+      - {nom: "diffusion donnée comme dernière", reponse: {derniere: "10.1.0.127"}, code: CALC_DERNIERE, champ: derniere, sous_type: adresse-reseau-ou-diffusion}
+
+  - id: meme-reseau
+    titre: "Même réseau ?"
+    type: calcul
+    types_erreur: [calcul-bits]
+    concept: |
+      Deux machines sont dans le même sous-réseau quand leurs adresses ont exactement les mêmes bits dans la partie réseau. Les bits d'hôte, eux, peuvent différer librement : c'est justement ce qui distingue les machines.
+
+      C'est la question que se pose une machine avant chaque envoi. Si la destination est dans son sous-réseau, elle la joint directement sur le lien, après une requête ARP. Sinon, elle confie le paquet à sa passerelle. Une erreur ici envoie le paquet au mauvais endroit.
+
+      Pour comparer, écris les deux adresses en binaire l'une sous l'autre et regarde seulement les bits à gauche de la coupure du masque. Les grilles de chaque paire te montrent ces bits.
+    consigne: "Pour chaque paire, dis si les deux adresses sont dans le même sous-réseau, avec le préfixe indiqué."
+    champs:
+      - {id: p1, libelle: "10.1.0.10/26 et 10.1.0.60/26", question: appartenance, entree: {reseau: "10.1.0.10/26", adresse: "10.1.0.60"}, saisie: ouinon, visuel: [{paire: ["10.1.0.10/26", "10.1.0.60/26"]}]}
+      - {id: p2, libelle: "10.1.0.10/26 et 10.1.0.70/26", question: appartenance, entree: {reseau: "10.1.0.10/26", adresse: "10.1.0.70"}, saisie: ouinon, visuel: [{paire: ["10.1.0.10/26", "10.1.0.70/26"]}]}
+      - {id: p3, libelle: "10.1.0.130/25 et 10.1.0.200/25", question: appartenance, entree: {reseau: "10.1.0.130/25", adresse: "10.1.0.200"}, saisie: ouinon, visuel: [{paire: ["10.1.0.130/25", "10.1.0.200/25"]}]}
+      - {id: p4, libelle: "10.0.12.1/30 et 10.0.12.2/30 (le lien r1 – r2)", question: appartenance, entree: {reseau: "10.0.12.1/30", adresse: "10.0.12.2"}, saisie: ouinon, visuel: [{paire: ["10.0.12.1/30", "10.0.12.2/30"]}]}
+      - {id: p5, libelle: "10.0.12.2/30 et 10.0.12.5/30", question: appartenance, entree: {reseau: "10.0.12.2/30", adresse: "10.0.12.5"}, saisie: ouinon, visuel: [{paire: ["10.0.12.2/30", "10.0.12.5/30"]}]}
+    indices:
+      CALC_APPARTENANCE:
+        - "Deux adresses sont dans le même sous-réseau quand leurs bits de la partie réseau sont identiques."
+        - "Ne compare que les bits à gauche de la coupure du masque ; les bits d'hôte peuvent différer sans rien changer."
+        - "La partie réseau de la paire désignée est maintenant encadrée sur les deux grilles : compare-la colonne par colonne, de gauche à droite."
+    solution: {p1: "oui", p2: "non", p3: "oui", p4: "oui", p5: "non"}
+    erreurs_typiques:
+      - {nom: "même début d'adresse pris pour même réseau", reponse: {p2: "oui"}, code: CALC_APPARTENANCE, champ: p2}
+      - {nom: "lien point à point mal lu", reponse: {p4: "non"}, code: CALC_APPARTENANCE, champ: p4}
+      - {nom: "voisins numériques séparés par la coupure", reponse: {p5: "oui"}, code: CALC_APPARTENANCE, champ: p5}
+
+  - id: adresses-speciales
+    titre: "Adresses spéciales"
+    type: calcul
+    types_erreur: [calcul-bits]
+    concept: |
+      Certains blocs d'adresses ont un rôle réservé, fixé par des RFC et recensé par l'IANA. Les adresses privées de la RFC 1918 (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16) servent dans les réseaux internes et ne sont jamais routées sur Internet. Le bloc 100.64.0.0/10 de la RFC 6598 est l'espace partagé des opérateurs, utilisé derrière un NAT d'opérateur (CGNAT).
+
+      Le bloc 127.0.0.0/8 est la boucle locale : un paquet vers lui ne quitte jamais la machine. Le bloc 169.254.0.0/16 de la RFC 3927 sert à l'autoconfiguration sur un lien, sans serveur DHCP. Les trois blocs de la RFC 5737 (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24) sont réservés à la documentation. Le bloc 224.0.0.0/4 est la multidiffusion. Une adresse qui n'est dans aucun bloc réservé est publique.
+
+      Le piège vient des préfixes qui ne s'arrêtent pas sur une frontière d'octet, comme /12 ou /10 : il faut alors comparer les bits de l'octet coupé, pas seulement les chiffres décimaux.
+    consigne: "Classe chacune des dix adresses dans sa catégorie."
+    champs:
+      - {id: s1, libelle: "172.31.255.254", question: categorie, entree: {adresse: "172.31.255.254"}, saisie: choix}
+      - {id: s2, libelle: "172.32.0.1", question: categorie, entree: {adresse: "172.32.0.1"}, saisie: choix}
+      - {id: s3, libelle: "127.0.0.53", question: categorie, entree: {adresse: "127.0.0.53"}, saisie: choix}
+      - {id: s4, libelle: "169.254.169.254", question: categorie, entree: {adresse: "169.254.169.254"}, saisie: choix}
+      - {id: s5, libelle: "100.64.12.7", question: categorie, entree: {adresse: "100.64.12.7"}, saisie: choix}
+      - {id: s6, libelle: "100.128.0.1", question: categorie, entree: {adresse: "100.128.0.1"}, saisie: choix}
+      - {id: s7, libelle: "192.0.2.10", question: categorie, entree: {adresse: "192.0.2.10"}, saisie: choix}
+      - {id: s8, libelle: "203.0.113.10 (inet dans le labo)", question: categorie, entree: {adresse: "203.0.113.10"}, saisie: choix}
+      - {id: s9, libelle: "224.0.0.251", question: categorie, entree: {adresse: "224.0.0.251"}, saisie: choix}
+      - {id: s10, libelle: "10.255.255.255", question: categorie, entree: {adresse: "10.255.255.255"}, saisie: choix}
+    indices:
+      CALC_CATEGORIE:
+        - "Un bloc réservé se définit par une adresse et une longueur de préfixe : seule sa partie réseau compte."
+        - "Pour un bloc qui ne s'arrête pas sur une frontière d'octet, écris en binaire l'octet où il coupe, pour le bloc comme pour l'adresse."
+        - "Compare les premiers bits de l'adresse avec ceux du bloc, sur toute la longueur de son préfixe : une seule différence, et l'adresse est en dehors du bloc."
+    solution: {s1: privee, s2: publique, s3: bouclage, s4: lien-local, s5: partagee-cgnat, s6: publique, s7: documentation, s8: documentation, s9: multicast, s10: privee}
+    erreurs_typiques:
+      - {nom: "172.32 pris pour un bloc privé", reponse: {s2: privee}, code: CALC_CATEGORIE, champ: s2}
+      - {nom: "100.128 pris pour le CGNAT", reponse: {s6: partagee-cgnat}, code: CALC_CATEGORIE, champ: s6}
+      - {nom: "adresse de documentation prise pour publique", reponse: {s8: publique}, code: CALC_CATEGORIE, champ: s8}

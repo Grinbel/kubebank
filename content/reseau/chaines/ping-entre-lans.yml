@@ -1,0 +1,162 @@
+id: ping-entre-lans
+titre: "Un ping d'un LAN à l'autre, saut par saut"
+resume: "sb-a1 (10.1.0.10) envoie un ping à sb-b1 (10.2.0.10) : il choisit sa passerelle, la trouve par ARP, lui confie la trame ; sb-r1 puis sb-r2 décrémentent le TTL et choisissent le saut suivant ; sb-b1 répond, et la réponse refait le chemin à l'envers par la route par défaut de sb-r2."
+verifie: "2026-12-04 ; rejoué dans une copie du labo lab/reseau (netns, noyau Linux 6.8, iproute2, iputils 20240117, tcpdump) : sorties de ip route get, ip neigh, ping et nstat recopiées telles quelles ; man ip-route(8), ip-neighbour(8), ip-sysctl (documentation du noyau : ip_forward, rp_filter)."
+colonnes:
+  - {id: a1, titre: "sb-a1", sous_titre: "10.1.0.10/24, pile locale"}
+  - {id: lana, titre: "LAN A", sous_titre: "pont sb-swa, 10.1.0.0/24"}
+  - {id: r1, titre: "sb-r1", sous_titre: "lana 10.1.0.1, to-r2 10.0.12.1"}
+  - {id: transit, titre: "Transit", sous_titre: "10.0.12.0/30"}
+  - {id: r2, titre: "sb-r2", sous_titre: "to-r1 10.0.12.2, lanb 10.2.0.1"}
+  - {id: lanb, titre: "LAN B", sous_titre: "pont sb-swb, 10.2.0.0/24"}
+  - {id: b1, titre: "sb-b1", sous_titre: "10.2.0.10/24"}
+noeuds:
+  - id: ping
+    col: a1
+    type: source
+    titre: "ping 10.2.0.10"
+    sous: "requête ICMP echo, TTL 64"
+    voir: "sudo ip netns exec sb-a1 ping -c 2 10.2.0.10"
+    voir_options:
+      - {o: "ip netns exec sb-a1", d: "lance la commande dans le netns sb-a1, avec ses interfaces et ses routes"}
+      - {o: "-c 2", d: "envoie deux requêtes puis s'arrête ; la réponse affiche ttl=62 : deux routeurs ont chacun retiré 1"}
+  - id: route_a1
+    col: a1
+    type: config
+    titre: "Table de routage de sb-a1"
+    sous: "10.2.0.10 n'est pas sur le LAN : route par défaut"
+    lignes:
+      - {k: "connecté", v: "10.1.0.0/24 dev eth0"}
+      - {k: "défaut", v: "default via 10.1.0.1 dev eth0"}
+      - {k: "décision", v: "10.2.0.10 via 10.1.0.1 dev eth0 src 10.1.0.10"}
+    voir: "sudo ip netns exec sb-a1 ip route get 10.2.0.10"
+    voir_options:
+      - {o: "route get 10.2.0.10", d: "demande au noyau la route qu'il choisirait pour cette adresse : passerelle (via), interface (dev) et adresse source (src)"}
+  - id: arp_a1
+    col: a1
+    type: objet
+    titre: "Cache ARP de sb-a1"
+    sous: "quelle MAC porte 10.1.0.1 ?"
+    lignes:
+      - {k: "si absent", v: "requête ARP diffusée : who-has 10.1.0.1 tell 10.1.0.10"}
+      - {k: "ensuite", v: "10.1.0.1 dev eth0 lladdr <MAC de lana> REACHABLE"}
+    voir: "sudo ip netns exec sb-a1 ip neigh"
+    voir_options:
+      - {o: "neigh", d: "affiche le cache des voisins (ARP en IPv4) : adresse IP, interface, MAC (lladdr) et état"}
+  - id: trame
+    col: lana
+    type: paquet
+    titre: "Trame vers la MAC de sb-r1"
+    sous: "l'adresse IP de destination reste 10.2.0.10"
+    lignes:
+      - {k: "Ethernet", v: "MAC de sb-a1 → MAC de lana (sb-r1)"}
+      - {k: "IP", v: "10.1.0.10 → 10.2.0.10, TTL 64"}
+    voir: "sudo ip netns exec sb-r1 tcpdump -eni lana icmp"
+    voir_options:
+      - {o: "-e", d: "affiche aussi les adresses MAC de chaque trame"}
+      - {o: "-n", d: "pas de résolution de noms"}
+      - {o: "-i lana", d: "écoute l'interface de sb-r1 côté LAN A"}
+      - {o: "icmp", d: "filtre : seulement les paquets ICMP"}
+  - id: r1
+    col: r1
+    type: acteur
+    titre: "sb-r1 route le paquet"
+    sous: "ip_forward = 1, TTL 64 → 63"
+    lignes:
+      - {k: "décision", v: "10.2.0.10 via 10.0.12.2 dev to-r2"}
+      - {k: "réécrit", v: "les MAC (nouvelle trame), pas les adresses IP"}
+    voir: "sudo ip netns exec sb-r1 ip route get 10.2.0.10"
+    voir_options:
+      - {o: "route get 10.2.0.10", d: "on attend « via 10.0.12.2 dev to-r2 » : la route statique vers le LAN B"}
+  - id: arp_transit
+    col: transit
+    type: objet
+    titre: "ARP sur le transit"
+    sous: "sb-r1 cherche la MAC de 10.0.12.2"
+    lignes:
+      - {k: "entrée", v: "10.0.12.2 lladdr <MAC de to-r1> REACHABLE"}
+    voir: "sudo ip netns exec sb-r1 ip neigh show dev to-r2"
+    voir_options:
+      - {o: "show dev to-r2", d: "limite l'affichage aux voisins de l'interface to-r2 ; le nom de l'interface disparaît alors de chaque ligne"}
+  - id: r2
+    col: r2
+    type: acteur
+    titre: "sb-r2 livre sur son LAN"
+    sous: "TTL 63 → 62, 10.2.0.0/24 est connecté"
+    lignes:
+      - {k: "aller", v: "10.2.0.0/24 dev lanb (directement connecté)"}
+      - {k: "retour", v: "default via 10.0.12.1"}
+    voir: "sudo ip netns exec sb-r2 ip route"
+    voir_options:
+      - {o: "route", d: "affiche toute la table de routage de sb-r2"}
+  - id: arp_b1
+    col: lanb
+    type: objet
+    titre: "ARP pour sb-b1"
+    sous: "sb-r2 cherche la MAC de 10.2.0.10"
+    lignes:
+      - {k: "entrée", v: "10.2.0.10 lladdr <MAC de sb-b1> REACHABLE"}
+    voir: "sudo ip netns exec sb-r2 ip neigh show dev lanb"
+    voir_options:
+      - {o: "show dev lanb", d: "voisins de sb-r2 côté LAN B"}
+  - id: b1
+    col: b1
+    type: acteur
+    titre: "sb-b1 répond (echo reply)"
+    sous: "10.2.0.10 → 10.1.0.10, par sa passerelle 10.2.0.1"
+    lignes:
+      - {k: "retour", v: "default via 10.2.0.1"}
+    voir: "sudo ip netns exec sb-b1 tcpdump -ni eth0 icmp"
+    voir_options:
+      - {o: "-n", d: "pas de résolution de noms"}
+      - {o: "-i eth0", d: "écoute l'unique interface de sb-b1"}
+      - {o: "icmp", d: "on doit voir passer « echo request » puis « echo reply »"}
+liens:
+  - {de: ping, a: route_a1, type: declenche, etape: 1, label: "où envoyer 10.2.0.10 ?", recit: "ping fabrique une requête ICMP echo vers 10.2.0.10. Le noyau de sb-a1 consulte sa table : 10.2.0.10 n'est pas dans 10.1.0.0/24, il retient la route par défaut, via 10.1.0.1."}
+  - {de: route_a1, a: arp_a1, type: lit, etape: 2, label: "MAC de 10.1.0.1 ?", recit: "Pour envoyer une trame à la passerelle, il faut son adresse MAC. Si le cache ARP ne la connaît pas, sb-a1 diffuse une requête ARP sur le LAN A et sb-r1 répond."}
+  - {de: arp_a1, a: trame, type: cree, etape: 3, label: "trame vers la MAC de sb-r1", recit: "sb-a1 émet la trame : MAC de destination celle de sb-r1, adresse IP de destination toujours 10.2.0.10. Le pont sb-swa la commute vers le port de sb-r1."}
+  - {de: trame, a: r1, type: envoie, etape: 4, label: "TTL 64 → 63, via 10.0.12.2", recit: "sb-r1 reçoit un paquet qui ne lui est pas destiné. Comme ip_forward vaut 1, il le route : il retire 1 au TTL et choisit la route 10.2.0.0/24 via 10.0.12.2."}
+  - {de: r1, a: arp_transit, type: lit, etape: 4, label: "MAC de 10.0.12.2 ?", recit: "Sur le transit aussi, sb-r1 a besoin de la MAC du prochain saut : nouvelle résolution ARP, nouvelle trame."}
+  - {de: arp_transit, a: r2, type: envoie, etape: 5, label: "TTL 63 → 62", recit: "sb-r2 reçoit le paquet sur to-r1, retire 1 au TTL et voit que 10.2.0.0/24 est directement connecté sur lanb."}
+  - {de: r2, a: arp_b1, type: lit, etape: 6, label: "MAC de 10.2.0.10 ?", recit: "Dernier saut : sb-r2 résout la MAC de sb-b1 par ARP sur le LAN B."}
+  - {de: arp_b1, a: b1, type: envoie, etape: 6, label: "livré à sb-b1", recit: "La trame arrive à sb-b1 par le pont sb-swb. sb-b1 reconnaît son adresse et prépare une réponse ICMP echo reply."}
+  - {de: b1, a: r2, type: repond, etape: 7, label: "echo reply via 10.2.0.1", recit: "La réponse, de 10.2.0.10 vers 10.1.0.10, suit la route par défaut de sb-b1 vers sb-r2."}
+  - {de: r2, a: r1, type: repond, etape: 8, label: "default via 10.0.12.1", recit: "sb-r2 ne connaît pas 10.1.0.0/24 en détail : sa route par défaut renvoie vers sb-r1. Sans elle, la réponse n'aurait aucun chemin."}
+  - {de: r1, a: ping, type: repond, etape: 9, label: "10.1.0.0/24 connecté, ttl=62", recit: "sb-r1 livre la réponse sur le LAN A. ping l'affiche avec ttl=62 : le TTL de départ de sb-b1 (64) moins deux routeurs."}
+pannes:
+  - id: passerelle-absente
+    titre: "sb-a1 n'a pas de route par défaut"
+    casse: ["noeud:route_a1"]
+    symptome: "ping échoue immédiatement, sans rien envoyer : « ping: connect: Network is unreachable »."
+    diagnostic: "sudo ip netns exec sb-a1 ip route get 10.2.0.10"
+    diagnostic_options:
+      - {o: "route get 10.2.0.10", d: "répond « RTNETLINK answers: Network is unreachable » quand aucune route ne couvre la destination"}
+    explication: "Sans route par défaut, sb-a1 ne connaît que 10.1.0.0/24. Le noyau refuse le paquet au moment de l'envoi : aucune trame ne part, pas même une requête ARP. Une route par défaut via 10.1.0.1 (ip route add default via 10.1.0.1) rétablit le chemin."
+  - id: route-aller-r1
+    titre: "sb-r1 n'a plus la route vers 10.2.0.0/24"
+    casse: ["lien:trame>r1"]
+    aval: ["lien:r1>arp_transit", "lien:arp_transit>r2", "lien:r2>arp_b1", "lien:arp_b1>b1", "lien:b1>r2", "lien:r2>r1", "lien:r1>ping"]
+    symptome: "ping affiche « From 10.0.13.2 icmp_seq=1 Time to live exceeded » : le paquet tourne en rond."
+    diagnostic: "sudo ip netns exec sb-r1 ip route get 10.2.0.10"
+    diagnostic_options:
+      - {o: "route get 10.2.0.10", d: "répond « 10.2.0.10 via 10.0.13.2 dev to-gw » : faute de route précise, sb-r1 suit sa route par défaut vers sb-gw"}
+    explication: "Dans le labo, sb-r1 a une route par défaut vers sb-gw, et sb-gw renvoie 10.2.0.0/24 vers sb-r1 : le paquet fait des allers-retours entre les deux jusqu'à ce que son TTL tombe à 0, et sb-gw (10.0.13.2) signale « Time exceeded ». Sans route par défaut sur sb-r1, on lirait à la place « Destination Net Unreachable » envoyé par 10.1.0.1. Le remède est la route statique 10.2.0.0/24 via 10.0.12.2 sur sb-r1."
+  - id: route-retour-r2
+    titre: "sb-r2 n'a pas de route de retour vers 10.1.0.0/24"
+    casse: ["lien:arp_transit>r2"]
+    symptome: "ping perd 100 % des paquets, sans message d'erreur. tcpdump sur sb-b1 ne voit même pas la requête arriver."
+    diagnostic: "sudo ip netns exec sb-r2 ip route get 10.1.0.10\nsudo ip netns exec sb-r2 nstat -az TcpExtIPReversePathFilter"
+    diagnostic_options:
+      - {o: "route get 10.1.0.10", d: "répond « RTNETLINK answers: Network is unreachable » : sb-r2 ne sait pas joindre la source"}
+      - {o: "nstat -az", d: "affiche les compteurs réseau du noyau ; -a donne les valeurs absolues, -z montre aussi les compteurs à zéro"}
+      - {o: "TcpExtIPReversePathFilter", d: "nombre de paquets jetés par le contrôle de la source (rp_filter) ; il augmente d'un par ping"}
+    explication: "On s'attendrait à ce que la requête arrive et que seule la réponse se perde. Mais le labo garde le réglage net.ipv4.conf.*.rp_filter = 2 (mode souple) : un paquet entrant est jeté si sa source n'est joignable par aucune route. Sans route par défaut, sb-r2 ne joint pas 10.1.0.10 et jette la requête dès l'entrée. Avec rp_filter = 0, la requête atteindrait sb-b1 et ce serait la réponse qui mourrait sur sb-r2. Dans les deux cas, le remède est la route default via 10.0.12.1."
+  - id: forward-r2
+    titre: "Le routage est coupé sur sb-r2 (ip_forward = 0)"
+    casse: ["noeud:r2"]
+    symptome: "ping perd 100 % des paquets, sans message d'erreur. Les routes sont toutes justes."
+    diagnostic: "sudo ip netns exec sb-r2 sysctl net.ipv4.ip_forward\nsudo ip netns exec sb-r2 nstat -az IpInAddrErrors"
+    diagnostic_options:
+      - {o: "sysctl net.ipv4.ip_forward", d: "affiche le réglage : 0 signifie que le noyau ne transmet aucun paquet d'une interface à l'autre"}
+      - {o: "IpInAddrErrors", d: "compteur des paquets reçus pour une adresse qui n'est pas locale ; il augmente quand un hôte qui ne route pas reçoit du transit"}
+    explication: "Avec ip_forward à 0, sb-r2 se comporte comme un simple hôte : un paquet pour 10.2.0.10 n'est pas pour lui, il le jette en silence et compte une erreur d'adresse (IpInAddrErrors). Aucun message ICMP ne revient vers sb-a1. sysctl -w net.ipv4.ip_forward=1 rétablit le routage."

@@ -1,0 +1,400 @@
+id: routage-statique
+numero: 5
+titre: "Routage statique et plus long préfixe"
+resume: "Donner une passerelle, écrire l'aller puis le retour, choisir la route la plus précise, prédire ip route get et activer le transfert sur un routeur."
+exercices:
+
+  - id: passerelle
+    titre: "La passerelle"
+    type: topologie
+    oracle: true
+    types_erreur: [passerelle-absente, passerelle-hors-lien]
+    concept: |
+      Avant d'envoyer un paquet, une machine cherche dans sa table de routage la route qui couvre la destination. Ses routes connectées couvrent seulement les réseaux de ses propres interfaces : ici, a1 ne connaît que le LAN A. Pour tout le reste, il lui faut une route par défaut, `default via <passerelle>`, qui confie le paquet à un routeur.
+
+      La passerelle doit être joignable directement sur un lien de la machine, donc dans le sous-réseau de l'une de ses interfaces. Sinon le noyau refuse la route avec `Error: Nexthop has invalid gateway.` Elle doit aussi être une autre machine : donner sa propre adresse comme passerelle ne mène nulle part.
+
+      La commande `ip route add default via <adresse>` ajoute cette route. `ip route` affiche la table, et `ip route get <destination>` montre la route qui serait choisie.
+    consigne: "a1 n'a aucune route par défaut et ne joint donc pas b1. Ajoute à a1 la route qui lui permet de joindre b1."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}]}
+        - {id: r1, type: router, x: 240, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}],
+           routes: ["10.2.0.0/24 via 10.0.12.2"]}
+        - {id: r2, type: router, x: 420, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           routes: ["default via 10.0.12.1"]}
+        - {id: b1, type: server, x: 600, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: a1, champs: [routes]}
+    objectifs:
+      - {id: ping, libelle: "a1 joint b1 (ping)", type: ping, de: a1, vers: b1}
+    envois:
+      - {libelle: "traceroute a1 → b1", op: traceroute, de: a1, vers: b1}
+    indices:
+      PAS_DE_ROUTE:
+        - "C'est un problème de couche 3 : a1 ne trouve aucune route qui couvre la destination. Une route soulignée a été refusée par le noyau : lis son message."
+        - "Les routes connectées de a1 ne couvrent que son propre sous-réseau ; pour tout le reste, il faut une route par défaut vers un routeur."
+        - "Quel routeur a une interface dans le même sous-réseau que a1 ? C'est lui que a1 peut joindre directement."
+      ROUTE_REFUSEE:
+        - "Le noyau a refusé la route que tu as écrite : regarde le message sous la ligne soulignée."
+        - "Une passerelle doit se trouver dans le sous-réseau d'une interface de a1, sinon a1 ne saurait pas comment la joindre."
+        - "Parmi les interfaces des routeurs, laquelle partage le sous-réseau de a1 ?"
+      ARP_SANS_REPONSE:
+        - "a1 envoie une requête ARP sur son lien et personne ne répond : regarde quelle adresse il y cherche."
+        - "Sans passerelle, ou avec sa propre adresse comme passerelle, a1 cherche la destination finale sur son lien, alors qu'elle est derrière un routeur."
+        - "Quelle interface du routeur voisin se trouve sur le même lien que a1 ?"
+    solution:
+      modifications: {a1: {routes: ["default via 10.1.0.1"]}}
+    erreurs_typiques:
+      - {nom: "passerelle hors du lien (l'interface d'en face de r1)", modifications: {a1: {routes: ["default via 10.0.12.1"]}}, code: PASSERELLE_HORS_SOUS_RESEAU, noeud: a1}
+      - {nom: "sa propre adresse comme passerelle", modifications: {a1: {routes: ["default via 10.1.0.10"]}}, code: ARP_SANS_REPONSE, noeud: a1}
+      - {nom: "route par défaut sans passerelle", modifications: {a1: {routes: ["default dev eth0"]}}, code: ARP_SANS_REPONSE, noeud: a1}
+
+  - id: aller
+    titre: "L'aller"
+    type: topologie
+    oracle: true
+    types_erreur: [route-manquante-aller]
+    concept: |
+      Chaque routeur décide seul, saut par saut, d'après sa propre table. a1 a bien une route par défaut vers r1, mais cela ne suffit pas : r1 doit à son tour savoir où envoyer un paquet pour le LAN B, qui n'est pas relié à lui.
+
+      Une route statique s'écrit `<réseau>/<préfixe> via <passerelle>`. Le réseau est l'adresse de réseau (bits d'hôte à zéro), et la passerelle est le routeur suivant, joignable sur un lien direct de r1. Si r1 n'a aucune route qui couvre la destination, il jette le paquet et renvoie à la source un ICMP « Destination Net Unreachable ».
+
+      Ici, la route retour existe déjà : r2 renvoie tout vers r1 par sa route par défaut. Seul l'aller manque.
+    consigne: "a1 ne joint pas b1 : r1 ne sait pas où envoyer les paquets pour le LAN B (10.2.0.0/24). Complète la table de r1."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 240, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}]}
+        - {id: r2, type: router, x: 420, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           routes: ["default via 10.0.12.1"]}
+        - {id: b1, type: server, x: 600, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [routes]}
+    objectifs:
+      - {id: ping, libelle: "a1 joint b1 (ping)", type: ping, de: a1, vers: b1}
+    envois:
+      - {libelle: "traceroute a1 → b1", op: traceroute, de: a1, vers: b1}
+    indices:
+      PAS_DE_ROUTE:
+        - "C'est un problème de couche 3, sur le trajet aller : regarde quel nœud renvoie l'erreur. Une route soulignée a été refusée par le noyau : lis son message."
+        - "r1 reçoit bien le paquet, mais sa table ne contient que ses deux réseaux connectés."
+        - "Quel routeur, joignable directement par r1, est relié au réseau de destination ?"
+      ROUTE_REFUSEE:
+        - "Le noyau de r1 a refusé la route : lis le message sous la ligne soulignée."
+        - "La passerelle d'une route doit être sur un lien direct de r1, et la destination doit être une adresse de réseau."
+        - "L'adresse que tu as donnée comme passerelle est-elle dans le sous-réseau d'une interface de r1 ?"
+      ARP_SANS_REPONSE:
+        - "r1 envoie une requête ARP sur le lien et personne ne répond : regarde quelle adresse il y cherche."
+        - "Sans passerelle, ou avec sa propre adresse comme passerelle, r1 cherche la destination finale sur le lien, alors qu'elle est derrière le routeur suivant."
+        - "Quelle adresse porte le routeur d'en face sur le lien entre r1 et lui ?"
+    solution:
+      modifications: {r1: {routes: ["10.2.0.0/24 via 10.0.12.2"]}}
+    erreurs_typiques:
+      - {nom: "passerelle prise sur le LAN de destination", modifications: {r1: {routes: ["10.2.0.0/24 via 10.2.0.1"]}}, code: PASSERELLE_HORS_SOUS_RESEAU, noeud: r1}
+      - {nom: "sa propre adresse de lien comme passerelle", modifications: {r1: {routes: ["10.2.0.0/24 via 10.0.12.1"]}}, code: ARP_SANS_REPONSE, noeud: r1}
+      - {nom: "adresse d'hôte au lieu de l'adresse de réseau", modifications: {r1: {routes: ["10.2.0.10/24 via 10.0.12.2"]}}, code: CONFIG_PREFIXE_BITS_HOTE, noeud: r1}
+      - {nom: "route vers le LAN B sans passerelle", modifications: {r1: {routes: ["10.2.0.0/24 dev eth1"]}}, code: ARP_SANS_REPONSE, noeud: r1}
+
+  - id: retour
+    titre: "Le retour"
+    type: topologie
+    oracle: true
+    types_erreur: [route-manquante-retour]
+    concept: |
+      Un ping est un aller et un retour. La requête peut arriver jusqu'à b1 et la réponse se perdre en chemin : b1 répond à l'adresse source, 10.1.0.10, et chaque routeur du retour doit savoir où l'envoyer.
+
+      C'est la panne la plus fréquente en routage statique : on configure l'aller, on oublie le retour. Le symptôme est trompeur, car une capture sur b1 montre les requêtes qui arrivent et les réponses qui partent, et pourtant a1 n'en reçoit aucune.
+
+      Sur un routeur qui n'a qu'une sortie vers le reste du réseau, une route par défaut suffit. Elle couvre toutes les destinations que ses routes connectées ne couvrent pas.
+    consigne: "L'aller fonctionne, mais a1 ne reçoit jamais la réponse de b1. Corrige la table de r2."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 240, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}],
+           routes: ["10.2.0.0/24 via 10.0.12.2"]}
+        - {id: r2, type: router, x: 420, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}]}
+        - {id: b1, type: server, icone: web, x: 600, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: http, port: 80}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r2, champs: [routes]}
+    objectifs:
+      - {id: ping, libelle: "a1 joint b1 (ping)", type: ping, de: a1, vers: b1}
+      - {id: web, libelle: "a1 ouvre une connexion TCP vers b1:80", type: tcp, de: a1, vers: b1, port: 80}
+    envois:
+      - {libelle: "traceroute a1 → b1", op: traceroute, de: a1, vers: b1}
+    indices:
+      PAS_DE_ROUTE_RETOUR:
+        - "La requête arrive, c'est la réponse qui se perd : suis le trajet retour, depuis b1. Une route soulignée a été refusée par le noyau : lis son message."
+        - "Sur le retour, la destination est l'adresse de a1 ; regarde quel routeur ne sait pas où l'envoyer."
+        - "Quelle route permettrait à r2 d'envoyer vers le LAN A ce qui ne relève pas de ses propres réseaux ?"
+      ROUTE_REFUSEE:
+        - "Le noyau de r2 a refusé la route : lis le message sous la ligne soulignée."
+        - "La passerelle doit être sur un lien direct de r2 ; une adresse de l'autre bout du réseau ne convient pas."
+        - "Quel routeur voisin de r2 sait déjà joindre le LAN A ?"
+      ARP_SANS_REPONSE:
+        - "r2 envoie une requête ARP sur le lien et personne ne répond : regarde quelle adresse il y cherche."
+        - "Sans passerelle, ou avec sa propre adresse comme passerelle, r2 cherche la destination finale sur le lien ; une passerelle est la machine suivante sur le chemin."
+        - "Vers quel voisin r2 doit-il renvoyer les réponses destinées au LAN A ?"
+    solution:
+      modifications: {r2: {routes: ["default via 10.0.12.1"]}}
+    erreurs_typiques:
+      - {nom: "passerelle à l'autre bout du réseau", modifications: {r2: {routes: ["default via 10.1.0.1"]}}, code: PASSERELLE_HORS_SOUS_RESEAU, noeud: r2}
+      - {nom: "sa propre adresse du LAN B comme passerelle", modifications: {r2: {routes: ["default via 10.2.0.1"]}}, code: ARP_SANS_REPONSE, noeud: r2}
+
+  - id: plus-long-prefixe
+    titre: "Le plus long préfixe"
+    type: topologie
+    oracle: true
+    types_erreur: [prefixe-trop-large, prefixe-trop-court-perd]
+    concept: |
+      Quand plusieurs routes couvrent une destination, le noyau choisit la plus précise, celle dont le préfixe est le plus long. Une route en /24 l'emporte sur une route en /8, qui l'emporte sur la route par défaut (/0). L'ordre des lignes dans la table ne compte pas.
+
+      On s'en sert pour faire une exception : une route large envoie tout un bloc d'un côté, et une route plus précise sort un morceau de ce bloc vers un autre chemin. Le reste du bloc continue de suivre la route large.
+
+      Ici, r1 envoie tout 10.0.0.0/8 vers gw. Le LAN B fait partie de ce bloc, mais il se trouve derrière r2. Le LAN C, lui, est bien derrière gw.
+    consigne: "Fais passer le trafic de a1 vers b1 par r2, sans casser l'accès de a1 au LAN C (10.3.0.0/24) derrière gw."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 160, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 240, y: 160,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}, {name: eth2, addresses: ["10.0.13.1/30"]}],
+           routes: ["10.0.0.0/8 via 10.0.13.2"]}
+        - {id: r2, type: router, x: 420, y: 20,
+           interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           routes: ["10.1.0.0/24 via 10.0.12.1"]}
+        - {id: b1, type: server, x: 600, y: 20,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"]}
+        - {id: gw, type: router, x: 420, y: 300,
+           interfaces: [{name: eth0, addresses: ["10.0.13.2/30"]}, {name: eth1, addresses: ["10.3.0.1/24"]}],
+           routes: ["10.1.0.0/24 via 10.0.13.1"]}
+        - {id: c1, type: server, x: 600, y: 300,
+           interfaces: [{name: eth0, addresses: ["10.3.0.10/24"]}], routes: ["default via 10.3.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r1:eth2", b: "gw:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+        - {a: "gw:eth1", b: "c1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [routes]}
+    objectifs:
+      - {id: b1, libelle: "a1 joint b1 (ping)", type: ping, de: a1, vers: b1}
+      - {id: chemin, libelle: "le trafic de a1 vers b1 passe par r1 puis r2", type: chemin, de: a1, vers: b1, passe_par: [r1, r2]}
+      - {id: c1, libelle: "a1 joint toujours c1 (ping)", type: ping, de: a1, vers: c1}
+    envois:
+      - {libelle: "traceroute a1 → b1", op: traceroute, de: a1, vers: b1}
+      - {libelle: "traceroute a1 → c1", op: traceroute, de: a1, vers: c1}
+    indices:
+      PAS_DE_ROUTE:
+        - "C'est un problème de couche 3 : un routeur reçoit un paquet qu'aucune de ses routes ne couvre. Regarde lequel, et pour quelle destination ; une route soulignée a été refusée par le noyau."
+        - "Une route trop large envoie vers un voisin des destinations qu'il ne sait pas joindre."
+        - "Peux-tu garder la route large telle quelle et ajouter, à côté, une route plus précise pour le seul LAN qui doit changer de chemin ?"
+      ROUTE_REFUSEE:
+        - "Le noyau de r1 a refusé la route : lis le message sous la ligne soulignée."
+        - "La destination d'une route est une adresse de réseau, avec tous ses bits d'hôte à zéro."
+        - "Avec le préfixe que tu as choisi, quels bits de l'adresse doivent être nuls ?"
+      OBJ_CHEMIN:
+        - "Le paquet arrive, mais par le mauvais chemin : lance le traceroute vers b1."
+        - "Le noyau choisit la route dont le préfixe est le plus long, quel que soit l'ordre des lignes."
+        - "Ta nouvelle route est-elle vraiment plus précise que celle qui couvre tout le bloc ?"
+      BOUCLE_ROUTAGE:
+        - "Le paquet tourne entre deux routeurs jusqu'à épuiser son TTL : lance le traceroute."
+        - "Un routeur renvoie le paquet vers celui qui vient de le lui donner."
+        - "Le voisin vers lequel r1 envoie cette destination sait-il, lui, où elle se trouve ?"
+    solution:
+      modifications: {r1: {routes: ["10.0.0.0/8 via 10.0.13.2", "10.2.0.0/24 via 10.0.12.2"]}}
+    erreurs_typiques:
+      - {nom: "route large basculée vers r2", modifications: {r1: {routes: ["10.0.0.0/8 via 10.0.12.2"]}}, code: PAS_DE_ROUTE, noeud: r2, objectif: c1}
+      - {nom: "adresse d'hôte comme destination", modifications: {r1: {routes: ["10.0.0.0/8 via 10.0.13.2", "10.2.0.10/24 via 10.0.12.2"]}}, code: CONFIG_PREFIXE_BITS_HOTE, noeud: r1}
+      - {nom: "route ajoutée moins précise que la route large", modifications: {r1: {routes: ["10.0.0.0/8 via 10.0.13.2", "0.0.0.0/0 via 10.0.12.2"]}}, code: PAS_DE_ROUTE, noeud: gw, objectif: b1}
+
+  - id: route-get
+    titre: "Prédire ip route get"
+    type: calcul
+    types_erreur: [prefixe-trop-large]
+    concept: |
+      `ip route get <destination>` demande au noyau la route qu'il choisirait, sans rien envoyer. Il répond par une ligne comme `10.2.0.10 via 10.0.12.2 dev eth1 src 10.0.12.1`, où `via` est la passerelle (absente si la destination est sur un lien direct) et `dev` l'interface de sortie.
+
+      Pour prédire sa réponse, garde d'abord toutes les routes qui couvrent la destination, puis prends celle dont le préfixe est le plus long. Les routes connectées comptent comme les autres : un réseau relié directement n'a pas de `via`. Une route `blackhole` fait échouer la commande (`RTNETLINK answers: Invalid argument`), le paquet serait jeté sans réponse.
+
+      Voici la table de r1, telle qu'`ip route` l'affiche :
+
+      ```
+      default via 192.0.2.1 dev eth3
+      10.0.0.0/8 via 10.0.13.2 dev eth2
+      10.0.12.0/30 dev eth1 proto kernel scope link src 10.0.12.1
+      10.0.13.0/30 dev eth2 proto kernel scope link src 10.0.13.1
+      10.1.0.0/24 dev eth0 proto kernel scope link src 10.1.0.1
+      10.2.0.0/16 via 10.0.12.2 dev eth1
+      10.2.7.0/24 via 10.0.13.2 dev eth2
+      blackhole 10.66.0.0/16
+      192.0.2.0/24 dev eth3 proto kernel scope link src 192.0.2.2
+      ```
+    consigne: "Pour chaque destination, prédis ce qu'affiche ip route get sur r1 : l'interface de sortie (dev) ou la passerelle (via), comme demandé. Écris « erreur » si la commande échoue."
+    topologie:
+      nodes:
+        - {id: r1, type: router, x: 300, y: 160,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]},
+                        {name: eth2, addresses: ["10.0.13.1/30"]}, {name: eth3, addresses: ["192.0.2.2/24"]}],
+           routes: ["default via 192.0.2.1", "10.0.0.0/8 via 10.0.13.2", "10.2.0.0/16 via 10.0.12.2",
+                    "10.2.7.0/24 via 10.0.13.2", "blackhole 10.66.0.0/16"]}
+        - {id: lan, type: switch, x: 120, y: 160, ports: [p1]}
+        - {id: r2, type: router, x: 480, y: 60, interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}]}
+        - {id: gw, type: router, x: 480, y: 160, interfaces: [{name: eth0, addresses: ["10.0.13.2/30"]}]}
+        - {id: fai, type: router, icone: internet, x: 480, y: 260, interfaces: [{name: eth0, addresses: ["192.0.2.1/24"]}]}
+      links:
+        - {a: "r1:eth0", b: "lan:p1"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r1:eth2", b: "gw:eth0"}
+        - {a: "r1:eth3", b: "fai:eth0"}
+    champs:
+      - {id: d1, libelle: "ip route get 10.2.3.4 : dev ?", question: route-get, entree: {noeud: r1, destination: "10.2.3.4", attribut: dev}}
+      - {id: d2, libelle: "ip route get 10.2.7.9 : via ?", question: route-get, entree: {noeud: r1, destination: "10.2.7.9", attribut: via}}
+      - {id: d3, libelle: "ip route get 10.1.0.77 : dev ?", question: route-get, entree: {noeud: r1, destination: "10.1.0.77", attribut: dev}}
+      - {id: d4, libelle: "ip route get 10.200.0.1 : via ?", question: route-get, entree: {noeud: r1, destination: "10.200.0.1", attribut: via}}
+      - {id: d5, libelle: "ip route get 10.66.1.1 : dev ? (ou « erreur »)", question: route-get, entree: {noeud: r1, destination: "10.66.1.1", attribut: dev}}
+      - {id: d6, libelle: "ip route get 8.8.8.8 : via ?", question: route-get, entree: {noeud: r1, destination: "8.8.8.8", attribut: via}}
+    indices:
+      '*':
+        - "Liste d'abord toutes les routes de la table qui couvrent cette destination, route par défaut comprise."
+        - "Parmi elles, le noyau prend celle dont le préfixe est le plus long ; l'ordre d'affichage ne compte pas, et une route connectée n'a pas de passerelle."
+        - "Pour chaque route candidate, la destination a-t-elle bien les mêmes bits que le réseau de la route sur toute la longueur de son préfixe ? Compare l'octet où le préfixe coupe."
+    solution: {d1: eth1, d2: "10.0.13.2", d3: eth0, d4: "10.0.13.2", d5: erreur, d6: "192.0.2.1"}
+    erreurs_typiques:
+      - {nom: "route large prise au lieu du /16", reponse: {d1: eth2}, code: PREDICTION_FAUSSE, champ: d1}
+      - {nom: "/16 pris au lieu du /24 plus précis", reponse: {d2: "10.0.12.2"}, code: PREDICTION_FAUSSE, champ: d2}
+      - {nom: "route par défaut au lieu du /8", reponse: {d4: "192.0.2.1"}, code: PREDICTION_FAUSSE, champ: d4}
+      - {nom: "trou noir ignoré", reponse: {d5: eth2}, code: PREDICTION_FAUSSE, champ: d5}
+
+  - id: forward
+    titre: "Le transfert"
+    type: topologie
+    oracle: true
+    types_erreur: [forward-desactive]
+    concept: |
+      Un routeur Linux n'est qu'une machine avec plusieurs interfaces et le transfert activé. Le réglage `net.ipv4.ip_forward` décide si le noyau relaie un paquet qui ne lui est pas destiné. À 0, valeur par défaut sur une machine ordinaire, le paquet est jeté sans message : la source ne reçoit ni réponse ni erreur ICMP.
+
+      `sysctl net.ipv4.ip_forward` lit la valeur, `sysctl -w net.ipv4.ip_forward=1` l'active jusqu'au prochain redémarrage (l'option `-w` écrit la valeur). Pour la garder, on l'écrit dans un fichier de `/etc/sysctl.d/`.
+
+      Les routes peuvent être parfaites : sans ce réglage, le routeur ne transmet rien. Il répond pourtant au ping qui lui est adressé, car ce paquet-là lui est destiné.
+    consigne: "Les tables de routage sont justes, mais a1 ne joint pas b1. Trouve le routeur qui ne transmet pas et corrige-le."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 240, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}],
+           routes: ["10.2.0.0/24 via 10.0.12.2"]}
+        - {id: r2, type: router, x: 420, y: 120, ipForward: false,
+           interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           routes: ["default via 10.0.12.1"]}
+        - {id: b1, type: server, x: 600, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [ipForward]}
+      - {noeud: r2, champs: [ipForward]}
+    objectifs:
+      - {id: ping, libelle: "a1 joint b1 (ping)", type: ping, de: a1, vers: b1}
+    envois:
+      - {libelle: "ping a1 → r2 (10.0.12.2)", op: ping, de: a1, vers: "10.0.12.2"}
+      - {libelle: "traceroute a1 → b1", op: traceroute, de: a1, vers: b1}
+    indices:
+      IP_FORWARD_DESACTIVE:
+        - "C'est un problème de couche 3 : un routeur reçoit le paquet et ne le relaie pas, sans rien répondre."
+        - "Les routes ne sont pas en cause ; c'est un réglage du noyau du routeur qui décide s'il transmet ce qui ne lui est pas destiné."
+        - "Sur quel routeur le trajet s'arrête-t-il, et son transfert est-il activé ?"
+    solution:
+      modifications: {r2: {ipForward: true}}
+    erreurs_typiques:
+      - {nom: "transfert coupé sur le mauvais routeur", modifications: {r1: {ipForward: false}, r2: {ipForward: true}}, code: IP_FORWARD_DESACTIVE, noeud: r1}
+
+  - id: trois-sites
+    titre: "Trois sites"
+    type: topologie
+    types_erreur: [route-manquante-aller, route-manquante-retour]
+    concept: |
+      Trois routeurs en ligne relient quatre réseaux : le LAN A derrière r1, le lien r1–r2, le lien r2–r3 et le LAN C derrière r3. Aucun routeur n'a de route statique : chacun ne connaît que ses réseaux connectés.
+
+      Pour chaque routeur, demande-toi quels réseaux il ne connaît pas encore et par quel voisin ils passent. Un routeur en bout de ligne n'a qu'un voisin : une route par défaut vers lui couvre tout. Un routeur au milieu a deux côtés ; il lui faut une route précise pour au moins l'un d'eux.
+
+      N'oublie pas que chaque échange a deux sens. Une route minimale suffit : inutile d'ajouter une route pour un réseau déjà connecté.
+    consigne: "Écris les tables de r1, r2 et r3 pour que a1 et c1 se joignent, et que chacun joigne aussi le routeur le plus éloigné."
+    topologie:
+      nodes:
+        - {id: a1, x: 40, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 200, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}]}
+        - {id: r2, type: router, x: 360, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.0.23.1/30"]}]}
+        - {id: r3, type: router, x: 520, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.0.23.2/30"]}, {name: eth1, addresses: ["10.3.0.1/24"]}]}
+        - {id: c1, type: server, x: 680, y: 120, interfaces: [{name: eth0, addresses: ["10.3.0.10/24"]}], routes: ["default via 10.3.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "r3:eth0"}
+        - {a: "r3:eth1", b: "c1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [routes]}
+      - {noeud: r2, champs: [routes]}
+      - {noeud: r3, champs: [routes]}
+    objectifs:
+      - {id: ac, libelle: "a1 joint c1 (ping)", type: ping, de: a1, vers: c1}
+      - {id: ca, libelle: "c1 joint a1 (ping)", type: ping, de: c1, vers: a1}
+      - {id: ar3, libelle: "a1 joint r3 sur le lien r2–r3 (10.0.23.2)", type: ping, de: a1, vers: "10.0.23.2"}
+      - {id: cr1, libelle: "c1 joint r1 sur le lien r1–r2 (10.0.12.1)", type: ping, de: c1, vers: "10.0.12.1"}
+      - {id: lint, libelle: "aucune route refusée", type: lint}
+    envois:
+      - {libelle: "traceroute a1 → c1", op: traceroute, de: a1, vers: c1}
+      - {libelle: "traceroute c1 → a1", op: traceroute, de: c1, vers: a1}
+    indices:
+      PAS_DE_ROUTE:
+        - "C'est un problème de couche 3 : regarde quel routeur ne trouve pas de route, et sur quel sens du trajet."
+        - "Ce routeur ne connaît que ses réseaux connectés ; la destination est au-delà d'un de ses voisins."
+        - "De quel côté de ce routeur se trouve la destination, et quel voisin est de ce côté ?"
+      PAS_DE_ROUTE_RETOUR:
+        - "L'aller passe, c'est la réponse qui se perd : suis le trajet retour."
+        - "Sur le retour, la destination est la source de départ ; un routeur ne sait pas où l'envoyer."
+        - "Ce routeur a-t-il une route vers le réseau de la machine qui a lancé le ping ?"
+      ROUTE_REFUSEE:
+        - "Le noyau a refusé une route : lis le message sous la ligne soulignée."
+        - "Une passerelle doit être sur un lien direct du routeur qui porte la route."
+        - "Parmi les voisins directs de ce routeur, lequel est dans la bonne direction ?"
+      BOUCLE_ROUTAGE:
+        - "Le paquet fait des allers-retours entre deux routeurs jusqu'à épuiser son TTL."
+        - "Deux routeurs voisins se renvoient la même destination : chacun croit que l'autre sait."
+        - "Pour la destination en cause, lequel des deux est vraiment du bon côté ?"
+    solution:
+      modifications:
+        r1: {routes: ["default via 10.0.12.2"]}
+        r2: {routes: ["10.1.0.0/24 via 10.0.12.1", "10.3.0.0/24 via 10.0.23.2"]}
+        r3: {routes: ["default via 10.0.23.1"]}
+    erreurs_typiques:
+      - {nom: "r2 ne connaît que l'aller", modifications: {r2: {routes: ["10.3.0.0/24 via 10.0.23.2"]}}, code: PAS_DE_ROUTE_RETOUR, noeud: r2, objectif: ac}
+      - {nom: "r3 oublié", modifications: {r3: {routes: []}}, code: PAS_DE_ROUTE_RETOUR, noeud: r3, objectif: ac}
+      - {nom: "r2 renvoie tout vers r1", modifications: {r2: {routes: ["default via 10.0.12.1"]}}, code: BOUCLE_ROUTAGE, noeud: r2, objectif: ac}

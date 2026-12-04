@@ -1,0 +1,263 @@
+id: sous-reseaux-vlsm
+numero: 2
+titre: "Découper : sous-réseaux et VLSM"
+resume: "Compter les hôtes d'un préfixe, couper un bloc en parts égales ou à la demande, résumer des routes et planifier des blocs CIDR sans recouvrement."
+exercices:
+
+  - id: combien-hotes
+    titre: "Combien d'hôtes ?"
+    type: calcul
+    types_erreur: [calcul-bits]
+    concept: |
+      Un préfixe /n laisse 32 − n bits pour la partie hôte. Ces bits peuvent prendre 2^(32 − n) valeurs : c'est la taille du bloc. Un /26 laisse 6 bits d'hôte, donc 64 adresses.
+
+      Dans un sous-réseau ordinaire, deux de ces adresses sont réservées : l'adresse de réseau (bits d'hôte tous à 0) et l'adresse de diffusion (bits d'hôte tous à 1). Il reste 2^(32 − n) − 2 adresses à donner aux machines.
+
+      Deux préfixes font exception. Un /31 n'a que deux adresses : la RFC 3021 permet de les donner toutes les deux aux deux bouts d'un lien point à point, sans adresse de réseau ni de diffusion, et Linux l'applique. Un /32 désigne une seule adresse, celle d'une machine : c'est un hôte, pas un sous-réseau.
+    consigne: "Donne le nombre d'adresses utilisables par des machines pour chacun des six préfixes."
+    champs:
+      - {id: h24, libelle: "Un /24", question: nb_hotes, entree: {adresse: "10.1.0.0/24"}, saisie: nombre}
+      - {id: h26, libelle: "Un /26", question: nb_hotes, entree: {adresse: "10.1.0.0/26"}, saisie: nombre}
+      - {id: h29, libelle: "Un /29", question: nb_hotes, entree: {adresse: "10.1.0.0/29"}, saisie: nombre}
+      - {id: h30, libelle: "Un /30 (le lien r1 – r2 du labo)", question: nb_hotes, entree: {adresse: "10.0.12.0/30"}, saisie: nombre}
+      - {id: h31, libelle: "Un /31 (lien point à point, RFC 3021)", question: nb_hotes, entree: {adresse: "10.0.12.0/31"}, saisie: nombre}
+      - {id: h32, libelle: "Un /32", question: nb_hotes, entree: {adresse: "10.1.0.10/32"}, saisie: nombre}
+    indices:
+      CALC_NB_HOTES:
+        - "Commence par compter les bits d'hôte : ceux qui restent à droite de la coupure du masque."
+        - "Le bloc compte deux puissance le nombre de bits d'hôte ; dans un sous-réseau ordinaire, deux de ces adresses ne vont à aucune machine."
+        - "Ce préfixe est-il un sous-réseau ordinaire, un lien point à point de la RFC 3021, ou une seule machine ? Retire les adresses réservées seulement s'il y en a."
+    solution: {h24: "254", h26: "62", h29: "6", h30: "2", h31: "2", h32: "1"}
+    erreurs_typiques:
+      - {nom: "oubli des deux adresses réservées", reponse: {h24: "256"}, code: CALC_NB_HOTES, champ: h24}
+      - {nom: "taille du bloc donnée au lieu des hôtes", reponse: {h26: "64"}, code: CALC_NB_HOTES, champ: h26}
+      - {nom: "règle du −2 appliquée au /31", reponse: {h31: "0"}, code: CALC_NB_HOTES, champ: h31}
+      - {nom: "/32 compté comme un réseau vide", reponse: {h32: "0"}, code: CALC_NB_HOTES, champ: h32}
+
+  - id: parts-egales
+    titre: "Couper en parts égales"
+    type: vlsm
+    types_erreur: [recouvrement, alignement]
+    concept: |
+      Couper un bloc en 2^k parts égales revient à allonger son préfixe de k bits. Un /24 coupé en quatre donne quatre blocs de préfixe /24 + 2, chacun quatre fois plus petit.
+
+      Chaque part commence sur un multiple de sa taille : c'est l'alignement. Un bloc de 64 adresses commence à 0, 64, 128 ou 192 dans l'octet coupé, jamais ailleurs. Écrire un bloc qui commence ailleurs, c'est donner une adresse dont les bits d'hôte ne sont pas tous à zéro : ce n'est pas une adresse de réseau, et `ip route add` la refuse (« Invalid prefix for given prefix length »).
+
+      Les parts ne doivent pas se recouvrir : une même adresse dans deux sous-réseaux rendrait le routage ambigu. Et ensemble, elles doivent couvrir tout le bloc de départ.
+    consigne: "Coupe 10.1.0.0/24 en quatre sous-réseaux de même taille, un par étage du bâtiment, en notation CIDR."
+    base: "10.1.0.0/24"
+    besoins: [{nom: etage1, hotes: 62}, {nom: etage2, hotes: 62}, {nom: etage3, hotes: 62}, {nom: etage4, hotes: 62}]
+    options: {optimal: true}
+    champs:
+      - {id: etage1, libelle: "Étage 1", aide: "a.b.c.d/n"}
+      - {id: etage2, libelle: "Étage 2", aide: "a.b.c.d/n"}
+      - {id: etage3, libelle: "Étage 3", aide: "a.b.c.d/n"}
+      - {id: etage4, libelle: "Étage 4", aide: "a.b.c.d/n"}
+    indices:
+      VLSM_CHEVAUCHEMENT:
+        - "Deux des sous-réseaux proposés partagent des adresses : la règle graduée les montre l'un sur l'autre."
+        - "Un sous-réseau couvre toutes les adresses de son début à sa diffusion ; le suivant doit commencer juste après."
+        - "Où se termine le premier des deux blocs en rouge, et où commence l'autre ?"
+      VLSM_BITS_HOTE:
+        - "Le sous-réseau désigné ne commence pas sur une adresse de réseau."
+        - "Un bloc commence toujours sur un multiple de sa taille dans l'octet coupé : ses bits d'hôte sont tous à zéro."
+        - "Combien d'adresses contient un bloc de ce préfixe, et quels multiples de ce nombre tombent dans l'octet coupé ?"
+      VLSM_GASPILLAGE:
+        - "Le sous-réseau désigné est plus grand qu'une part."
+        - "Quatre parts égales prennent chacune un quart du bloc : le préfixe s'allonge d'autant de bits qu'il faut pour faire quatre."
+        - "Combien de bits faut-il pour numéroter quatre parts, et que devient le préfixe quand on les ajoute ?"
+      VLSM_TROP_PETIT:
+        - "Le sous-réseau désigné est trop petit pour être un quart du bloc."
+        - "Un préfixe trop long coupe le bloc en plus de quatre parts."
+        - "Combien de bits faut-il ajouter au préfixe pour obtenir exactement quatre parts ?"
+      VLSM_HORS_BLOC:
+        - "Le sous-réseau désigné déborde du bloc de départ."
+        - "Toutes les parts doivent garder la partie réseau du bloc de départ."
+        - "Les trois premiers octets du bloc de départ sont-ils intacts dans ce sous-réseau ?"
+      '*':
+        - "Regarde la règle graduée : chaque sous-réseau y prend sa place dans le bloc."
+        - "Quatre parts égales ont le même préfixe et se suivent sans trou ni recouvrement."
+        - "Quelle est la taille d'une part, et sur quelles adresses une part de cette taille peut-elle commencer ?"
+    solution: {etage1: "10.1.0.0/26", etage2: "10.1.0.64/26", etage3: "10.1.0.128/26", etage4: "10.1.0.192/26"}
+    erreurs_typiques:
+      - {nom: "deux étages sur le même bloc", reponse: {etage2: "10.1.0.0/26"}, code: VLSM_CHEVAUCHEMENT, champ: etage1}
+      - {nom: "bloc qui ne commence pas sur un multiple de sa taille", reponse: {etage2: "10.1.0.62/26"}, code: VLSM_BITS_HOTE, champ: etage2}
+      - {nom: "coupé en deux au lieu de quatre", reponse: {etage1: "10.1.0.0/25"}, code: VLSM_GASPILLAGE, champ: etage1}
+      - {nom: "dernier étage hors du bloc", reponse: {etage4: "10.1.1.0/26"}, code: VLSM_HORS_BLOC, champ: etage4}
+
+  - id: vlsm-22
+    titre: "VLSM"
+    type: vlsm
+    types_erreur: [recouvrement, alignement]
+    concept: |
+      Le VLSM (Variable Length Subnet Masking) découpe un bloc en sous-réseaux de tailles différentes, chacun ajusté à son besoin. Pour un besoin de h hôtes, on prend le plus long préfixe dont le nombre d'hôtes utilisables, 2^(32 − n) − 2, est au moins h.
+
+      La méthode qui ne se trompe jamais : servir les besoins du plus grand au plus petit, chacun au premier emplacement libre aligné sur sa taille. Comme chaque bloc est une puissance de deux plus petite ou égale à la précédente, le suivant tombe toujours aligné juste derrière, sans trou.
+
+      Un lien point à point entre deux routeurs n'a que deux machines : un /30 suffit (ou un /31 avec la RFC 3021 ; ici on reste sur la règle du −2).
+    consigne: "Découpe 172.16.0.0/22 pour servir le siège (200 hôtes), l'agence (100), le labo (50) et deux liens entre routeurs (2 hôtes chacun), sans gaspiller d'adresses. Applique partout la règle du −2, liens compris : pas de /31 ici."
+    base: "172.16.0.0/22"
+    besoins: [{nom: siege, hotes: 200}, {nom: agence, hotes: 100}, {nom: labo, hotes: 50}, {nom: lien1, hotes: 2}, {nom: lien2, hotes: 2}]
+    options: {optimal: true}
+    champs:
+      - {id: siege, libelle: "Siège (200 hôtes)", aide: "a.b.c.d/n"}
+      - {id: agence, libelle: "Agence (100 hôtes)", aide: "a.b.c.d/n"}
+      - {id: labo, libelle: "Labo (50 hôtes)", aide: "a.b.c.d/n"}
+      - {id: lien1, libelle: "Lien 1 (2 hôtes)", aide: "a.b.c.d/n"}
+      - {id: lien2, libelle: "Lien 2 (2 hôtes)", aide: "a.b.c.d/n"}
+    indices:
+      VLSM_TROP_PETIT:
+        - "Le sous-réseau désigné n'a pas assez d'adresses utilisables pour son besoin."
+        - "Les adresses utilisables d'un bloc, c'est sa taille moins l'adresse de réseau et la diffusion."
+        - "Pour ce besoin, quelle est la plus petite puissance de deux qui, une fois retirées les deux adresses réservées, suffit encore ?"
+      VLSM_GASPILLAGE:
+        - "Le sous-réseau désigné est plus grand que son besoin."
+        - "On garde le plus long préfixe qui sert encore le besoin, pas un préfixe plus court."
+        - "Si tu allonges ce préfixe d'un bit, le bloc deux fois plus petit sert-il encore le besoin ?"
+      VLSM_BITS_HOTE:
+        - "Le sous-réseau désigné ne commence pas sur une adresse de réseau."
+        - "Un bloc commence sur un multiple de sa taille : ses bits d'hôte sont tous à zéro."
+        - "Quel est le premier multiple de la taille de ce bloc qui tombe après les blocs déjà placés ?"
+      VLSM_CHEVAUCHEMENT:
+        - "Deux sous-réseaux partagent des adresses : la règle graduée les montre l'un sur l'autre."
+        - "Place les besoins du plus grand au plus petit, chacun derrière la diffusion du précédent."
+        - "Quelle est la diffusion du premier bloc en rouge, et le second commence-t-il après elle ?"
+      VLSM_HORS_BLOC:
+        - "Le sous-réseau désigné sort du bloc de départ."
+        - "Un /22 couvre quatre valeurs consécutives du troisième octet, à partir de celle du bloc."
+        - "Le troisième octet de ce sous-réseau reste-t-il dans les quatre valeurs que couvre le bloc ?"
+      '*':
+        - "Regarde la règle graduée : chaque sous-réseau y prend sa place dans le bloc."
+        - "Sers les besoins du plus grand au plus petit, chacun ajusté au plus près."
+        - "Pour chaque besoin, quel préfixe faut-il, et où est le premier emplacement libre aligné sur cette taille ?"
+    solution: {siege: "172.16.0.0/24", agence: "172.16.1.0/25", labo: "172.16.1.128/26", lien1: "172.16.1.192/30", lien2: "172.16.1.196/30"}
+    erreurs_typiques:
+      - {nom: "oubli des deux adresses réservées pour le labo", reponse: {labo: "172.16.1.128/27"}, code: VLSM_TROP_PETIT, champ: labo}
+      - {nom: "un /24 donné à l'agence", reponse: {agence: "172.16.2.0/24"}, code: VLSM_GASPILLAGE, champ: agence}
+      - {nom: "agence collée au siège sans alignement", reponse: {agence: "172.16.0.200/25"}, code: VLSM_BITS_HOTE, champ: agence}
+      - {nom: "deux liens sur le même /30", reponse: {lien2: "172.16.1.192/30"}, code: VLSM_CHEVAUCHEMENT, champ: lien1}
+      - {nom: "lien placé après la fin du /22", reponse: {lien2: "172.16.4.0/30"}, code: VLSM_HORS_BLOC, champ: lien2}
+
+  - id: agreger
+    titre: "Agréger"
+    type: topologie
+    types_erreur: [prefixe-trop-large, prefixe-trop-court-perd]
+    concept: |
+      Une route résumée (ou agrégée, RFC 4632) remplace plusieurs routes contiguës par une seule : quatre /24 qui se suivent et commencent sur un multiple de quatre tiennent dans un seul /22. La table est plus courte et les voisins ont moins de routes à apprendre.
+
+      Pour trouver le résumé, écris les réseaux en binaire et garde les bits communs à tous : leur nombre est la longueur du préfixe. Le résumé est exact quand il couvre les routes de départ et rien de plus.
+
+      Un résumé trop large attire aussi des adresses qui sont ailleurs : le routeur les envoie du mauvais côté, car le résumé, plus précis que la route par défaut, l'emporte sur elle. Un résumé trop étroit en oublie : ces paquets partent par la route par défaut.
+    consigne: "Derrière r2 se trouvent quatre réseaux, de 10.20.0.0/24 à 10.20.3.0/24. Ajoute dans r1 une seule route résumée qui les envoie tous vers r2, sans détourner 10.20.4.0/24, qui est derrière r3."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 160, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - id: r1
+          type: router
+          x: 240
+          y: 160
+          interfaces:
+            - {name: eth0, addresses: ["10.1.0.1/24"]}
+            - {name: eth1, addresses: ["10.0.12.1/30"]}
+            - {name: eth2, addresses: ["10.0.13.1/30"]}
+          routes: ["default via 10.0.13.2"]
+        - id: r2
+          type: router
+          label: "r2 (10.20.0.0 à 10.20.3.0)"
+          x: 440
+          y: 60
+          interfaces:
+            - {name: eth0, addresses: ["10.0.12.2/30"]}
+            - {name: lo, addresses: ["127.0.0.1/8", "10.20.0.1/24", "10.20.1.1/24", "10.20.2.1/24", "10.20.3.1/24"]}
+          routes: ["10.1.0.0/24 via 10.0.12.1"]
+        - id: r3
+          type: router
+          label: "r3 (10.20.4.0, sortie)"
+          x: 440
+          y: 260
+          interfaces:
+            - {name: eth0, addresses: ["10.0.13.2/30"]}
+            - {name: lo, addresses: ["127.0.0.1/8", "10.20.4.1/24"]}
+          routes: ["10.1.0.0/24 via 10.0.13.1"]
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r1:eth2", b: "r3:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [routes]}
+    objectifs:
+      - {id: n0, libelle: "a1 joint 10.20.0.1 (sur r2)", type: ping, de: a1, vers: "10.20.0.1"}
+      - {id: n1, libelle: "a1 joint 10.20.1.1 (sur r2)", type: ping, de: a1, vers: "10.20.1.1"}
+      - {id: n2, libelle: "a1 joint 10.20.2.1 (sur r2)", type: ping, de: a1, vers: "10.20.2.1"}
+      - {id: n3, libelle: "a1 joint 10.20.3.1 (sur r2)", type: ping, de: a1, vers: "10.20.3.1"}
+      - {id: n4, libelle: "a1 joint toujours 10.20.4.1 (sur r3)", type: ping, de: a1, vers: "10.20.4.1"}
+      - {id: une, libelle: "r1 n'a qu'une route vers r2 en plus de sa route par défaut", type: route_compte, noeud: r1, max: 2}
+    envois:
+      - {libelle: "traceroute a1 → 10.20.3.1", op: traceroute, de: a1, vers: "10.20.3.1"}
+      - {libelle: "traceroute a1 → 10.20.4.1", op: traceroute, de: a1, vers: "10.20.4.1"}
+    indices:
+      PAS_DE_ROUTE:
+        - "Le paquet part du mauvais côté de r1, puis meurt sur un routeur qui n'a pas ce réseau."
+        - "Si le paquet meurt sur r3, ton résumé est trop étroit et laisse ce réseau à la route par défaut ; s'il meurt sur r2, ton résumé est trop large et détourne un réseau de r3."
+        - "Écris en binaire le troisième octet des quatre réseaux de r2 et celui du réseau de r3 : combien de bits de tête les quatre premiers ont-ils en commun, sans que le cinquième les partage ?"
+      OBJ_ROUTES_EN_TROP:
+        - "Le trafic passe, mais la table de r1 a plus de routes que ne le demande la consigne."
+        - "Plusieurs routes contiguës vers le même routeur se remplacent par une seule route résumée ; une route plus précise ajoutée pour rattraper un résumé trop large compte aussi."
+        - "Quel préfixe unique couvre exactement les quatre réseaux de r2, et pas celui de r3 ?"
+      '*':
+        - "Regarde la table de r1 : quelle route choisit-il pour la destination en échec ?"
+        - "La route la plus précise qui contient la destination l'emporte ; la route par défaut ne sert qu'en dernier recours."
+        - "Ton résumé contient-il exactement les quatre réseaux de r2, ni plus ni moins ?"
+    solution:
+      modifications: {r1: {routes: ["default via 10.0.13.2", "10.20.0.0/22 via 10.0.12.2"]}}
+    erreurs_typiques:
+      - {nom: "résumé trop large qui avale le réseau de r3", modifications: {r1: {routes: ["default via 10.0.13.2", "10.20.0.0/16 via 10.0.12.2"]}}, code: PAS_DE_ROUTE, noeud: r2, objectif: n4}
+      - {nom: "résumé trop étroit qui oublie deux réseaux", modifications: {r1: {routes: ["default via 10.0.13.2", "10.20.0.0/23 via 10.0.12.2"]}}, code: PAS_DE_ROUTE, noeud: r3, objectif: n2}
+      - {nom: "quatre routes au lieu d'un résumé", modifications: {r1: {routes: ["default via 10.0.13.2", "10.20.0.0/24 via 10.0.12.2", "10.20.1.0/24 via 10.0.12.2", "10.20.2.0/24 via 10.0.12.2", "10.20.3.0/24 via 10.0.12.2"]}}, code: OBJ_ROUTES_EN_TROP, noeud: r1, objectif: une}
+      - {nom: "résumé trop large rattrapé par une route plus précise", modifications: {r1: {routes: ["default via 10.0.13.2", "10.20.0.0/21 via 10.0.12.2", "10.20.4.0/24 via 10.0.13.2"]}}, code: OBJ_ROUTES_EN_TROP, noeud: r1, objectif: une}
+
+  - id: plan-vpc
+    titre: "Plan de VPC"
+    type: vlsm
+    types_erreur: [recouvrement]
+    concept: |
+      Dans le cloud, chaque VPC (réseau privé virtuel) reçoit un bloc CIDR, et les Pods d'un cluster Kubernetes en reçoivent un autre. Le jour où l'on relie ces réseaux entre eux ou au datacenter (appairage, VPN), deux blocs qui se recouvrent rendent le routage impossible : une même adresse existerait des deux côtés, et le routeur ne saurait plus où l'envoyer. Changer le bloc d'un VPC ensuite oblige à tout reconstruire.
+
+      Un bon plan se fait donc avant, dans un seul bloc réservé à l'entreprise, sans recouvrement. Il prévoit aussi la croissance : on dimensionne chaque bloc pour au moins le double du besoin actuel.
+
+      Ici, chaque besoin est donné en adresses utilisées aujourd'hui. Double-le, puis cherche le préfixe qui le sert (avec la règle du −2), et place les blocs du plus grand au plus petit.
+    consigne: "Dans 10.64.0.0/14, donne un bloc CIDR aux Pods (30 000 adresses aujourd'hui), au VPC prod (4 000), au VPC staging (2 000) et au datacenter (1 000), chaque bloc dimensionné pour au moins le double du besoin actuel (règle du −2), sans aucun recouvrement."
+    base: "10.64.0.0/14"
+    besoins: [{nom: pods, hotes: 60000}, {nom: prod, hotes: 8000}, {nom: staging, hotes: 4000}, {nom: dc, hotes: 2000}]
+    champs:
+      - {id: pods, libelle: "Pods du cluster (30 000 aujourd'hui)", aide: "a.b.c.d/n"}
+      - {id: prod, libelle: "VPC prod (4 000 aujourd'hui)", aide: "a.b.c.d/n"}
+      - {id: staging, libelle: "VPC staging (2 000 aujourd'hui)", aide: "a.b.c.d/n"}
+      - {id: dc, libelle: "Datacenter (1 000 aujourd'hui)", aide: "a.b.c.d/n"}
+    indices:
+      VLSM_CHEVAUCHEMENT:
+        - "Deux blocs du plan partagent des adresses : une fois reliés, le routage entre eux deviendrait ambigu."
+        - "Chaque bloc couvre de son adresse de réseau à sa diffusion ; le suivant doit commencer après."
+        - "Où se termine le plus grand des deux blocs en rouge ? Le second commence-t-il après ?"
+      VLSM_TROP_PETIT:
+        - "Le bloc désigné ne tient pas le double du besoin actuel."
+        - "La consigne exige une réserve : le bloc doit tenir au moins le double du besoin actuel."
+        - "Double le besoin de ce bloc : quelle est la plus petite puissance de deux qui, moins deux, le contient ?"
+      VLSM_BITS_HOTE:
+        - "Le bloc désigné ne commence pas sur une adresse de réseau."
+        - "Un bloc commence sur un multiple de sa taille : tous ses bits d'hôte sont à zéro."
+        - "Quel octet ce préfixe coupe-t-il, et sur quels multiples de la taille du bloc peut-il commencer ?"
+      VLSM_HORS_BLOC:
+        - "Le bloc désigné sort de la plage réservée à l'entreprise."
+        - "Un /14 couvre quatre valeurs consécutives du deuxième octet, à partir de celle du bloc."
+        - "Le deuxième octet de ce bloc reste-t-il dans les quatre valeurs que couvre la plage ?"
+      '*':
+        - "Regarde la règle graduée : chaque bloc y prend sa place dans la plage de l'entreprise."
+        - "Double chaque besoin, choisis le préfixe qui le sert, puis place les blocs du plus grand au plus petit."
+        - "Pour chaque bloc, quel préfixe sert le double du besoin, et où est le premier emplacement libre aligné ?"
+    solution: {pods: "10.64.0.0/16", prod: "10.65.0.0/19", staging: "10.65.32.0/20", dc: "10.65.48.0/21"}
+    erreurs_typiques:
+      - {nom: "Pods et prod dans le même bloc", reponse: {prod: "10.64.0.0/19"}, code: VLSM_CHEVAUCHEMENT, champ: pods}
+      - {nom: "réserve de croissance oubliée", reponse: {prod: "10.65.0.0/20"}, code: VLSM_TROP_PETIT, champ: prod}
+      - {nom: "datacenter hors de la plage de l'entreprise", reponse: {dc: "10.68.0.0/21"}, code: VLSM_HORS_BLOC, champ: dc}
+      - {nom: "staging mal aligné", reponse: {staging: "10.65.40.0/20"}, code: VLSM_BITS_HOTE, champ: staging}

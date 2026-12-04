@@ -1,7 +1,7 @@
 <header class="ch-head">
   <p class="eyebrow">Traçabilité</p>
   <h1>Sources</h1>
-  <p class="lead">Les {{ nlinks }} pages citées dans le livre. Dans les fichiers du dépôt, chaque lien est précédé du marqueur <code>#link</code>, ce qui permet de tous les retrouver d'une seule commande et de les recontrôler.</p>
+  <p class="lead">Les {{ nlinks }} pages citées dans le domaine {{ dom.titre }}. Dans les fichiers du dépôt, chaque lien est précédé du marqueur <code>#link</code>, ce qui permet de tous les retrouver d'une seule commande et de les recontrôler.</p>
 {% if report %}
   <p class="count">Dernier contrôle des liens : {{ report.date }} · {{ report.ok }} valides sur {{ report.total }}</p>
 {% endif %}

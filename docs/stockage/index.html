@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stockage · sysbank</title>
+<meta name="description" content="Où vivent les données et comment elles survivent : disques, systèmes de fichiers, stockage bloc, fichier et objet, sauvegardes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=JetBrains+Mono:wght@400..700&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&amp;display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script>try{var s=localStorage,t=s.getItem("sysbank:theme");if(t===null&&s.getItem("kubebank:theme")){t=s.getItem("kubebank:theme");s.setItem("sysbank:theme",t)}if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-dom="stockage" style="--dom-l:#7c3aed;--dom-d:#b794f6">
+<header class="top" data-mode="site">
+  <div class="top-in">
+    <a class="brand" href="../index.html" aria-label="sysbank, portail"><span class="brand-mark" aria-hidden="true"><i style="--c:#1d4ed8;--cd:#8aabff"></i><i style="--c:#0b7468;--cd:#4fd1c0"></i><i style="--c:#c2410c;--cd:#fb923c"></i><i style="--c:#7c3aed;--cd:#b794f6"></i><i style="--c:#be123c;--cd:#fb7185"></i></span><span>sys<b>bank</b></span></a>
+    <nav class="tabs" aria-label="Domaines">
+      <a href="../kubernetes/index.html" data-tab="kubernetes" style="--c:#1d4ed8;--cd:#8aabff"><i aria-hidden="true"></i>Kubernetes</a>
+      <a href="../reseau/index.html" data-tab="reseau" style="--c:#0b7468;--cd:#4fd1c0"><i aria-hidden="true"></i>Réseau</a>
+      <a href="../linux/index.html" data-tab="linux" style="--c:#c2410c;--cd:#fb923c"><i aria-hidden="true"></i>Linux<small>bientôt</small></a>
+      <a href="index.html" data-tab="stockage" style="--c:#7c3aed;--cd:#b794f6" aria-current="page"><i aria-hidden="true"></i>Stockage<small>bientôt</small></a>
+      <a href="../securite/index.html" data-tab="securite" style="--c:#be123c;--cd:#fb7185"><i aria-hidden="true"></i>Sécurité<small>bientôt</small></a>
+    </nav>
+    <button type="button" class="theme" id="kb-theme" aria-label="Basculer entre thème clair et thème sombre"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+  </div>
+</header><main class="page" data-page="accueil" data-domain="stockage">
+<section class="hero dom-hero">
+  <p class="eyebrow"><span class="dom-dot" aria-hidden="true"></span>Stockage · à venir</p>
+  <h1>Stockage : bientôt dans sysbank.</h1>
+  <p class="lead">Où vivent les données et comment elles survivent : disques, systèmes de fichiers, stockage bloc, fichier et objet, sauvegardes.</p>
+</section>
+<section class="block">
+  <h2>Le programme annoncé</h2>
+  <p>Voici les thèmes que l'onglet couvrira, dans l'ordre où un ingénieur cloud les rencontre. Chacun aura ses questions vérifiées, ses schémas et ses exercices.</p>
+  <ol class="programme">
+    <li><span class="pg-num">01</span><span class="pg-txt">Disques et périphériques bloc : partitions, LVM, RAID</span></li>
+    <li><span class="pg-num">02</span><span class="pg-txt">Systèmes de fichiers : ext4, XFS, journalisation, fsync</span></li>
+    <li><span class="pg-num">03</span><span class="pg-txt">Stockage réseau : NFS, iSCSI, stockage distribué (Ceph)</span></li>
+    <li><span class="pg-num">04</span><span class="pg-txt">Stockage objet : modèle S3, cohérence, cycle de vie</span></li>
+    <li><span class="pg-num">05</span><span class="pg-txt">Stockage cloud : volumes, instantanés, classes de performance (IOPS, débit)</span></li>
+    <li><span class="pg-num">06</span><span class="pg-txt">Sauvegarde et restauration : RPO, RTO, règle 3-2-1</span></li>
+    <li><span class="pg-num">07</span><span class="pg-txt">Bases de données en production : réplication, sauvegarde cohérente</span></li>
+  </ol>
+</section>
+<section class="block">
+  <h2>En attendant</h2>
+  <ul class="dom-links">
+    <li style="--c:#1d4ed8;--cd:#8aabff"><a href="../kubernetes/index.html"><span class="dc-icon" aria-hidden="true">⎈</span>Kubernetes · 222 questions</a></li>
+    <li style="--c:#0b7468;--cd:#4fd1c0"><a href="../reseau/index.html"><span class="dc-icon" aria-hidden="true">⇄</span>Réseau · 152 questions</a></li>
+  </ul>
+</section>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <span>sysbank · 5 domaines</span>
+    <span>mis à jour le 2026-12-04</span>
+    <a href="https://github.com/Grinbel/sysbank">source sur GitHub</a>
+  </div>
+</footer><script type="application/json" id="kb-index">[]</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

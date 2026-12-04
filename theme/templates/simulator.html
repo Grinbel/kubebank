@@ -1,34 +1,34 @@
 <header class="ch-head">
   <p class="eyebrow">Entraînement</p>
-  <h1>Simulateur d'entretien</h1>
-  <p class="lead">Une série de questions tirées dans tout le livre, du plus simple au plus dur, comme un jury les enchaîne. Tu réponds à voix haute, tu compares, tu te notes.</p>
+  <h1>Entretien simulé</h1>
+  <p class="lead">Une série de questions tirées dans tout le domaine {{ dom.titre }}, du plus simple au plus dur, comme un jury les enchaîne. Tu réponds à voix haute, tu compares, tu te notes.</p>
 </header>
-<div id="kb-simu">
-  <form class="simu-form" id="kb-simu-form">
+<div data-kb="simu">
+  <form class="simu-form" data-kb="simu-form">
     <label><span>Profil visé</span>
-      <select id="kb-simu-profile">
+      <select data-kb="simu-profile">
         <option value="mid">Mid-level (niveaux 1 à 3)</option>
         <option value="senior">Senior (niveaux 3 à 5)</option>
         <option value="all">Tous les niveaux</option>
       </select>
     </label>
     <label><span>Nombre de questions</span>
-      <select id="kb-simu-count">
+      <select data-kb="simu-count">
         <option value="5">5 questions, environ 20 minutes</option>
         <option value="8" selected>8 questions, environ 35 minutes</option>
         <option value="12">12 questions, environ 50 minutes</option>
       </select>
     </label>
     <label><span>Chapitres</span>
-      <select id="kb-simu-chapter">
+      <select data-kb="simu-chapter">
         <option value="">Tous les chapitres mélangés</option>
 {% for ch in chapters %}
-        <option value="{{ ch.page }}">{{ ch.num }}. {{ ch.titre }}</option>
+        <option value="{{ pkey(ch.page) }}">{{ ch.num }}. {{ ch.titre }}</option>
 {% endfor %}
       </select>
     </label>
     <label><span>Temps par réponse</span>
-      <select id="kb-simu-time">
+      <select data-kb="simu-time">
         <option value="120">2 minutes</option>
         <option value="180">3 minutes</option>
         <option value="0">Sans chronomètre</option>
@@ -36,5 +36,5 @@
     </label>
     <div><button type="submit" class="btn primary">Commencer l'entretien</button></div>
   </form>
-  <div class="simu-stage" id="kb-simu-stage" hidden></div>
+  <div class="simu-stage" data-kb="simu-stage" hidden></div>
 </div>

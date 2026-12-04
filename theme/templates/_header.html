@@ -1,19 +1,34 @@
 <header class="top" data-mode="{{ target }}">
   <div class="top-in">
-    <a class="brand" href="{{ url('accueil') }}" aria-label="kubebank, accueil"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>kube<b>bank</b></span></a>
-    <nav class="nav" aria-label="Navigation principale">
-      <a href="{{ url('accueil') }}" data-nav="accueil">Chapitres</a>
-      <a href="{{ url('questions') }}" data-nav="questions">Toutes les questions</a>
-      <a href="{{ url('entretiens') }}" data-nav="entretiens">Entretiens blancs</a>
-      <a href="{{ url('simulateur') }}" data-nav="simulateur">Simulateur</a>
-{% if book.glossaire.entries %}
-      <a href="{{ url('glossaire') }}" data-nav="glossaire">Glossaire</a>
-{% endif %}
-      <a href="{{ url('methode') }}" data-nav="methode">Méthode</a>
-      <a href="{{ url('sources') }}" data-nav="sources">Sources</a>
+    <a class="brand" href="{{ url('portail') }}" aria-label="{{ site.nom }}, portail"><span class="brand-mark" aria-hidden="true">{% for s in domains %}<i style="--c:{{ s.accent }};--cd:{{ s.accent_sombre }}"></i>{% endfor %}</span><span>sys<b>bank</b></span></a>
+    <nav class="tabs" aria-label="Domaines">
+{% for s in domains %}
+      <a href="{{ url('accueil', d=s.id) }}" data-tab="{{ s.id }}" style="--c:{{ s.accent }};--cd:{{ s.accent_sombre }}"{% if dom and dom.id == s.id and target == 'site' %} aria-current="page"{% endif %}><i aria-hidden="true"></i>{{ s.onglet }}{% if s.etat == 'a-venir' %}<small>bientôt</small>{% elif s.prepa %}<small>en cours</small>{% endif %}</a>
+{% endfor %}
     </nav>
 {% if target == 'site' %}
-    <button type="button" class="theme" id="kb-theme" aria-label="Basculer entre thème clair et thème sombre">◐</button>
+    <button type="button" class="theme" id="kb-theme" aria-label="Basculer entre thème clair et thème sombre"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
 {% endif %}
   </div>
+{% if target == 'site' %}
+{% if dom and nav %}
+  <div class="subnav-row">
+    <nav class="nav" aria-label="Pages du domaine {{ dom.titre }}">
+{% for p, label in nav %}
+      <a href="{{ url(p) }}" data-nav="{{ p }}">{{ label }}</a>
+{% endfor %}
+    </nav>
+  </div>
+{% endif %}
+{% else %}
+{% for n in navs %}
+  <div class="subnav-row" data-subnav="{{ n.id }}" hidden>
+    <nav class="nav" aria-label="Pages du domaine">
+{% for p, label in n.nav %}
+      <a href="{{ url(p, d=n.id) }}" data-nav="{{ p }}">{{ label }}</a>
+{% endfor %}
+    </nav>
+  </div>
+{% endfor %}
+{% endif %}
 </header>

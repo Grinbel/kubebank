@@ -1,0 +1,318 @@
+id: http-tls
+numero: 11
+titre: "HTTP, TLS et répartiteurs"
+resume: "Lire un code d'erreur HTTP, remettre la poignée de main TLS 1.3 dans l'ordre, servir le bon certificat avec sa chaîne, choisir où terminer TLS et accorder les délais d'un répartiteur."
+exercices:
+
+  - id: codes-http
+    titre: "Le bon code HTTP"
+    type: calcul
+    types_erreur: [port-ferme]
+    concept: |
+      Le code de statut HTTP tient sur trois chiffres, et le premier chiffre donne la famille. Un code en 3xx demande au client d'aller chercher ailleurs, un code en 4xx dit que la requête du client est en cause, et un code en 5xx dit que le serveur, ou un intermédiaire, n'a pas pu répondre.
+
+      Trois codes de la famille 5xx se confondent souvent, parce qu'ils viennent tous d'un mandataire inverse ou d'un répartiteur de charge placé devant les serveurs. Le 502 (Bad Gateway) dit que l'intermédiaire a reçu de son serveur une réponse invalide, ou un refus de connexion. Le 504 (Gateway Timeout) dit qu'il n'a reçu aucune réponse à temps. Le 503 (Service Unavailable) dit que le service ne peut pas répondre pour l'instant ; c'est ce que renvoient HAProxy et l'Application Load Balancer d'AWS quand tous les serveurs échouent aux sondes de santé. Attention, nginx fait autrement : quand il n'a plus aucun serveur vivant, il renvoie 502.
+
+      Côté client, deux codes se confondent aussi. Le 401 veut dire « je ne sais pas qui tu es » : il faut s'authentifier. Le 403 veut dire « je sais qui tu es, et c'est non » : s'authentifier à nouveau n'y changera rien. Ces définitions sont celles de la RFC 9110, section 15.
+    consigne: "Pour chaque situation, choisis le code de statut que le client reçoit."
+    champs:
+      - id: refus
+        libelle: "a) Le répartiteur ouvre une connexion vers le serveur choisi, qui accepte la connexion mais répond quelque chose qui n'est pas du HTTP."
+        question: libre
+        code: HTTP_STATUT
+        indices: &ih
+          HTTP_STATUT:
+            - "Commence par la famille : la faute vient-elle du client, d'une redirection, ou du côté serveur et de ses intermédiaires ?"
+            - "Côté serveur, demande-toi si l'intermédiaire a reçu quelque chose de faux, rien du tout à temps, ou s'il n'avait aucun serveur à qui parler."
+            - "Côté client, demande-toi si le serveur sait qui parle : un code dit « identifie-toi », l'autre dit « même identifié, c'est non »."
+        saisie: choix
+        choix: &codes
+          - {valeur: "200", libelle: "200 OK"}
+          - {valeur: "301", libelle: "301 Moved Permanently"}
+          - {valeur: "400", libelle: "400 Bad Request"}
+          - {valeur: "401", libelle: "401 Unauthorized"}
+          - {valeur: "403", libelle: "403 Forbidden"}
+          - {valeur: "404", libelle: "404 Not Found"}
+          - {valeur: "500", libelle: "500 Internal Server Error"}
+          - {valeur: "502", libelle: "502 Bad Gateway"}
+          - {valeur: "503", libelle: "503 Service Unavailable"}
+          - {valeur: "504", libelle: "504 Gateway Timeout"}
+      - {id: muet, libelle: "b) Le répartiteur a bien transmis la requête, mais le serveur ne répond rien avant la fin du délai d'attente du répartiteur.", question: libre, code: HTTP_STATUT, indices: *ih, saisie: choix, choix: *codes}
+      - {id: sondes, libelle: "c) Les trois serveurs derrière le répartiteur HAProxy échouent tous à leur sonde de santé.", question: libre, code: HTTP_STATUT, indices: *ih, saisie: choix, choix: *codes}
+      - {id: chemin, libelle: "d) Le serveur web fonctionne, mais le chemin demandé n'existe pas.", question: libre, code: HTTP_STATUT, indices: *ih, saisie: choix, choix: *codes}
+      - {id: clair, libelle: "e) Le client envoie une requête HTTP en clair sur le port 443 d'un nginx qui attend du TLS.", question: libre, code: HTTP_STATUT, indices: *ih, saisie: choix, choix: *codes}
+      - {id: deplace, libelle: "f) La page a changé d'adresse pour de bon, et le serveur indique la nouvelle dans l'en-tête Location.", question: libre, code: HTTP_STATUT, indices: *ih, saisie: choix, choix: *codes}
+      - {id: anonyme, libelle: "g) La ressource demande une authentification et le client n'a envoyé aucun identifiant.", question: libre, code: HTTP_STATUT, indices: *ih, saisie: choix, choix: *codes}
+      - {id: interdit, libelle: "h) Le client est authentifié, mais son compte n'a pas le droit de lire cette ressource.", question: libre, code: HTTP_STATUT, indices: *ih, saisie: choix, choix: *codes}
+    solution: {refus: "502", muet: "504", sondes: "503", chemin: "404", clair: "400", deplace: "301", anonyme: "401", interdit: "403"}
+    erreurs_typiques:
+      - {nom: "délai confondu avec mauvaise réponse", reponse: {muet: "502"}, code: HTTP_STATUT, champ: muet}
+      - {nom: "aucun serveur confondu avec mauvaise réponse", reponse: {sondes: "502"}, code: HTTP_STATUT, champ: sondes}
+      - {nom: "401 et 403 inversés", reponse: {interdit: "401"}, code: HTTP_STATUT, champ: interdit}
+      - {nom: "TLS attendu pris pour une panne serveur", reponse: {clair: "500"}, code: HTTP_STATUT, champ: clair}
+
+  - id: poignee-tls13
+    titre: "La poignée de main TLS 1.3"
+    type: ordre
+    types_erreur: []
+    concept: |
+      TLS 1.3 (RFC 8446) établit une session chiffrée en un seul aller-retour. Le client envoie d'abord ses paramètres et sa part de l'échange de clés Diffie-Hellman. Le serveur répond avec sa propre part, et à partir de ce moment les deux côtés peuvent calculer des clés : tout ce que le serveur envoie ensuite est déjà chiffré.
+
+      Le serveur prouve ensuite son identité en trois temps. Il envoie son certificat, puis une signature de toute la conversation faite avec la clé privée de ce certificat, puis un message de fin qui scelle la poignée de main. Le client vérifie le tout et envoie à son tour son propre message de fin.
+
+      Retiens que le certificat voyage chiffré en TLS 1.3, alors qu'il voyageait en clair en TLS 1.2. Une capture réseau ne montre donc plus le certificat du serveur.
+    consigne: "Range les messages de la poignée de main TLS 1.3 du premier (en haut) au dernier, sans authentification du client."
+    elements:
+      - {id: certverify, libelle: "Serveur vers client : CertificateVerify", detail: "signature de la conversation avec la clé privée"}
+      - {id: cfinished, libelle: "Client vers serveur : Finished", detail: "le client scelle la poignée de main"}
+      - {id: sh, libelle: "Serveur vers client : ServerHello", detail: "suite choisie et part Diffie-Hellman du serveur"}
+      - {id: cert, libelle: "Serveur vers client : Certificate", detail: "le certificat et ses intermédiaires"}
+      - {id: ch, libelle: "Client vers serveur : ClientHello", detail: "suites proposées, SNI et part Diffie-Hellman du client"}
+      - {id: sfinished, libelle: "Serveur vers client : Finished", detail: "le serveur scelle sa partie"}
+      - {id: ee, libelle: "Serveur vers client : EncryptedExtensions", detail: "premier message chiffré"}
+    rendu: liste
+    indices:
+      - "Une poignée de main commence toujours par celui qui ouvre la connexion, et chaque côté finit par sceller ce qu'il a envoyé."
+      - "Les clés n'existent qu'après l'échange des deux parts Diffie-Hellman : les messages chiffrés viennent forcément après."
+      - "Pour prouver son identité, le serveur peut-il signer avec la clé d'un certificat qu'il n'a pas encore présenté ?"
+    solution: [ch, sh, ee, cert, certverify, sfinished, cfinished]
+    erreurs_typiques:
+      - {nom: "signature avant le certificat", reponse: [ch, sh, ee, certverify, cert, sfinished, cfinished], positions: [3, 4]}
+      - {nom: "client qui finit avant le serveur", reponse: [ch, sh, ee, cert, certverify, cfinished, sfinished], positions: [5, 6]}
+      - {nom: "certificat envoyé avant le ServerHello", reponse: [ch, cert, sh, ee, certverify, sfinished, cfinished], positions: [1, 2, 3]}
+
+  - id: bon-certificat
+    titre: "Le bon certificat pour chaque nom"
+    type: topologie
+    types_erreur: [tls-nom]
+    concept: |
+      Un même serveur peut héberger plusieurs sites sur la même adresse et le même port 443. Pour savoir quel certificat présenter, il lit l'extension SNI (Server Name Indication) du ClientHello, où le client écrit le nom qu'il veut joindre. Le serveur cherche ce nom dans sa table SNI ; s'il ne le trouve pas, il présente son certificat par défaut.
+
+      Le client vérifie ensuite que le nom demandé figure dans le champ SAN (Subject Alternative Name) du certificat. Un joker comme `*.exemple.fr` couvre exactement une étiquette à gauche : il couvre `www.exemple.fr`, mais ni `exemple.fr` ni `a.b.exemple.fr`. Si aucun nom ne correspond, curl s'arrête avec « no alternative certificate subject name matches target host name ».
+
+      Ici, web garde quatre certificats signés par l'intermédiaire de l'entreprise : `c-api` (SAN `api.exemple.fr`), `c-apex` (SAN `exemple.fr`), `c-joker` (SAN `*.exemple.fr`) et `c-intranet` (SAN `intranet.exemple.fr`). La table SNI de web associe déjà `api.exemple.fr` à `c-api` ; tout autre nom reçoit le certificat par défaut.
+    consigne: "Le site api passe, mais www.exemple.fr déclenche une erreur de certificat. Associe à chaque nom un certificat qui le couvre, dans la table SNI de web ou par son certificat par défaut, pour que les deux noms passent sans avertissement."
+    topologie:
+      date: "2026-06-01T12:00:00Z"
+      pki:
+        certificates:
+          - {id: ca, subject: "CN=AC Racine Exemple", ca: true, notBefore: "2024-01-01T00:00:00Z", notAfter: "2036-01-01T00:00:00Z"}
+          - {id: inter, subject: "CN=AC Intermediaire Exemple", issuer: ca, ca: true, notBefore: "2024-01-01T00:00:00Z", notAfter: "2031-01-01T00:00:00Z"}
+          - {id: c-api, subject: "CN=api.exemple.fr", san: ["DNS:api.exemple.fr"], issuer: inter, notBefore: "2026-01-01T00:00:00Z", notAfter: "2027-01-01T00:00:00Z"}
+          - {id: c-apex, subject: "CN=exemple.fr", san: ["DNS:exemple.fr"], issuer: inter, notBefore: "2026-01-01T00:00:00Z", notAfter: "2027-01-01T00:00:00Z"}
+          - {id: c-joker, subject: "CN=*.exemple.fr", san: ["DNS:*.exemple.fr"], issuer: inter, notBefore: "2026-01-01T00:00:00Z", notAfter: "2027-01-01T00:00:00Z"}
+          - {id: c-intranet, subject: "CN=intranet.exemple.fr", san: ["DNS:intranet.exemple.fr"], issuer: inter, notBefore: "2026-01-01T00:00:00Z", notAfter: "2027-01-01T00:00:00Z"}
+      nodes:
+        - {id: a1, x: 80, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"], trust: [ca],
+           dns: {hosts: ["10.2.0.10 www.exemple.fr api.exemple.fr"]}}
+        - {id: r1, type: router, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}]}
+        - {id: web, type: server, icone: web, x: 440, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: https, tls: {cert: c-api, sni: {api.exemple.fr: c-api}, chain: [inter]}}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "web:eth0"}
+    modifiable:
+      - noeud: web
+        champs:
+          - {chemin: "services.0.tls.sni[api.exemple.fr]", libelle: "Table SNI : certificat présenté pour api.exemple.fr", type: texte}
+          - {chemin: "services.0.tls.sni[www.exemple.fr]", libelle: "Table SNI : certificat présenté pour www.exemple.fr (vide : certificat par défaut)", type: texte}
+          - {chemin: services.0.tls.cert, libelle: "Certificat par défaut de web (nom absent de la table SNI)", type: texte}
+    objectifs:
+      - {id: www, libelle: "a1 ouvre https://www.exemple.fr/ sans erreur", type: http, de: a1, url: "https://www.exemple.fr/", statut: 200}
+      - {id: api, libelle: "a1 ouvre https://api.exemple.fr/ sans erreur", type: http, de: a1, url: "https://api.exemple.fr/", statut: 200}
+    envois:
+      - {libelle: "curl https://www.exemple.fr/ depuis a1", op: http, de: a1, url: "https://www.exemple.fr/"}
+    indices:
+      TLS_NOM_DIFFERENT:
+        - "La connexion arrive bien jusqu'à web : c'est la vérification du certificat, côté client, qui échoue."
+        - "Le nom demandé n'est pas dans la table SNI, donc web présente son certificat par défaut, et le SAN de celui-ci ne couvre pas ce nom."
+        - "Parmi les certificats de web, lequel a un SAN qui couvre ce nom-là, en te rappelant qu'un joker ne couvre qu'une seule étiquette ?"
+      '*':
+        - "Relis le message d'erreur de curl : il dit quelle étape de TLS refuse la connexion."
+        - "Le certificat par défaut doit exister parmi ceux que web garde, écrit avec son identifiant exact."
+        - "Quel certificat de la liste couvre le nom demandé, sans casser l'autre site ?"
+    solution:
+      modifications: {web: {"services.0.tls.sni[www.exemple.fr]": c-joker}}
+    erreurs_typiques:
+      - {nom: "le domaine nu ne couvre pas www", modifications: {web: {"services.0.tls.sni[www.exemple.fr]": c-apex}}, code: TLS_NOM_DIFFERENT, noeud: web, objectif: www}
+      - {nom: "certificat d'un autre site", modifications: {web: {"services.0.tls.sni[www.exemple.fr]": c-intranet}}, code: TLS_NOM_DIFFERENT, noeud: web, objectif: www}
+      - {nom: "certificat par défaut remplacé par le domaine nu, www laissé hors de la table", modifications: {web: {"services.0.tls.sni[www.exemple.fr]": "", services.0.tls.cert: c-apex}}, code: TLS_NOM_DIFFERENT, noeud: web, objectif: www}
+      - {nom: "api déplacé sur le certificat de www", modifications: {web: {"services.0.tls.sni[api.exemple.fr]": c-intranet}}, code: TLS_NOM_DIFFERENT, noeud: web, objectif: api}
+
+  - id: chaine
+    titre: "La chaîne de certificats"
+    type: topologie
+    types_erreur: [tls-chaine, tls-expire]
+    concept: |
+      Le client ne fait confiance qu'aux autorités racines de son magasin. Le certificat d'un site est presque toujours signé par une autorité intermédiaire, elle-même signée par la racine. Pour que le client remonte jusqu'à la racine, le serveur doit envoyer son certificat suivi des intermédiaires : c'est la chaîne servie. Il est inutile d'envoyer la racine, puisque le client l'a déjà.
+
+      Si l'intermédiaire manque, OpenSSL ne trouve pas l'émetteur du certificat et s'arrête avec l'erreur 20, « unable to get local issuer certificate ». Un navigateur peut parfois combler le trou avec un intermédiaire en cache, mais curl et la plupart des programmes échouent. Le serveur a donc l'air de marcher dans un navigateur et casse ailleurs.
+
+      Chaque certificat a aussi une période de validité, entre `notBefore` et `notAfter`. Un certificat expiré donne l'erreur 10, « certificate has expired ». Ici, la date simulée est le 1er juin 2026, et web garde l'ancien certificat `c-www-2025` (valable du 1er mars 2025 au 1er mars 2026) et le nouveau `c-www-2026` (valable du 15 février 2026 au 15 février 2027). Les deux sont signés par l'intermédiaire `inter`, lui-même signé par la racine `ca` que a1 connaît.
+    consigne: "a1 n'arrive pas à ouvrir https://www.exemple.fr/. Corrige le certificat servi par web et la chaîne qui l'accompagne."
+    topologie:
+      date: "2026-06-01T12:00:00Z"
+      pki:
+        certificates:
+          - {id: ca, subject: "CN=AC Racine Exemple", ca: true, notBefore: "2024-01-01T00:00:00Z", notAfter: "2036-01-01T00:00:00Z"}
+          - {id: inter, subject: "CN=AC Intermediaire Exemple", issuer: ca, ca: true, notBefore: "2024-01-01T00:00:00Z", notAfter: "2031-01-01T00:00:00Z"}
+          - {id: c-www-2025, subject: "CN=www.exemple.fr", san: ["DNS:www.exemple.fr"], issuer: inter, notBefore: "2025-03-01T00:00:00Z", notAfter: "2026-03-01T00:00:00Z"}
+          - {id: c-www-2026, subject: "CN=www.exemple.fr", san: ["DNS:www.exemple.fr"], issuer: inter, notBefore: "2026-02-15T00:00:00Z", notAfter: "2027-02-15T00:00:00Z"}
+      nodes:
+        - {id: a1, x: 80, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"], trust: [ca],
+           dns: {hosts: ["10.2.0.10 www.exemple.fr"]}}
+        - {id: r1, type: router, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}]}
+        - {id: web, type: server, icone: web, x: 440, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: https, tls: {cert: c-www-2025, chain: []}}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "web:eth0"}
+    modifiable:
+      - noeud: web
+        champs:
+          - {chemin: services.0.tls.cert, libelle: "Certificat servi par web", type: texte}
+          - {chemin: services.0.tls.chain, libelle: "Intermédiaires envoyés avec le certificat", type: liste}
+    objectifs:
+      - {id: www, libelle: "a1 ouvre https://www.exemple.fr/ sans erreur", type: http, de: a1, url: "https://www.exemple.fr/", statut: 200}
+    envois:
+      - {libelle: "curl https://www.exemple.fr/ depuis a1", op: http, de: a1, url: "https://www.exemple.fr/"}
+    indices:
+      TLS_CHAINE_INCOMPLETE:
+        - "Le client reçoit bien un certificat, mais il n'arrive pas à remonter jusqu'à une autorité qu'il connaît."
+        - "Entre le certificat du site et la racine du magasin de a1, il manque un maillon que le serveur doit envoyer lui-même."
+        - "Qui a signé le certificat servi, et ce signataire figure-t-il dans ce que web envoie ?"
+      TLS_EXPIRE:
+        - "La chaîne remonte maintenant jusqu'à la racine : c'est une autre vérification du certificat qui échoue."
+        - "Compare la date simulée avec la période de validité du certificat servi."
+        - "Lequel des deux certificats de web est valable à la date simulée ?"
+      '*':
+        - "Relis le numéro d'erreur d'OpenSSL dans le message de curl : il nomme l'étape de vérification qui échoue."
+        - "Le certificat servi et les intermédiaires doivent être écrits avec leurs identifiants exacts."
+        - "Que doit envoyer le serveur pour que le client relie le certificat à sa racine ?"
+    solution:
+      modifications: {web: {services.0.tls.cert: c-www-2026, services.0.tls.chain: [inter]}}
+    erreurs_typiques:
+      - {nom: "racine envoyée à la place de l'intermédiaire", modifications: {web: {services.0.tls.chain: [ca]}}, code: TLS_CHAINE_INCOMPLETE, noeud: web}
+      - {nom: "chaîne réparée mais certificat expiré", modifications: {web: {services.0.tls.cert: c-www-2025}}, code: TLS_EXPIRE, noeud: web}
+      - {nom: "nouveau certificat sans intermédiaire", modifications: {web: {services.0.tls.chain: []}}, code: TLS_CHAINE_INCOMPLETE, noeud: web}
+
+  - id: terminaison
+    titre: "Où terminer TLS"
+    type: topologie
+    types_erreur: [mauvais-protocole]
+    concept: |
+      Un répartiteur de niveau 7 (un mandataire inverse HTTP, comme HAProxy en `mode http` ou nginx) doit lire la requête pour la router et y ajouter l'en-tête `X-Forwarded-For`, qui porte l'adresse du client. Pour lire la requête, il doit déchiffrer TLS : on dit qu'il termine TLS. Il ouvre ensuite une seconde connexion vers le serveur, et cette seconde connexion est en clair, sauf si on lui demande de chiffrer à nouveau.
+
+      Un répartiteur de niveau 4 transmet les octets sans les lire. TLS va alors du client jusqu'au serveur, mais le répartiteur ne peut ajouter aucun en-tête, puisqu'il ne voit que du chiffré. Le serveur voit alors l'adresse du répartiteur comme source, sans moyen de connaître celle du client.
+
+      Pour avoir à la fois l'adresse du client et un trafic chiffré sur les deux tronçons, on garde le niveau 7 et on chiffre de nouveau vers le serveur (option `ssl` d'une ligne `server` dans HAProxy, `proxy_pass https://` dans nginx). Ici, lb est déjà un mandataire de niveau 7 qui termine TLS, et web n'écoute qu'en HTTPS sur le port 443. Le répartiteur fait confiance à la racine `ca`, qui a signé le certificat de web.
+    consigne: "a1 reçoit une erreur en ouvrant https://www.exemple.fr/. Corrige la connexion de lb vers web pour que le tronçon interne reste chiffré."
+    topologie:
+      date: "2026-06-01T12:00:00Z"
+      pki:
+        certificates:
+          - {id: ca, subject: "CN=AC Racine Exemple", ca: true, notBefore: "2024-01-01T00:00:00Z", notAfter: "2036-01-01T00:00:00Z"}
+          - {id: c-www, subject: "CN=www.exemple.fr", san: ["DNS:www.exemple.fr"], issuer: ca, notBefore: "2026-01-01T00:00:00Z", notAfter: "2027-01-01T00:00:00Z"}
+      nodes:
+        - {id: a1, label: client, x: 80, y: 120, interfaces: [{name: eth0, addresses: ["203.0.113.50/24"]}], routes: ["default via 203.0.113.1"], trust: [ca],
+           dns: {hosts: ["203.0.113.10 www.exemple.fr"]}}
+        - {id: lb, type: server, icone: repartiteur, x: 280, y: 120, trust: [ca],
+           interfaces: [{name: eth0, addresses: ["203.0.113.10/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}],
+           services: [{type: proxy, tls: {cert: c-www}, backends: ["web:443"], backendTls: false}]}
+        - {id: web, type: server, icone: web, x: 480, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: https, tls: {cert: c-www}}]}
+      links:
+        - {a: "a1:eth0", b: "lb:eth0"}
+        - {a: "lb:eth1", b: "web:eth0"}
+    modifiable:
+      - noeud: lb
+        champs:
+          - {chemin: services.0.backends, libelle: "Serveurs de lb (nœud:port)", type: liste}
+          - {chemin: services.0.backendTls, libelle: "Chiffrer vers les serveurs (TLS)", type: booleen}
+    objectifs:
+      - {id: www, libelle: "a1 ouvre https://www.exemple.fr/ et reçoit la page", type: http, de: a1, url: "https://www.exemple.fr/", statut: 200}
+    envois:
+      - {libelle: "curl https://www.exemple.fr/ depuis a1", op: http, de: a1, url: "https://www.exemple.fr/"}
+    indices:
+      TLS_SANS_TLS:
+        - "La requête traverse lb et arrive jusqu'à web : c'est web qui la refuse, au niveau applicatif."
+        - "lb parle en clair à un port qui attend une poignée de main TLS : les deux bouts du tronçon interne ne parlent pas la même langue."
+        - "Faut-il changer le port visé, ou la façon dont lb ouvre sa connexion vers web, pour que ce tronçon reste chiffré ?"
+      HTTP_503:
+        - "lb répond lui-même : il n'a trouvé aucun serveur disponible derrière lui."
+        - "La sonde de lb vers le serveur échoue : rien n'écoute à l'endroit qu'il vise."
+        - "Sur quel port web écoute-t-il réellement ?"
+      '*':
+        - "Suis la requête tronçon par tronçon : client vers lb, puis lb vers web."
+        - "Le premier tronçon est chiffré ; regarde comment lb ouvre le second."
+        - "Que doit faire lb pour que web reçoive une poignée de main TLS ?"
+    solution:
+      modifications: {lb: {services.0.backendTls: true}}
+    erreurs_typiques:
+      - {nom: "passer en clair vers un port qui n'écoute pas", modifications: {lb: {services.0.backends: ["web:80"]}}, code: HTTP_503, noeud: lb}
+
+  - id: journal-serveur
+    titre: "Ce que web voit dans son journal"
+    type: calcul
+    types_erreur: []
+    concept: |
+      Derrière un mandataire de niveau 7, le serveur reçoit une connexion TCP ouverte par le mandataire. L'adresse source de cette connexion, celle que le serveur écrit par défaut dans son journal, est donc celle du mandataire, sur son interface tournée vers le serveur.
+
+      L'adresse du vrai client voyage dans un en-tête HTTP. Le plus répandu est `X-Forwarded-For`, que chaque mandataire complète avec l'adresse qui lui a ouvert la connexion ; la RFC 7239 définit un équivalent standard, `Forwarded`. Le serveur doit être configuré pour lire cet en-tête et ne lui faire confiance que s'il vient d'un mandataire connu, sinon n'importe quel client pourrait s'inventer une adresse.
+
+      On reprend la situation corrigée de l'exercice précédent : le client a l'adresse 203.0.113.50, lb a 203.0.113.10 côté Internet et 10.2.0.1 côté serveurs, et web a 10.2.0.10.
+    consigne: "Pour une requête de a1 vers https://www.exemple.fr/, donne ce que web reçoit, puis dis si un répartiteur de niveau 4 pourrait ajouter l'en-tête."
+    champs:
+      - {id: source, libelle: "Adresse source de la connexion TCP vue par web", question: libre, aide: "adresse IPv4"}
+      - {id: xff, libelle: "Valeur de l'en-tête X-Forwarded-For reçue par web", question: libre, aide: "adresse IPv4"}
+      - {id: l4, libelle: "Un répartiteur de niveau 4, qui transmet TLS tel quel, peut-il ajouter cet en-tête ?", question: libre, saisie: ouinon}
+    indices:
+      '*':
+        - "Combien de connexions TCP y a-t-il entre le client et web, et qui ouvre la dernière ?"
+        - "La source TCP est celle de la machine qui ouvre la connexion, sur l'interface d'où elle part ; l'en-tête, lui, transporte l'adresse que le mandataire a vue en face de lui."
+        - "Pour écrire un en-tête dans une requête, que faut-il pouvoir faire avec les octets qui passent ?"
+    solution: {source: "10.2.0.1", xff: "203.0.113.50", l4: "non"}
+    erreurs_typiques:
+      - {nom: "adresse du client prise pour la source TCP", reponse: {source: "203.0.113.50"}, code: REPONSE_FAUSSE, champ: source}
+      - {nom: "adresse publique du répartiteur", reponse: {source: "203.0.113.10"}, code: REPONSE_FAUSSE, champ: source}
+      - {nom: "en-tête rempli avec le répartiteur", reponse: {xff: "10.2.0.1"}, code: REPONSE_FAUSSE, champ: xff}
+
+  - id: delais
+    titre: "Délais d'inactivité et 502 intermittents"
+    type: calcul
+    types_erreur: []
+    concept: |
+      Un répartiteur garde ouvertes les connexions vers ses serveurs pour les réutiliser d'une requête à l'autre : c'est le keep-alive. De chaque côté, un délai d'inactivité ferme la connexion quand elle ne sert plus. Le répartiteur a le sien, et le serveur a le sien.
+
+      Si le serveur ferme le premier, il peut fermer au moment même où le répartiteur réutilise la connexion pour une nouvelle requête. Le serveur répond par un reset, le répartiteur n'obtient pas de réponse, et le client reçoit un 502. Le symptôme est intermittent : quelques requêtes par heure, sans motif apparent.
+
+      La documentation d'AWS pour l'Application Load Balancer le dit ainsi : le délai keep-alive du serveur doit être plus long que le délai d'inactivité du répartiteur. C'est alors toujours le répartiteur qui ferme, et il ne réutilise jamais une connexion qu'il a lui-même fermée.
+    consigne: "Le répartiteur ferme une connexion inactive au bout de 60 secondes. Pour chaque serveur, dis si la paire de délais peut produire des 502 intermittents, puis dis qui doit fermer en premier."
+    champs:
+      - {id: apache, libelle: "a) Apache, KeepAliveTimeout 5 (secondes)", question: libre, saisie: ouinon}
+      - {id: nginx, libelle: "b) nginx, keepalive_timeout 75s", question: libre, saisie: ouinon}
+      - {id: node, libelle: "c) Node.js, server.keepAliveTimeout = 5000 (millisecondes)", question: libre, saisie: ouinon}
+      - {id: gunicorn, libelle: "d) Gunicorn, --keep-alive 120 (secondes)", question: libre, saisie: ouinon}
+      - id: premier
+        libelle: "e) Qui doit fermer une connexion inactive en premier ?"
+        question: libre
+        saisie: choix
+        choix:
+          - {valeur: repartiteur, libelle: "le répartiteur"}
+          - {valeur: serveur, libelle: "le serveur"}
+          - {valeur: indifferent, libelle: "peu importe"}
+    indices:
+      '*':
+        - "Ramène les deux délais à la même unité avant de les comparer."
+        - "Le risque existe quand c'est le serveur qui abandonne la connexion alors que l'autre bout la croit encore utilisable."
+        - "Pour ce serveur, quel côté atteint son délai d'inactivité le premier ?"
+    solution: {apache: "oui", nginx: "non", node: "oui", gunicorn: "non", premier: "repartiteur"}
+    erreurs_typiques:
+      - {nom: "millisecondes lues comme des secondes", reponse: {node: "non"}, code: REPONSE_FAUSSE, champ: node}
+      - {nom: "règle inversée", reponse: {premier: "serveur"}, code: REPONSE_FAUSSE, champ: premier}
+      - {nom: "délai long jugé dangereux", reponse: {nginx: "oui"}, code: REPONSE_FAUSSE, champ: nginx}

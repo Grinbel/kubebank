@@ -1,0 +1,128 @@
+id: sortie-nat
+titre: "Sortir sur Internet derrière une passerelle NAT"
+resume: "sb-a1 (10.1.0.10, adresse privée) envoie un ping vers sb-inet (203.0.113.10) : sb-r1 le confie par sa route par défaut à sb-gw, dont la règle masquerade remplace la source par 203.0.113.1 et note la traduction dans conntrack ; la réponse revient vers 203.0.113.1, conntrack la retraduit vers 10.1.0.10 et sb-gw la renvoie vers sb-r1."
+verifie: "2026-12-04 ; rejoué dans une copie du labo lab/reseau (netns, noyau 6.8, nftables, conntrack-tools 1.4.8, tcpdump, tunnel WireGuard du labo monté) : sorties de nft, conntrack -L, tcpdump, ping et nstat recopiées telles quelles ; wiki nftables (Performing Network Address Translation, Netfilter hooks), man nft(8), conntrack(8)."
+colonnes:
+  - {id: a1, titre: "sb-a1", sous_titre: "10.1.0.10, LAN A privé"}
+  - {id: r1, titre: "sb-r1", sous_titre: "default via 10.0.13.2"}
+  - {id: gw, titre: "sb-gw", sous_titre: "to-r1 10.0.13.2, to-inet 203.0.113.1"}
+  - {id: inet, titre: "sb-inet", sous_titre: "203.0.113.10, « Internet »"}
+noeuds:
+  - id: ping
+    col: a1
+    type: source
+    titre: "ping 203.0.113.10"
+    sous: "source 10.1.0.10, adresse privée"
+    voir: "sudo ip netns exec sb-a1 ping -c 1 203.0.113.10"
+    voir_options:
+      - {o: "ip netns exec sb-a1", d: "lance la commande dans le netns sb-a1"}
+      - {o: "-c 1", d: "une seule requête ; on attend ttl=62 dans la réponse"}
+  - id: r1
+    col: r1
+    type: acteur
+    titre: "sb-r1 : route par défaut"
+    sous: "203.0.113.10 via 10.0.13.2 dev to-gw"
+    voir: "sudo ip netns exec sb-r1 ip route get 203.0.113.10"
+    voir_options:
+      - {o: "route get 203.0.113.10", d: "décision de routage de sb-r1 pour cette destination"}
+  - id: routage_gw
+    col: gw
+    type: geste
+    titre: "Décision de routage de sb-gw"
+    sous: "sortie par to-inet"
+    lignes:
+      - {k: "aller", v: "203.0.113.0/24 dev to-inet (connecté)"}
+      - {k: "retour", v: "10.1.0.0/24 via 10.0.13.1 (vers sb-r1)"}
+      - {k: "routage", v: "net.ipv4.ip_forward = 1"}
+    voir: "sudo ip netns exec sb-gw ip route get 203.0.113.10 from 10.1.0.10 iif to-r1"
+    voir_options:
+      - {o: "route get 203.0.113.10", d: "décision de routage pour cette destination"}
+      - {o: "from 10.1.0.10 iif to-r1", d: "simule un paquet transité : source 10.1.0.10, arrivé par l'interface to-r1"}
+  - id: regle
+    col: gw
+    type: config
+    titre: "Règle masquerade (nftables)"
+    sous: "table ip nat, chaîne postrouting"
+    lignes:
+      - {k: "crochet", v: "type nat hook postrouting priority srcnat"}
+      - {k: "règle", v: "oifname \"to-inet\" ip saddr 10.0.0.0/8 masquerade"}
+      - {k: "masquerade", v: "source remplacée par l'adresse de l'interface de sortie"}
+    voir: "sudo ip netns exec sb-gw nft list table ip nat"
+    voir_options:
+      - {o: "list table ip nat", d: "affiche la table nat de la famille ip, ses chaînes et ses règles"}
+  - id: conntrack
+    col: gw
+    type: objet
+    titre: "Entrée conntrack"
+    sous: "tuple aller et tuple retour attendu"
+    lignes:
+      - {k: "aller", v: "src=10.1.0.10 dst=203.0.113.10 type=8 id=…"}
+      - {k: "retour", v: "src=203.0.113.10 dst=203.0.113.1 type=0 id=…"}
+      - {k: "NAT", v: "décidé au premier paquet, puis appliqué à tous ceux du flux"}
+    voir: "sudo ip netns exec sb-gw conntrack -L -p icmp"
+    voir_options:
+      - {o: "-L", d: "liste les entrées de la table de suivi des connexions"}
+      - {o: "-p icmp", d: "seulement le protocole ICMP"}
+  - id: paquet_sortant
+    col: inet
+    type: paquet
+    titre: "Paquet vu par Internet"
+    sous: "IP 203.0.113.1 > 203.0.113.10: ICMP echo request"
+    lignes:
+      - {k: "invisible", v: "10.1.0.10 n'apparaît jamais côté Internet"}
+    voir: "sudo ip netns exec sb-inet tcpdump -ni eth0 icmp"
+    voir_options:
+      - {o: "-n", d: "pas de résolution de noms"}
+      - {o: "-i eth0", d: "écoute l'interface de sb-inet"}
+      - {o: "icmp", d: "seulement l'ICMP"}
+  - id: inet
+    col: inet
+    type: externe
+    titre: "sb-inet répond"
+    sous: "vers 203.0.113.1, la source qu'il a reçue"
+    lignes:
+      - {k: "routes", v: "203.0.113.0/24 sur eth0 ; 10.1.0.0/24 et 10.2.0.0/24 seulement par le tunnel wg0"}
+    voir: "sudo ip netns exec sb-inet ip route"
+    voir_options:
+      - {o: "route", d: "table de sb-inet : aucune route vers le LAN A par eth0 ; les seules routes vers 10.1.0.0/24 et 10.2.0.0/24 passent par le tunnel WireGuard wg0"}
+liens:
+  - {de: ping, a: r1, type: envoie, etape: 1, label: "src 10.1.0.10 → 203.0.113.10", recit: "sb-a1 envoie la requête à sa passerelle sb-r1, comme pour toute destination hors de son LAN."}
+  - {de: r1, a: routage_gw, type: envoie, etape: 2, label: "default via 10.0.13.2", recit: "sb-r1 n'a pas de route précise vers 203.0.113.0/24 : sa route par défaut l'envoie à sb-gw."}
+  - {de: routage_gw, a: regle, type: declenche, etape: 3, label: "sortie par to-inet → postrouting", recit: "sb-gw décide de sortir par to-inet. Juste avant l'émission, le paquet traverse le crochet postrouting, où se trouve la règle masquerade."}
+  - {de: regle, a: conntrack, type: cree, etape: 4, label: "source → 203.0.113.1", recit: "La règle correspond (sortie to-inet, source dans 10.0.0.0/8) : la source devient 203.0.113.1. conntrack enregistre le flux avec son tuple aller et le tuple retour attendu, src=203.0.113.10 dst=203.0.113.1."}
+  - {de: conntrack, a: paquet_sortant, type: envoie, etape: 5, label: "src 203.0.113.1", recit: "Le paquet sort par to-inet avec une adresse publique : sb-inet ne voit que 203.0.113.1."}
+  - {de: paquet_sortant, a: inet, type: envoie, etape: 6, label: "echo request reçue", recit: "sb-inet reçoit la requête et répond à 203.0.113.1."}
+  - {de: inet, a: conntrack, type: repond, etape: 7, label: "dst 203.0.113.1 → 10.1.0.10", recit: "La réponse correspond au tuple retour de l'entrée conntrack : sb-gw remet la destination d'origine, 10.1.0.10, sans relire aucune règle."}
+  - {de: conntrack, a: routage_gw, type: repond, etape: 8, label: "10.1.0.0/24 via 10.0.13.1", recit: "Retraduite, la réponse est routée vers 10.1.0.0/24, donc vers sb-r1. Cette route de retour est indispensable."}
+  - {de: routage_gw, a: r1, type: repond, etape: 9, label: "vers sb-r1", recit: "sb-gw transmet la réponse à sb-r1 par to-r1."}
+  - {de: r1, a: ping, type: repond, etape: 10, label: "echo reply, ttl=62", recit: "sb-r1 livre la réponse sur le LAN A ; ping l'affiche."}
+pannes:
+  - id: masquerade-mauvaise-interface
+    titre: "La règle masquerade vise la mauvaise interface"
+    casse: ["noeud:regle"]
+    aval: ["lien:paquet_sortant>inet", "lien:inet>conntrack", "lien:conntrack>routage_gw", "lien:routage_gw>r1", "lien:r1>ping"]
+    symptome: "ping perd 100 % des paquets. tcpdump sur sb-inet affiche « IP 10.1.0.10 > 203.0.113.10: ICMP echo request » : l'adresse privée est sortie telle quelle."
+    diagnostic: "sudo ip netns exec sb-gw nft -a list chain ip nat postrouting\nsudo ip netns exec sb-gw conntrack -L"
+    diagnostic_options:
+      - {o: "-a", d: "affiche le numéro (handle) de chaque règle, utile pour la supprimer"}
+      - {o: "list chain ip nat postrouting", d: "montre la règle fautive : oifname \"to-r1\" au lieu de \"to-inet\""}
+      - {o: "conntrack -L", d: "l'entrée porte [UNREPLIED] et un tuple retour « src=203.0.113.10 dst=10.1.0.10 » : aucune traduction n'a eu lieu"}
+    explication: "La règle ne correspond qu'aux paquets qui sortent par to-r1 ; le trafic vers Internet sort par to-inet et passe sans traduction. sb-inet reçoit une source 10.1.0.10. Dans le labo, sa seule route vers 10.1.0.0/24 passe par le tunnel WireGuard : tcpdump -i any sur sb-inet montre la réponse sortir par wg0, chiffrée vers 203.0.113.1:51820. sb-gw ne la laisse pas entrer, car WireGuard n'accepte d'un pair que les sources listées dans ses allowed-ips (ici 10.99.0.2/32) ; l'entrée conntrack reste [UNREPLIED]. Sur le vrai Internet, la réponse n'aurait aucune route et les adresses privées sont filtrées. Il faut oifname \"to-inet\"."
+  - id: route-retour-gw
+    titre: "sb-gw n'a plus de route vers 10.1.0.0/24"
+    casse: ["lien:r1>routage_gw"]
+    symptome: "ping perd 100 % des paquets, sans message d'erreur. tcpdump sur sb-inet ne voit rien passer, et conntrack -L sur sb-gw affiche « 0 flow entries have been shown »."
+    diagnostic: "sudo ip netns exec sb-gw ip route get 10.1.0.10\nsudo ip netns exec sb-gw nstat -az TcpExtIPReversePathFilter"
+    diagnostic_options:
+      - {o: "route get 10.1.0.10", d: "répond « RTNETLINK answers: Network is unreachable »"}
+      - {o: "nstat -az", d: "compteurs du noyau, valeurs absolues (-a), y compris ceux à zéro (-z)"}
+      - {o: "TcpExtIPReversePathFilter", d: "augmente à chaque ping : le contrôle de source a jeté la requête à l'entrée de sb-gw"}
+    explication: "La route de retour sert dès l'aller : avec rp_filter = 2, sb-gw jette un paquet entrant dont la source n'est joignable par aucune route, avant même le NAT. Sans ce contrôle, la requête sortirait et la réponse retraduite vers 10.1.0.10 mourrait faute de route. Il faut la route 10.1.0.0/24 via 10.0.13.1 (ou une route agrégée vers 10.0.0.0/8)."
+  - id: forward-gw
+    titre: "Le routage est coupé sur sb-gw (ip_forward = 0)"
+    casse: ["noeud:routage_gw"]
+    symptome: "ping perd 100 % des paquets, sans message d'erreur, alors que la règle nft et les routes sont justes."
+    diagnostic: "sudo ip netns exec sb-gw sysctl net.ipv4.ip_forward"
+    diagnostic_options:
+      - {o: "net.ipv4.ip_forward", d: "0 : le noyau ne transmet aucun paquet d'une interface à l'autre, donc rien n'atteint le crochet postrouting"}
+    explication: "Le NAT ne remplace pas le routage : masquerade ne s'applique qu'aux paquets que le noyau a déjà décidé de transmettre. Avec ip_forward à 0, le paquet de 10.1.0.10 est jeté à l'arrivée sur sb-gw. sysctl -w net.ipv4.ip_forward=1 (rendu permanent dans /etc/sysctl.d/) le rétablit."

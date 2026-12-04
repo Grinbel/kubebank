@@ -1,0 +1,265 @@
+id: couches-encapsulation
+numero: 3
+titre: "Couches et encapsulation"
+resume: "Empiler les en-têtes, voir ce qui change d'un lien à l'autre, calculer les tailles, choisir la couche et l'outil, lire un en-tête IPv4 brut."
+exercices:
+
+  - id: empiler
+    titre: "Empiler"
+    type: ordre
+    concept: |
+      Chaque couche ajoute son en-tête devant les données de la couche du dessus : c'est l'encapsulation. Le navigateur écrit une requête HTTP ; TCP la place derrière un en-tête qui porte les ports ; IP place le tout derrière un en-tête qui porte les adresses de la source et de la destination ; Ethernet enveloppe enfin le paquet dans une trame qui porte les adresses MAC du lien.
+
+      Sur le fil, la trame se lit donc de l'extérieur vers l'intérieur : l'en-tête ajouté en dernier est le premier lu. Le récepteur fait le chemin inverse et retire les en-têtes un à un, en remontant les couches.
+
+      Une capture `tcpdump -e` montre cet empilement : l'option `-e` affiche l'en-tête Ethernet (les MAC) avant la ligne IP et TCP.
+    consigne: "a1 envoie une requête HTTP à b1. Range les en-têtes de la trame émise de l'extérieur (en haut) vers l'intérieur (en bas)."
+    elements:
+      - {id: tcp, libelle: "TCP", detail: "port source éphémère → port 80"}
+      - {id: http, libelle: "HTTP", detail: "GET / HTTP/1.1"}
+      - {id: eth, libelle: "Ethernet", detail: "MAC source et MAC destination du lien"}
+      - {id: ip, libelle: "IPv4", detail: "10.1.0.10 → 10.2.0.10"}
+    rendu: pile
+    indices:
+      - "Le premier en-tête lu sur le fil est celui que la dernière couche, la plus basse, a ajouté."
+      - "Chaque en-tête désigne le destinataire à son échelle : la carte réseau du lien, puis la machine, puis le programme, puis la requête elle-même."
+      - "Quel en-tête un commutateur doit-il lire sans rien ouvrir d'autre, et lequel seul le serveur web comprend-il ?"
+    solution: [eth, ip, tcp, http]
+    preuve_moteur:
+      topologie:
+        nodes:
+          - {id: a1, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+          - {id: r1, type: router, interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}], routes: ["10.2.0.0/24 via 10.0.12.2"]}
+          - {id: r2, type: router, interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}], routes: ["10.1.0.0/24 via 10.0.12.1"]}
+          - {id: b1, type: server, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"], services: [{type: http, port: 80}]}
+        links:
+          - {a: "a1:eth0", b: "r1:eth0"}
+          - {a: "r1:eth1", b: "r2:eth0"}
+          - {a: "r2:eth1", b: "b1:eth0"}
+      operation: {op: tcp, de: a1, vers: "10.2.0.10", port: 80}
+      protos: {eth: Ethernet, ip: IPv4, tcp: TCP}
+    erreurs_typiques:
+      - {nom: "IP placé avant Ethernet", reponse: [ip, eth, tcp, http], code: ORDRE_FAUX, positions: [0, 1]}
+      - {nom: "pile lue à l'envers", reponse: [http, tcp, ip, eth], code: ORDRE_FAUX, positions: [0, 1, 2, 3]}
+
+  - id: qui-change
+    titre: "Qui change en route ?"
+    type: calcul
+    oracle: true
+    concept: |
+      Un routeur qui fait suivre un paquet le désencapsule jusqu'à la couche IP, choisit la route, puis le réencapsule dans une nouvelle trame pour le lien suivant. Cette nouvelle trame part de sa propre interface de sortie (MAC source) vers la machine suivante sur ce lien, trouvée par ARP (MAC destination).
+
+      L'en-tête IP, lui, traverse tout le trajet : l'adresse source reste celle de a1 et l'adresse destination celle de b1, de bout en bout. Seul le TTL baisse d'un à chaque routeur (et la somme de contrôle est recalculée). Sans NAT, aucun routeur ne touche aux adresses IP.
+
+      Résumé : les adresses MAC disent « de qui à qui sur ce lien », les adresses IP disent « de qui à qui sur tout le trajet ».
+    consigne: "a1 envoie un ping à b1. Pour chacun des trois liens, donne les adresses MAC et IP, source et destination, de la requête qui y passe. Le trajet est a1 → r1 → r2 → b1 ; chaque liste donne la MAC de chaque interface."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"], mac: "02:00:00:00:01:10"}], routes: ["default via 10.1.0.1"]}
+        - id: r1
+          type: router
+          x: 260
+          y: 120
+          interfaces:
+            - {name: eth0, addresses: ["10.1.0.1/24"], mac: "02:00:00:00:01:01"}
+            - {name: eth1, addresses: ["10.0.12.1/30"], mac: "02:00:00:00:12:01"}
+          routes: ["10.2.0.0/24 via 10.0.12.2"]
+        - id: r2
+          type: router
+          x: 460
+          y: 120
+          interfaces:
+            - {name: eth0, addresses: ["10.0.12.2/30"], mac: "02:00:00:00:12:02"}
+            - {name: eth1, addresses: ["10.2.0.1/24"], mac: "02:00:00:00:02:01"}
+          routes: ["10.1.0.0/24 via 10.0.12.1"]
+        - {id: b1, type: server, x: 660, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"], mac: "02:00:00:00:02:10"}], routes: ["default via 10.2.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    champs:
+      - &mac {id: l1_mac_src, libelle: "Lien a1 – r1 : MAC source", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: a1, sens: aller, couche: Ethernet, champ: src}, saisie: choix, choix: [{valeur: "02:00:00:00:01:10", libelle: "02:00:00:00:01:10 (a1 eth0)"}, {valeur: "02:00:00:00:01:01", libelle: "02:00:00:00:01:01 (r1 eth0)"}, {valeur: "02:00:00:00:12:01", libelle: "02:00:00:00:12:01 (r1 eth1)"}, {valeur: "02:00:00:00:12:02", libelle: "02:00:00:00:12:02 (r2 eth0)"}, {valeur: "02:00:00:00:02:01", libelle: "02:00:00:00:02:01 (r2 eth1)"}, {valeur: "02:00:00:00:02:10", libelle: "02:00:00:00:02:10 (b1 eth0)"}]}
+      - {<<: *mac, id: l1_mac_dst, libelle: "Lien a1 – r1 : MAC destination", entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: a1, sens: aller, couche: Ethernet, champ: dst}}
+      - {id: l1_ip_src, libelle: "Lien a1 – r1 : IP source", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: a1, sens: aller, couche: IPv4, champ: src}, aide: "a.b.c.d"}
+      - {id: l1_ip_dst, libelle: "Lien a1 – r1 : IP destination", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: a1, sens: aller, couche: IPv4, champ: dst}, aide: "a.b.c.d"}
+      - {<<: *mac, id: l2_mac_src, libelle: "Lien r1 – r2 : MAC source", entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r1, sens: aller, couche: Ethernet, champ: src}}
+      - {<<: *mac, id: l2_mac_dst, libelle: "Lien r1 – r2 : MAC destination", entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r1, sens: aller, couche: Ethernet, champ: dst}}
+      - {id: l2_ip_src, libelle: "Lien r1 – r2 : IP source", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r1, sens: aller, couche: IPv4, champ: src}, aide: "a.b.c.d"}
+      - {id: l2_ip_dst, libelle: "Lien r1 – r2 : IP destination", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r1, sens: aller, couche: IPv4, champ: dst}, aide: "a.b.c.d"}
+      - {<<: *mac, id: l3_mac_src, libelle: "Lien r2 – b1 : MAC source", entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r2, sens: aller, couche: Ethernet, champ: src}}
+      - {<<: *mac, id: l3_mac_dst, libelle: "Lien r2 – b1 : MAC destination", entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r2, sens: aller, couche: Ethernet, champ: dst}}
+      - {id: l3_ip_src, libelle: "Lien r2 – b1 : IP source", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r2, sens: aller, couche: IPv4, champ: src}, aide: "a.b.c.d"}
+      - {id: l3_ip_dst, libelle: "Lien r2 – b1 : IP destination", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r2, sens: aller, couche: IPv4, champ: dst}, aide: "a.b.c.d"}
+    indices:
+      '*':
+        - "Sépare les deux couches : les MAC décrivent un seul lien, les IP décrivent tout le trajet."
+        - "Sur chaque lien, la trame part de l'interface qui émet sur ce lien et va vers l'interface d'en face ; l'en-tête IP, lui, n'est pas réécrit par un routeur sans NAT."
+        - "Sur ce lien, quelle interface émet la requête et quelle interface la reçoit ? Et qui a créé le paquet, pour qui ?"
+    solution:
+      l1_mac_src: "02:00:00:00:01:10"
+      l1_mac_dst: "02:00:00:00:01:01"
+      l1_ip_src: "10.1.0.10"
+      l1_ip_dst: "10.2.0.10"
+      l2_mac_src: "02:00:00:00:12:01"
+      l2_mac_dst: "02:00:00:00:12:02"
+      l2_ip_src: "10.1.0.10"
+      l2_ip_dst: "10.2.0.10"
+      l3_mac_src: "02:00:00:00:02:01"
+      l3_mac_dst: "02:00:00:00:02:10"
+      l3_ip_src: "10.1.0.10"
+      l3_ip_dst: "10.2.0.10"
+    erreurs_typiques:
+      - {nom: "MAC de a1 gardée sur le deuxième lien", reponse: {l2_mac_src: "02:00:00:00:01:10"}, code: PREDICTION_FAUSSE, champ: l2_mac_src}
+      - {nom: "MAC de b1 visée dès le premier lien", reponse: {l1_mac_dst: "02:00:00:00:02:10"}, code: PREDICTION_FAUSSE, champ: l1_mac_dst}
+      - {nom: "IP source réécrite par le routeur", reponse: {l3_ip_src: "10.2.0.1"}, code: PREDICTION_FAUSSE, champ: l3_ip_src}
+      - {nom: "IP destination prise pour le prochain saut", reponse: {l1_ip_dst: "10.1.0.1"}, code: PREDICTION_FAUSSE, champ: l1_ip_dst}
+
+  - id: tailles
+    titre: "Tailles"
+    type: calcul
+    concept: |
+      La MTU (Maximum Transmission Unit) d'une interface est la taille maximale d'un paquet IP qu'elle peut émettre, en-tête IP compris ; elle vaut 1500 octets sur Ethernet. Sur le fil, l'en-tête Ethernet ajoute 14 octets (deux MAC de 6 octets et le type sur 2), plus une somme de contrôle (FCS) de 4 octets que les captures ne montrent pas.
+
+      Un en-tête IPv4 sans option fait 20 octets, un en-tête TCP sans option aussi. La charge TCP maximale d'un segment, le MSS (Maximum Segment Size), vaut donc la MTU moins ces deux en-têtes. Chaque machine annonce son propre MSS dans son SYN, calculé sur la MTU de son interface ; l'émetteur respecte le MSS annoncé par l'autre côté.
+
+      Ici, b1 et l'interface de r2 en face ont une MTU réduite à 1400, comme derrière un tunnel. La connexion TCP de a1 vers b1 se voit en envoyant le paquet.
+    consigne: "a1 ouvre une connexion TCP vers b1:80. Calcule les tailles demandées."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 260, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}], routes: ["10.2.0.0/24 via 10.0.12.2"]}
+        - {id: r2, type: router, x: 460, y: 120, interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"], mtu: 1400}], routes: ["10.1.0.0/24 via 10.0.12.1"]}
+        - {id: b1, type: server, icone: web, x: 660, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"], mtu: 1400}], routes: ["default via 10.2.0.1"], services: [{type: http, port: 80}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    champs:
+      - id: charge_ip
+        libelle: "Charge maximale d'un paquet IP sur l'interface de a1 (octets après l'en-tête IP)"
+        saisie: nombre
+        code: REPONSE_FAUSSE
+        indices:
+          - "La MTU compte le paquet IP entier, en-tête compris."
+          - "Il faut retirer l'en-tête IPv4, et lui seul : les autres en-têtes sont dans la charge."
+          - "Combien d'octets occupe un en-tête IPv4 sans option, et que reste-t-il de la MTU de a1 ?"
+      - id: mss_a1
+        libelle: "MSS annoncé par a1 dans son SYN"
+        question: trace-champ
+        entree: {operation: {op: tcp, de: a1, vers: "10.2.0.10", port: 80}, de: a1, sens: aller, couche: TCP, champ: mss}
+        saisie: nombre
+        indices:
+          - "a1 calcule son MSS sur la MTU de sa propre interface."
+          - "Le MSS est la charge TCP : il faut retirer de la MTU deux en-têtes, pas un seul."
+          - "Quelle est la MTU de a1, et quelle place prennent les en-têtes IPv4 et TCP sans option ?"
+      - id: mss_b1
+        libelle: "MSS annoncé par b1 dans son SYN-ACK"
+        question: trace-champ
+        entree: {operation: {op: tcp, de: a1, vers: "10.2.0.10", port: 80}, de: b1, sens: retour, couche: TCP, champ: mss}
+        saisie: nombre
+        indices:
+          - "b1 ne connaît pas la MTU de a1 : il annonce un MSS calculé sur sa propre interface."
+          - "Reprends la MTU de l'interface de b1 donnée dans le rappel, puis retire les deux en-têtes."
+          - "Quelle est la MTU de b1, et que reste-t-il une fois les en-têtes IPv4 et TCP retirés ?"
+      - id: trame
+        libelle: "Taille de la trame la plus grande émise par a1, telle qu'une capture l'affiche (sans le FCS)"
+        saisie: nombre
+        code: REPONSE_FAUSSE
+        indices:
+          - "La trame enveloppe le plus grand paquet IP que l'interface de a1 accepte."
+          - "L'en-tête Ethernet s'ajoute devant le paquet : deux adresses MAC et un champ type."
+          - "Combien d'octets font deux MAC et le champ type, et que donne leur somme avec la MTU de a1 ?"
+    solution: {charge_ip: "1480", mss_a1: "1460", mss_b1: "1360", trame: "1514"}
+    erreurs_typiques:
+      - {nom: "en-tête IP oublié", reponse: {charge_ip: "1500"}, code: REPONSE_FAUSSE, champ: charge_ip}
+      - {nom: "en-tête TCP oublié", reponse: {mss_a1: "1480"}, code: PREDICTION_FAUSSE, champ: mss_a1}
+      - {nom: "MTU de a1 appliquée à b1", reponse: {mss_b1: "1460"}, code: PREDICTION_FAUSSE, champ: mss_b1}
+      - {nom: "FCS compté", reponse: {trame: "1518"}, code: REPONSE_FAUSSE, champ: trame}
+
+  - id: ou-regarder
+    titre: "Où regarder"
+    type: calcul
+    concept: |
+      Une panne se cherche couche par couche, de bas en haut. Couche 1 (physique) : le lien est-il porté ? Couche 2 (liaison) : la machine trouve-t-elle la MAC de son voisin par ARP ? Couche 3 (réseau) : existe-t-il une route ? Couche 4 (transport) : un programme écoute-t-il sur le port ? Couche 7 (application) : le nom se résout-il, le certificat est-il accepté ?
+
+      Chaque couche a son outil. `ip -br link` montre l'état des interfaces (`-br` : une ligne courte par interface) ; `ip neigh` montre le cache ARP, dont les entrées `FAILED` ; `ip route get <adresse>` dit quelle route le noyau choisit ; `ss -ltn` liste les sockets TCP en écoute (`-l` : en écoute seulement, `-t` : TCP, `-n` : ports et adresses en chiffres) ; `dig <nom>` interroge le DNS ; `openssl s_client -connect <hôte>:<port>` ouvre une session TLS et montre la chaîne de certificats (`-connect` : l'hôte et le port à joindre).
+
+      Les messages ci-dessous ont été relevés sur Linux 6.8 avec iputils 20240117 et curl 8.5.0.
+    consigne: "Pour chacun des six symptômes, choisis la couche en cause et l'outil qui la montre."
+    champs:
+      - &couche {id: s1_couche, libelle: "1. `ip link` affiche `<NO-CARRIER,BROADCAST,MULTICAST,UP> … state DOWN` : la couche", saisie: choix, code: REPONSE_FAUSSE, indices: ["Lis le message mot à mot : qui l'émet, et à quelle étape de l'envoi l'échec arrive-t-il ?", "Remonte les couches depuis le bas : lien porté, voisin trouvé sur le lien, route vers la destination, programme à l'écoute, puis nom et certificat.", "Quelle est la première étape de cette liste qui n'a pas abouti pour ce symptôme ?"], choix: [{valeur: c1, libelle: "1, physique"}, {valeur: c2, libelle: "2, liaison"}, {valeur: c3, libelle: "3, réseau"}, {valeur: c4, libelle: "4, transport"}, {valeur: c7, libelle: "7, application"}]}
+      - &outil {id: s1_outil, libelle: "1. … et l'outil pour le confirmer", saisie: choix, code: REPONSE_FAUSSE, indices: ["L'outil doit montrer la couche que tu as choisie pour ce symptôme, pas une autre.", "Chaque outil montre une seule chose : l'état du lien, le cache des voisins, la route choisie, les ports en écoute, la réponse DNS, ou la chaîne de certificats.", "Qu'est-ce qui manquait pour aller plus loin, et lequel de ces outils l'affiche directement ?"], choix: [{valeur: o-link, libelle: "ip -br link"}, {valeur: o-neigh, libelle: "ip neigh"}, {valeur: o-route, libelle: "ip route get"}, {valeur: o-ss, libelle: "ss -ltn (sur le serveur)"}, {valeur: o-dig, libelle: "dig"}, {valeur: o-tls, libelle: "openssl s_client -connect"}]}
+      - {<<: *couche, id: s2_couche, libelle: "2. `ping 10.1.0.99` répond `From 10.1.0.10 icmp_seq=1 Destination Host Unreachable` (même réseau) : la couche"}
+      - {<<: *outil, id: s2_outil, libelle: "2. … et l'outil"}
+      - {<<: *couche, id: s3_couche, libelle: "3. `ping 10.2.0.10` répond aussitôt `ping: connect: Network is unreachable` : la couche"}
+      - {<<: *outil, id: s3_outil, libelle: "3. … et l'outil"}
+      - {<<: *couche, id: s4_couche, libelle: "4. `curl http://10.1.0.1/` : `Failed to connect to 10.1.0.1 port 80 after 0 ms`, et la capture montre un RST en réponse au SYN : la couche"}
+      - {<<: *outil, id: s4_outil, libelle: "4. … et l'outil"}
+      - {<<: *couche, id: s5_couche, libelle: "5. Le ping par adresse passe, mais `curl http://intranet/` dit `Could not resolve host` : la couche"}
+      - {<<: *outil, id: s5_outil, libelle: "5. … et l'outil"}
+      - {<<: *couche, id: s6_couche, libelle: "6. `curl https://web.lab.test/` : `SSL certificate problem: self-signed certificate` : la couche"}
+      - {<<: *outil, id: s6_outil, libelle: "6. … et l'outil"}
+    indices:
+      REPONSE_FAUSSE:
+        - "Lis le message mot à mot : qui l'émet, et à quelle étape de l'envoi l'échec arrive-t-il ?"
+        - "Chaque outil montre une seule chose : l'état du lien, le cache des voisins, la route choisie, les ports en écoute, la réponse DNS, ou la chaîne de certificats."
+        - "Que manquait-il pour aller plus loin : un lien porté, la MAC du voisin, une route, un programme à l'écoute, une adresse pour le nom, ou un certificat accepté ?"
+    solution:
+      s1_couche: c1
+      s1_outil: o-link
+      s2_couche: c2
+      s2_outil: o-neigh
+      s3_couche: c3
+      s3_outil: o-route
+      s4_couche: c4
+      s4_outil: o-ss
+      s5_couche: c7
+      s5_outil: o-dig
+      s6_couche: c7
+      s6_outil: o-tls
+    erreurs_typiques:
+      - {nom: "« Unreachable » pris pour un problème de route", reponse: {s2_couche: c3}, code: REPONSE_FAUSSE, champ: s2_couche}
+      - {nom: "port fermé cherché dans la table de routage", reponse: {s4_outil: o-route}, code: REPONSE_FAUSSE, champ: s4_outil}
+      - {nom: "erreur de nom prise pour une panne réseau", reponse: {s5_couche: c3}, code: REPONSE_FAUSSE, champ: s5_couche}
+
+  - id: lire-entete
+    titre: "Lire un en-tête"
+    type: calcul
+    concept: |
+      L'en-tête IPv4 (RFC 791) a une structure fixe : chaque champ occupe toujours la même place, comptée en octets depuis le début. Octet 0 : la version (4 bits de poids fort) et la longueur de l'en-tête (IHL, 4 bits de poids faible, en mots de 4 octets). Octets 2 et 3 : la longueur totale du paquet. Octets 6 et 7 : les drapeaux, dont DF, et le décalage de fragment. Octet 8 : le TTL. Octet 9 : le protocole (1 ICMP, 6 TCP, 17 UDP). Octets 10 et 11 : la somme de contrôle. Octets 12 à 15 : l'adresse source. Octets 16 à 19 : l'adresse destination.
+
+      Chaque paire de chiffres hexadécimaux est un octet : `0a` vaut 10, `40` vaut 64. Un champ sur deux octets se lit d'un bloc, octet de poids fort d'abord.
+
+      Voici les 20 octets de l'en-tête IP d'une requête ping de a1 vers b1, capturée par `tcpdump -xx` sur le lien r2 – b1 (`-xx` : affiche le paquet en hexadécimal, en-tête Ethernet compris ; on n'a gardé que la partie IP) :
+
+      `45 00 00 54 87 3c 40 00 3e 01 a1 56 0a 01 00 0a 0a 02 00 0a`
+    consigne: "Lis dans cet en-tête la version, la longueur de l'en-tête en octets, la longueur totale, le TTL, le protocole et les deux adresses."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 260, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}], routes: ["10.2.0.0/24 via 10.0.12.2"]}
+        - {id: r2, type: router, x: 460, y: 120, interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.2.0.1/24"]}], routes: ["10.1.0.0/24 via 10.0.12.1"]}
+        - {id: b1, type: server, x: 660, y: 120, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "b1:eth0"}
+    champs:
+      - {id: version, libelle: "Version", saisie: nombre, code: REPONSE_FAUSSE}
+      - {id: ihl, libelle: "Longueur de l'en-tête, en octets", saisie: nombre, code: REPONSE_FAUSSE}
+      - {id: longueur, libelle: "Longueur totale du paquet, en octets", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r2, sens: aller, couche: IPv4, champ: longueur}, saisie: nombre}
+      - {id: ttl, libelle: "TTL", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r2, sens: aller, couche: IPv4, champ: ttl}, saisie: nombre}
+      - {id: protocole, libelle: "Numéro de protocole", saisie: nombre, code: REPONSE_FAUSSE}
+      - {id: src, libelle: "Adresse source", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r2, sens: aller, couche: IPv4, champ: src}, aide: "a.b.c.d"}
+      - {id: dst, libelle: "Adresse destination", question: trace-champ, entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: r2, sens: aller, couche: IPv4, champ: dst}, aide: "a.b.c.d"}
+    indices:
+      '*':
+        - "Compte les octets depuis le début de l'en-tête, en partant de zéro : chaque champ a une place fixe."
+        - "Repère la zone du champ désigné dans le rappel, puis convertis en décimal la paire, ou les paires, de chiffres hexadécimaux qui s'y trouvent."
+        - "Pour un champ de quatre bits, ne garde que le chiffre hexadécimal qui lui revient ; pour la longueur d'en-tête, pense à l'unité. Quelle valeur obtiens-tu ?"
+    solution: {version: "4", ihl: "20", longueur: "84", ttl: "62", protocole: "1", src: "10.1.0.10", dst: "10.2.0.10"}
+    erreurs_typiques:
+      - {nom: "IHL lu en mots de quatre octets", reponse: {ihl: "5"}, code: REPONSE_FAUSSE, champ: ihl}
+      - {nom: "TTL lu en hexadécimal sans conversion", reponse: {ttl: "3e"}, code: PREDICTION_FAUSSE, champ: ttl}
+      - {nom: "TTL de départ supposé", reponse: {ttl: "64"}, code: PREDICTION_FAUSSE, champ: ttl}
+      - {nom: "adresses inversées", reponse: {src: "10.2.0.10"}, code: PREDICTION_FAUSSE, champ: src}

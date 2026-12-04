@@ -9,7 +9,16 @@
   INDEX.forEach(function (q) { BY_ID[q.id] = q; });
 
   /* ------------------------------------------------------------ notes et révision */
-  var KEY = "kubebank:v1:notes";
+  var KEY = "sysbank:v1:notes";
+  var OLD_KEY = "kubebank:v1:notes"; // ancien nom du site : les notes sont reprises une fois
+  try {
+    if (localStorage.getItem(KEY) === null && localStorage.getItem(OLD_KEY) !== null) {
+      localStorage.setItem(KEY, localStorage.getItem(OLD_KEY));
+    }
+    if (localStorage.getItem("sysbank:theme") === null && localStorage.getItem("kubebank:theme") !== null) {
+      localStorage.setItem("sysbank:theme", localStorage.getItem("kubebank:theme"));
+    }
+  } catch (e) { /* stockage indisponible */ }
   var DAY = 86400000;
   var INTERVALS = [0, 1, 3, 7, 16, 35]; // jours avant la prochaine révision, par boîte
   var notes = {};
@@ -47,7 +56,7 @@
   function hrefOf(id) {
     var q = BY_ID[id];
     if (!q) return "#";
-    return ARTIFACT ? "#q-" + id : q.c + ".html#q-" + id;
+    return q.h || (ARTIFACT ? "#q-" + id : q.c + ".html#q-" + id);
   }
 
   function paint(root) {
@@ -75,15 +84,29 @@
       if (el.hasAttribute("data-progress")) el.textContent = ok + "/" + total;
       else if (ok > 0) el.textContent = ok + " acquise" + (ok > 1 ? "s" : "") + " sur " + total + " questions";
     });
-    paintReview();
+    document.querySelectorAll("[data-progress-dom]").forEach(function (el) {
+      var d = el.getAttribute("data-progress-dom");
+      var total = Number(el.getAttribute("data-total")) || 0;
+      var ok = INDEX.filter(function (q) { return q.d === d && notes[q.id] && notes[q.id].last === "ok"; }).length;
+      var bar = el.querySelector(".bar i");
+      if (bar) bar.style.width = (total ? 100 * ok / total : 0) + "%";
+      var txt = el.querySelector(".txt");
+      if (txt) txt.textContent = ok + " acquise" + (ok > 1 ? "s" : "") + " sur " + total;
+    });
+    document.querySelectorAll('[data-kb="review"]').forEach(paintReview);
   }
 
-  function paintReview() {
-    var box = document.getElementById("kb-review");
-    if (!box) return;
-    var due = INDEX.filter(function (q) { return statusOf(q.id) === "due"; })
+  function domainOf(node) {
+    var m = node && node.closest ? node.closest("[data-domain]") : null;
+    return m ? m.getAttribute("data-domain") : "";
+  }
+
+  function paintReview(box) {
+    var dom = domainOf(box);
+    var mine = INDEX.filter(function (q) { return !dom || q.d === dom; });
+    var due = mine.filter(function (q) { return statusOf(q.id) === "due"; })
       .sort(function (a, b) { return notes[a.id].due - notes[b.id].due || a.n - b.n; });
-    var noted = Object.keys(notes).length;
+    var noted = mine.filter(function (q) { return notes[q.id]; }).length;
     if (!noted) return;
     box.textContent = "";
     var h = document.createElement("h3");
@@ -124,7 +147,7 @@
     if (!(t instanceof Element)) return;
 
     var g = t.closest("[data-grade]");
-    if (g && !g.closest("#kb-simu-stage")) {
+    if (g && !g.closest('[data-kb="simu-stage"]')) {
       var rate = g.closest("[data-rate]");
       var id = rate.getAttribute("data-rate");
       var wait = grade(id, g.getAttribute("data-grade"));
@@ -182,16 +205,29 @@
         (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       var next = cur === "dark" ? "light" : "dark";
       root.setAttribute("data-theme", next);
-      try { localStorage.setItem("kubebank:theme", next); } catch (e) { /* stockage indisponible */ }
+      try { localStorage.setItem("sysbank:theme", next); } catch (e) { /* stockage indisponible */ }
     });
   }
 
   /* ------------------------------------------------ navigation de la page unique */
-  function markNav(page) {
+  function markNav(page, dom) {
     var key = page;
     if (/^c-/.test(page)) key = "accueil";
     if (/^e-/.test(page)) key = "entretiens";
-    document.querySelectorAll("[data-nav]").forEach(function (a) {
+    if (/^chaine-/.test(page)) key = "chaines";
+    var scope = document;
+    if (ARTIFACT) {
+      document.querySelectorAll("[data-subnav]").forEach(function (row) {
+        row.hidden = row.getAttribute("data-subnav") !== dom;
+      });
+      document.querySelectorAll("[data-tab]").forEach(function (a) {
+        if (a.getAttribute("data-tab") === dom) a.setAttribute("aria-current", "page");
+        else a.removeAttribute("aria-current");
+      });
+      scope = document.querySelector('[data-subnav="' + dom + '"]');
+      if (!scope) return;
+    }
+    scope.querySelectorAll("[data-nav]").forEach(function (a) {
       if (a.getAttribute("data-nav") === key) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
@@ -203,7 +239,7 @@
     var page = el ? el.closest("main.page") : null;
     if (!page) { page = document.getElementById("accueil"); el = page; }
     document.querySelectorAll("main.page").forEach(function (m) { m.hidden = m !== page; });
-    markNav(page.getAttribute("data-page"));
+    markNav(page.getAttribute("data-page"), page.getAttribute("data-domain"));
     if (el === page) window.scrollTo(0, 0);
     else el.scrollIntoView();
   }
@@ -213,20 +249,24 @@
     route();
   } else {
     var main = document.querySelector("main.page");
-    if (main) markNav(main.getAttribute("data-page"));
+    if (main) markNav(main.getAttribute("data-page"), main.getAttribute("data-domain"));
   }
 
   /* ------------------------------------------------- filtres de la liste générale */
   function filterRank() {
-    var list = document.getElementById("kb-rank");
-    if (!list) return;
-    var words = (document.getElementById("kb-search").value || "").toLowerCase().split(/\s+/).filter(Boolean);
+    document.querySelectorAll('[data-kb="rank"]').forEach(filterOne);
+  }
+
+  function filterOne(list) {
+    var scope = list.closest("main") || document;
+    var pick = function (k) { return scope.querySelector('[data-kb="' + k + '"]'); };
+    var words = (pick("search").value || "").toLowerCase().split(/\s+/).filter(Boolean);
     var levels = [];
-    document.querySelectorAll('[data-level-chip][aria-pressed="true"]').forEach(function (c) {
+    scope.querySelectorAll('[data-level-chip][aria-pressed="true"]').forEach(function (c) {
       levels.push(c.getAttribute("data-level-chip"));
     });
-    var chapter = document.getElementById("kb-chapter").value;
-    var status = document.getElementById("kb-status").value;
+    var chapter = pick("chapter").value;
+    var status = pick("status").value;
     var shown = 0;
     list.querySelectorAll("li").forEach(function (li) {
       var text = li.getAttribute("data-text");
@@ -238,11 +278,10 @@
       li.hidden = !ok;
       if (ok) shown++;
     });
-    document.getElementById("kb-count").textContent = shown + " question" + (shown > 1 ? "s" : "");
+    pick("count").textContent = shown + " question" + (shown > 1 ? "s" : "");
   }
-  ["kb-search", "kb-chapter", "kb-status"].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el) el.addEventListener("input", filterRank);
+  document.querySelectorAll('[data-kb="search"], [data-kb="chapter"], [data-kb="status"]').forEach(function (el) {
+    el.addEventListener("input", filterRank);
   });
 
   /* ------------------------------------------------------------------ simulateur */
@@ -268,10 +307,10 @@
     return a;
   }
 
-  function draw(profile, count, chapter) {
+  function draw(profile, count, chapter, dom) {
     var range = profile === "mid" ? [1, 3] : profile === "senior" ? [3, 5] : [1, 5];
     var pool = shuffle(INDEX.filter(function (q) {
-      return q.n >= range[0] && q.n <= range[1] && (!chapter || q.c === chapter);
+      return q.n >= range[0] && q.n <= range[1] && (!chapter || q.c === chapter) && (!dom || q.d === dom);
     }));
     var picked = [], used = {};
     // Un tour par niveau croissant, en changeant de chapitre tant que c'est possible.
@@ -297,19 +336,19 @@
     return e;
   }
 
-  var simuForm = document.getElementById("kb-simu-form");
-  if (simuForm) {
-    var stage = document.getElementById("kb-simu-stage");
+  document.querySelectorAll('[data-kb="simu-form"]').forEach(function (simuForm) {
+    var scope = simuForm.closest("main") || document;
+    var pick = function (k) { return scope.querySelector('[data-kb="' + k + '"]'); };
+    var stage = pick("simu-stage");
     var session = null;
     var ticker = null;
 
     simuForm.addEventListener("submit", function (ev) {
       ev.preventDefault();
-      var list = draw(document.getElementById("kb-simu-profile").value,
-        Number(document.getElementById("kb-simu-count").value),
-        document.getElementById("kb-simu-chapter").value);
+      var list = draw(pick("simu-profile").value, Number(pick("simu-count").value),
+        pick("simu-chapter").value, domainOf(simuForm));
       if (!list.length) return;
-      session = { list: list, i: 0, grades: {}, time: Number(document.getElementById("kb-simu-time").value) };
+      session = { list: list, i: 0, grades: {}, time: Number(pick("simu-time").value) };
       simuForm.hidden = true;
       stage.hidden = false;
       ask();
@@ -424,7 +463,7 @@
       stage.appendChild(wrap);
       paint();
     }
-  }
+  });
 
   paint();
   filterRank();

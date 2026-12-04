@@ -1,0 +1,306 @@
+id: ipv6
+numero: 14
+titre: "IPv6"
+resume: "Écrire une adresse IPv6 sous sa forme canonique, reconnaître sa portée, découper un /48, suivre l'autoconfiguration SLAAC, obtenir une route par défaut et tenir la même politique de pare-feu dans les deux familles."
+exercices:
+
+  - id: abreger
+    titre: "Abréger une adresse"
+    type: calcul
+    types_erreur: [calcul-bits]
+    concept: |
+      Une adresse IPv6 compte 128 bits, écrits en huit groupes de quatre chiffres hexadécimaux séparés par deux-points. Pour qu'une même adresse ne s'écrive que d'une façon, la RFC 5952 fixe une forme canonique, celle qu'affichent `ip -6 addr` (`-6` : n'afficher que les adresses IPv6 ; `addr` : lister les adresses des interfaces) et la plupart des outils.
+
+      Ses règles s'appliquent dans l'ordre. On supprime les zéros de tête de chaque groupe (`0db8` devient `db8`, `0000` devient `0`). On remplace par `::` la plus longue suite de groupes nuls, et seulement une, car deux `::` rendraient l'adresse ambiguë. En cas d'égalité, on compresse la première suite. On ne compresse jamais un groupe nul isolé : `::` remplace au moins deux groupes. Enfin, les lettres s'écrivent en minuscules.
+    consigne: "Écris chacune des quatre adresses sous sa forme canonique (RFC 5952)."
+    champs:
+      - {id: a, libelle: "2001:0db8:0000:0000:0001:0000:0000:0001", question: ipv6, entree: {adresse: "2001:0db8:0000:0000:0001:0000:0000:0001"}}
+      - {id: b, libelle: "2001:db8:0:0:0:0:2:1", question: ipv6, entree: {adresse: "2001:db8:0:0:0:0:2:1"}}
+      - {id: c, libelle: "2001:0DB8:0000:0000:0000:0000:0000:0001", question: ipv6, entree: {adresse: "2001:0DB8:0000:0000:0000:0000:0000:0001"}}
+      - {id: d, libelle: "2001:db8:0:1:1:1:1:1", question: ipv6, entree: {adresse: "2001:db8:0:1:1:1:1:1"}}
+    indices:
+      CALC_IPV6:
+        - "Applique les règles dans l'ordre : zéros de tête d'abord, compression ensuite, casse à la fin."
+        - "Repère toutes les suites de groupes nuls de l'adresse désignée et compte la longueur de chacune ; une seule sera compressée."
+        - "La suite compressée est-elle la plus longue, la première en cas d'égalité, et remplace-t-elle au moins deux groupes ?"
+      CALC_SYNTAXE:
+        - "Ta réponse ne se lit pas comme une adresse IPv6."
+        - "Une adresse ne peut contenir qu'un seul « :: », et chaque groupe compte au plus quatre chiffres hexadécimaux."
+        - "Si tu as compressé deux suites, laquelle garder, et comment écrire l'autre groupe par groupe ?"
+    solution: {a: "2001:db8::1:0:0:1", b: "2001:db8::2:1", c: "2001:db8::1", d: "2001:db8:0:1:1:1:1:1"}
+    erreurs_typiques:
+      - {nom: "seconde suite compressée au lieu de la première", reponse: {a: "2001:db8:0:0:1::1"}, code: CALC_IPV6, champ: a}
+      - {nom: "deux compressions", reponse: {a: "2001:db8::1::1"}, code: CALC_SYNTAXE, champ: a}
+      - {nom: "groupe nul isolé compressé", reponse: {d: "2001:db8::1:1:1:1:1"}, code: CALC_IPV6, champ: d}
+      - {nom: "majuscules gardées", reponse: {c: "2001:DB8::1"}, code: CALC_IPV6, champ: c}
+
+  - id: portees
+    titre: "Portées et blocs"
+    type: calcul
+    types_erreur: [calcul-bits]
+    concept: |
+      Une adresse IPv6 appartient à un bloc qui fixe son rôle, d'après la RFC 4291 et le registre de l'IANA. Les adresses de lien local, dans `fe80::/10`, existent sur chaque interface active et ne franchissent jamais un routeur. Les adresses uniques locales (ULA, RFC 4193), dans `fc00::/7` et en pratique `fd00::/8`, jouent le rôle des adresses privées. L'unicast global, dans `2000::/3`, est routé sur Internet.
+
+      Le bloc `ff00::/8` est la multidiffusion, qui remplace aussi la diffusion d'IPv4 : `ff02::1` vise tous les nœuds du lien, `ff02::2` tous les routeurs. `::1` est la boucle locale et `::` l'adresse non spécifiée, utilisée comme source tant qu'une machine n'a pas encore d'adresse. Enfin, `2001:db8::/32` est réservé à la documentation (RFC 3849).
+
+      Le piège vient des préfixes qui ne s'arrêtent pas sur un chiffre hexadécimal, comme /10 ou /7 : il faut écrire en binaire le chiffre où le bloc coupe.
+    consigne: "Classe chacune des huit adresses dans le bloc le plus précis qui la contient : une adresse peut tomber dans un grand bloc et dans un plus petit, inclus dans le premier ; c'est le plus petit qui fixe son rôle."
+    champs:
+      - {id: p1, libelle: "fe80::1c2b:3ff:fe4d:5e6f", question: categorie, entree: {adresse: "fe80::1c2b:3ff:fe4d:5e6f"}, saisie: choix, choix: &v6c [{valeur: lien-local, libelle: "Lien local (fe80::/10)"}, {valeur: unique-locale, libelle: "Unique locale, ULA (fc00::/7)"}, {valeur: globale, libelle: "Unicast global (2000::/3)"}, {valeur: multicast, libelle: "Multidiffusion (ff00::/8)"}, {valeur: bouclage, libelle: "Boucle locale (::1)"}, {valeur: non-specifiee, libelle: "Non spécifiée (::)"}, {valeur: documentation, libelle: "Documentation (2001:db8::/32)"}], indices: &v6i {CALC_CATEGORIE: ["Un bloc se définit par une adresse et une longueur de préfixe : seuls ses premiers bits comptent.", "Pour un bloc qui coupe au milieu d'un chiffre hexadécimal, écris ce chiffre en binaire, pour le bloc comme pour l'adresse.", "Compare les premiers bits de l'adresse désignée avec ceux de chaque bloc du rappel, sur toute la longueur du préfixe : quel bloc les partage tous ?"]}}
+      - {id: p2, libelle: "fd12:3456:789a::10", question: categorie, entree: {adresse: "fd12:3456:789a::10"}, saisie: choix, choix: *v6c, indices: *v6i}
+      - {id: p3, libelle: "2a01:cb00:1234::5", question: categorie, entree: {adresse: "2a01:cb00:1234::5"}, saisie: choix, choix: *v6c, indices: *v6i}
+      - {id: p4, libelle: "ff02::2", question: categorie, entree: {adresse: "ff02::2"}, saisie: choix, choix: *v6c, indices: *v6i}
+      - {id: p5, libelle: "::1", question: categorie, entree: {adresse: "::1"}, saisie: choix, choix: *v6c, indices: *v6i}
+      - {id: p6, libelle: "2001:db8::25", question: categorie, entree: {adresse: "2001:db8::25"}, saisie: choix, choix: *v6c, indices: *v6i}
+      - {id: p7, libelle: "::", question: categorie, entree: {adresse: "::"}, saisie: choix, choix: *v6c, indices: *v6i}
+      - {id: p8, libelle: "febf::1", question: categorie, entree: {adresse: "febf::1"}, saisie: choix, choix: *v6c, indices: *v6i}
+    solution: {p1: lien-local, p2: unique-locale, p3: globale, p4: multicast, p5: bouclage, p6: documentation, p7: non-specifiee, p8: lien-local}
+    erreurs_typiques:
+      - {nom: "febf pris hors du bloc fe80", reponse: {p8: globale}, code: CALC_CATEGORIE, champ: p8}
+      - {nom: "documentation prise pour du global", reponse: {p6: globale}, code: CALC_CATEGORIE, champ: p6}
+      - {nom: "adresse vide prise pour la boucle", reponse: {p7: bouclage}, code: CALC_CATEGORIE, champ: p7}
+
+  - id: decouper-48
+    titre: "Découper un /48"
+    type: calcul
+    types_erreur: [ipv6-prefixe, recouvrement]
+    concept: |
+      Un site reçoit souvent un /48. Chaque réseau local y prend un /64 : c'est la taille que suppose l'autoconfiguration SLAAC, dont l'identifiant d'interface occupe les 64 derniers bits (RFC 4291 et RFC 7421). Entre le /48 et le /64, il reste 16 bits, le quatrième groupe de l'adresse : c'est le numéro de sous-réseau.
+
+      Ce numéro s'écrit en hexadécimal, comme le reste de l'adresse. Le sous-réseau numéro 0 est `2001:db8:abcd::/64`, le numéro 9 est `2001:db8:abcd:9::/64`, et le numéro 10 n'est pas `…:10::` mais `…:a::`. Regrouper des sous-réseaux revient à fixer les premiers bits de ce quatrième groupe : un /60 réunit les /64 dont seul le dernier chiffre hexadécimal change.
+    consigne: "Le site a reçu 2001:db8:abcd::/48. Numérote ses réseaux locaux à partir de 0 et réponds aux cinq questions."
+    champs:
+      - id: nb
+        libelle: "Combien de /64 contient ce /48 ?"
+        question: libre
+        saisie: nombre
+        indices:
+          REPONSE_FAUSSE:
+            - "Compte les bits situés entre la longueur du bloc et celle d'un réseau local."
+            - "Chaque bit libre double le nombre de sous-réseaux possibles."
+            - "Combien de valeurs différentes peut prendre le groupe qui porte le numéro de sous-réseau ?"
+      - id: premier
+        libelle: "Le réseau local numéro 0, en notation CIDR canonique"
+        question: libre
+        aide: "préfixe::/longueur"
+        indices:
+          REPONSE_FAUSSE:
+            - "Le premier réseau local a un numéro de sous-réseau nul."
+            - "Les groupes nuls de fin s'écrivent avec la compression de la forme canonique, suivie de la longueur du réseau local."
+            - "Que reste-t-il du /48 quand le quatrième groupe vaut zéro et qu'on compresse les groupes nuls ?"
+      - id: vingt
+        libelle: "Le réseau local numéro 20 (décimal), en notation CIDR canonique"
+        question: libre
+        aide: "préfixe:numéro::/longueur"
+        indices:
+          REPONSE_FAUSSE:
+            - "Le numéro de sous-réseau se place dans le quatrième groupe de l'adresse."
+            - "Ce groupe s'écrit en hexadécimal, comme toute l'adresse : un nombre décimal doit d'abord être converti."
+            - "Combien de seizaines et combien d'unités y a-t-il dans ce numéro ?"
+      - id: contient
+        libelle: "Le bloc 2001:db8:abcd:10::/60 contient-il 2001:db8:abcd:1a::/64 ?"
+        question: libre
+        saisie: ouinon
+        indices:
+          REPONSE_FAUSSE:
+            - "Le /60 fixe une partie seulement du quatrième groupe."
+            - "Sur un /60, les trois premiers chiffres hexadécimaux du quatrième groupe sont fixés, le dernier est libre."
+            - "Écris le quatrième groupe des deux blocs sur quatre chiffres : les trois premiers sont-ils les mêmes ?"
+      - id: nb60
+        libelle: "Combien de /64 réunit un /60 ?"
+        question: libre
+        saisie: nombre
+        indices:
+          REPONSE_FAUSSE:
+            - "Compte les bits libres entre les deux longueurs de préfixe."
+            - "Ces bits libres correspondent au dernier chiffre hexadécimal du quatrième groupe."
+            - "Combien de valeurs peut prendre un chiffre hexadécimal ?"
+    solution: {nb: "65536", premier: "2001:db8:abcd::/64", vingt: "2001:db8:abcd:14::/64", contient: "oui", nb60: "16"}
+    erreurs_typiques:
+      - {nom: "numéro écrit en décimal dans l'adresse", reponse: {vingt: "2001:db8:abcd:20::/64"}, code: REPONSE_FAUSSE, champ: vingt}
+      - {nom: "réseau local trop petit pour SLAAC", reponse: {premier: "2001:db8:abcd::/80"}, code: REPONSE_FAUSSE, champ: premier}
+      - {nom: "chiffres hexadécimaux lus comme décimaux", reponse: {contient: "non"}, code: REPONSE_FAUSSE, champ: contient}
+      - {nom: "bits libres comptés sur le mauvais intervalle", reponse: {nb: "256"}, code: REPONSE_FAUSSE, champ: nb}
+
+  - id: slaac-sequence
+    titre: "SLAAC : la séquence"
+    type: ordre
+    types_erreur: [ndp]
+    concept: |
+      Avec SLAAC (StateLess Address AutoConfiguration, RFC 4862), une machine se donne seule une adresse globale, sans serveur DHCP. Elle s'appuie sur NDP (Neighbor Discovery Protocol, RFC 4861), qui transporte en ICMPv6 les sollicitations et les annonces de routeur et de voisin.
+
+      Avant d'utiliser une adresse, la machine vérifie que personne d'autre ne la porte : c'est la détection d'adresse dupliquée (DAD). Elle envoie une sollicitation de voisin pour sa propre adresse, avec la source non spécifiée `::`, et attend : si personne ne répond, l'adresse est à elle. Elle le fait pour chaque adresse qu'elle forme.
+
+      La séquence a été relevée avec tcpdump dans deux namespaces Linux, un routeur qui envoie des annonces et un hôte qu'on active.
+    consigne: "Range les étapes de l'autoconfiguration de l'hôte, de la première (en haut) à la dernière."
+    elements:
+      - {id: ra, libelle: "Annonce de routeur (RA)", detail: "du routeur vers ff02::1, avec le préfixe du lien"}
+      - {id: dadg, libelle: "Détection de doublon de l'adresse globale", detail: "sollicitation de voisin, source ::"}
+      - {id: ll, libelle: "Formation de l'adresse de lien local", detail: "fe80:: suivi de l'identifiant d'interface"}
+      - {id: rs, libelle: "Sollicitation de routeur (RS)", detail: "vers ff02::2"}
+      - {id: glob, libelle: "Formation de l'adresse globale", detail: "préfixe annoncé suivi de l'identifiant d'interface"}
+      - {id: dadll, libelle: "Détection de doublon de l'adresse de lien local", detail: "sollicitation de voisin, source ::"}
+    rendu: liste
+    indices:
+      - "Chaque message a besoin d'une adresse source valable, ou de la source non spécifiée."
+      - "Une adresse n'est utilisée qu'après la détection de doublon ; la sollicitation de routeur part depuis une adresse déjà vérifiée."
+      - "Pour chaque adresse, demande-toi : d'où vient son préfixe, et quand la machine a-t-elle le droit de s'en servir ?"
+    solution: [ll, dadll, rs, ra, glob, dadg]
+    erreurs_typiques:
+      - {nom: "sollicitation de routeur avant la détection de doublon", reponse: [ll, rs, dadll, ra, glob, dadg], positions: [1, 2]}
+      - {nom: "adresse globale utilisée sans détection de doublon", reponse: [ll, dadll, rs, ra, dadg, glob], positions: [4, 5]}
+
+  - id: slaac-adresse
+    titre: "SLAAC : prédire l'adresse"
+    type: calcul
+    types_erreur: [ndp]
+    concept: |
+      Sous Linux, avec le réglage `net.ipv6.conf.<interface>.addr_gen_mode` à 0 (sa valeur par défaut dans le noyau), l'identifiant d'interface se calcule à partir de l'adresse MAC selon la méthode EUI-64 modifiée (RFC 4291, annexe A). Certaines distributions et NetworkManager choisissent plutôt des identifiants opaques (RFC 7217) ; ici, c'est le noyau seul qui décide.
+
+      Le calcul a trois étapes. On coupe la MAC de 48 bits en deux moitiés de trois octets et on insère `ff:fe` au milieu, ce qui donne 64 bits. On inverse le bit universel/local, le septième bit du premier octet en partant de la gauche, celui qui vaut 2. On écrit enfin le résultat en quatre groupes, à la suite du préfixe /64.
+
+      Par exemple, la MAC `02:00:5e:10:00:01` donne `0000:5eff:fe10:0001` : le premier octet `02` devient `00`. Avec le préfixe `fe80::/64`, l'adresse de lien local est donc `fe80::5eff:fe10:1`. Ce calcul a été vérifié sur un hôte Linux 6.8 dans un namespace.
+    consigne: "L'interface de l'hôte a la MAC 52:54:00:12:34:56 et le routeur annonce le préfixe 2001:db8:1::/64. Prédis ses deux adresses, sous leur forme canonique (RFC 5952) et sans longueur de préfixe."
+    visuel:
+      - {octet: 82, libelle: "premier octet de la MAC (0x52)", decimal: true}
+    champs:
+      - id: ll
+        libelle: "Adresse de lien local"
+        question: libre
+        aide: "fe80::…"
+        indices:
+          PREDICTION_FAUSSE: &slaac
+            - "Refais les trois étapes du rappel dans l'ordre : insertion au milieu, inversion d'un bit, écriture en groupes."
+            - "Le bit à inverser est dans le premier octet de la MAC : écris cet octet en binaire, sur la grille, et repère le bit de poids deux."
+            - "Après l'inversion, combien vaut le premier octet en hexadécimal, et les zéros de tête de chaque groupe ont-ils disparu ?"
+          REPONSE_FAUSSE: *slaac
+      - id: globale
+        libelle: "Adresse globale"
+        question: libre
+        aide: "préfixe:identifiant"
+        indices:
+          REPONSE_FAUSSE:
+            - "L'identifiant d'interface est le même que pour l'adresse de lien local ; seul le préfixe change."
+            - "Le préfixe annoncé occupe les quatre premiers groupes : écris-les tous avant de compresser."
+            - "Y a-t-il encore une suite d'au moins deux groupes nuls à compresser, une fois le préfixe et l'identifiant mis bout à bout ?"
+    solution: {ll: "fe80::5054:ff:fe12:3456", globale: "2001:db8:1:0:5054:ff:fe12:3456"}
+    erreurs_typiques:
+      - {nom: "bit universel/local oublié", reponse: {ll: "fe80::5254:ff:fe12:3456"}, code: REPONSE_FAUSSE, champ: ll}
+      - {nom: "groupe nul isolé compressé", reponse: {globale: "2001:db8:1::5054:ff:fe12:3456"}, code: REPONSE_FAUSSE, champ: globale}
+      - {nom: "ff:fe oublié", reponse: {globale: "2001:db8:1:0:5054:12:3456"}, code: REPONSE_FAUSSE, champ: globale}
+
+  - id: route-defaut-v6
+    titre: "La route par défaut en IPv6"
+    type: calcul
+    oracle: true
+    types_erreur: [passerelle-absente, ndp]
+    concept: |
+      En IPv6, l'hôte apprend sa route par défaut des annonces de routeur (RA). L'annonce porte un champ « durée de vie du routeur » (router lifetime, RFC 4861 §4.2). S'il vaut zéro, le routeur annonce son préfixe mais ne se propose pas comme passerelle : l'hôte forme son adresse globale et n'installe aucune route par défaut. La passerelle installée est l'adresse de lien local du routeur, source de l'annonce, ce qui la rend indépendante du préfixe.
+
+      Par défaut, Linux n'accepte les annonces que si l'interface ne route pas : `accept_ra` vaut 1, ce qui veut dire « accepte les RA si `forwarding` est désactivé » (documentation du noyau, `ip-sysctl`). Une machine qui route et doit quand même écouter les RA a besoin de `accept_ra` à 2.
+
+      Toutes les réponses ci-dessous ont été relevées dans deux namespaces Linux 6.8, un routeur dnsmasq qui envoie des RA et un hôte : `ping -6` sans route, RA à durée de vie nulle, RA normale, hôte qui route.
+    consigne: "L'hôte h1 a reçu son adresse globale par SLAAC, mais il ne joint pas 2001:db8:2::10, situé derrière le routeur. Réponds aux quatre questions."
+    champs:
+      - id: message
+        libelle: "Que répond « ping -6 -c 1 2001:db8:2::10 » sur h1, sans route par défaut ? (`-6` : forcer IPv6 ; `-c 1` : envoyer un seul paquet)"
+        question: libre
+        saisie: choix
+        choix: [{valeur: enetunreach, libelle: "ping: connect: Network is unreachable"}, {valeur: delai, libelle: "100% packet loss, sans autre message"}, {valeur: adresse, libelle: "Destination unreachable: Address unreachable"}]
+        indices:
+          PREDICTION_FAUSSE: &msg
+            - "La question est de savoir si le paquet part ou non."
+            - "Sans aucune route qui couvre la destination, le noyau refuse l'envoi avant même d'émettre un paquet."
+            - "Quel message donne un refus local, au moment de la connexion de la socket, plutôt qu'une absence de réponse ?"
+          REPONSE_FAUSSE: *msg
+      - id: champ
+        libelle: "Quel champ de la RA fait que h1 a une adresse globale mais pas de route par défaut ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: lifetime, libelle: "La durée de vie du routeur (router lifetime) à zéro"}, {valeur: valide, libelle: "La durée de vie valide du préfixe à zéro"}, {valeur: drapeau-m, libelle: "Le drapeau M (adresses gérées par DHCPv6)"}]
+        indices:
+          REPONSE_FAUSSE:
+            - "L'adresse est formée : l'information sur le préfixe est donc bonne."
+            - "Ce qui manque, c'est la proposition du routeur de servir de passerelle."
+            - "Quel champ de l'annonce dit pendant combien de temps l'émetteur accepte d'être la passerelle par défaut ?"
+      - id: passerelle
+        libelle: "Une fois la RA corrigée, quelle adresse apparaît après « default via » dans « ip -6 route » ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: globale, libelle: "L'adresse globale du routeur sur ce lien"}, {valeur: ll, libelle: "L'adresse de lien local du routeur"}, {valeur: tous-routeurs, libelle: "L'adresse multidiffusion de tous les routeurs"}]
+        indices:
+          REPONSE_FAUSSE:
+            - "La passerelle est l'adresse source du message qui l'a annoncée."
+            - "Un routeur envoie ses annonces depuis une adresse qui existe avant tout préfixe."
+            - "Quelle adresse chaque interface possède-t-elle dès qu'elle est active, et pourquoi suffit-elle pour joindre un voisin du lien ?"
+      - id: forwarding
+        libelle: "Si h1 a « forwarding » à 1 sur cette interface et « accept_ra » à sa valeur par défaut, installe-t-il la route annoncée ?"
+        question: libre
+        saisie: ouinon
+        indices:
+          REPONSE_FAUSSE:
+            - "La valeur par défaut d'accept_ra est conditionnelle."
+            - "Une machine qui route est censée annoncer elle-même, pas écouter les annonces des autres."
+            - "Relis ce que veut dire accept_ra à sa valeur par défaut, et quelle valeur lève la condition."
+    solution: {message: enetunreach, champ: lifetime, passerelle: ll, forwarding: "non"}
+    erreurs_typiques:
+      - {nom: "absence de route prise pour une perte de paquets", reponse: {message: delai}, code: REPONSE_FAUSSE, champ: message}
+      - {nom: "passerelle globale supposée", reponse: {passerelle: globale}, code: REPONSE_FAUSSE, champ: passerelle}
+      - {nom: "accept_ra cru inconditionnel", reponse: {forwarding: "oui"}, code: REPONSE_FAUSSE, champ: forwarding}
+
+  - id: double-pile
+    titre: "Pare-feu double pile"
+    type: calcul
+    types_erreur: [regle-trop-large, ndp]
+    concept: |
+      Sous Linux, `iptables` ne filtre que l'IPv4. Les règles IPv6 vivent dans un jeu séparé, géré par `ip6tables`, avec ses propres politiques. Un serveur dont on a verrouillé `iptables` mais jamais touché `ip6tables` reste donc ouvert à tout en IPv6, dès qu'il a une adresse globale : c'est la règle trop large la plus fréquente des serveurs double pile.
+
+      Copier les règles ne suffit pas. IPv6 n'a pas d'ARP : la résolution des adresses MAC passe par NDP, en ICMPv6 (sollicitation de voisin, type 135, et annonce de voisin, type 136). Une politique `DROP` en entrée qui ne laisse pas passer ces messages coupe la machine de ses voisins, avant même le premier paquet utile.
+
+      nftables résout la double saisie : une table de la famille `inet` voit les deux familles et applique un seul jeu de règles. Les réponses ci-dessous ont été vérifiées dans deux namespaces Linux 6.8.
+    consigne: "Le serveur srv a « iptables -P INPUT DROP » (`-P INPUT DROP` : la politique de la chaîne INPUT jette tout paquet qu'aucune règle n'accepte) et une seule règle qui autorise SSH depuis 10.1.0.0/24. ip6tables n'a jamais été configuré. sshd écoute sur toutes les adresses, IPv4 et IPv6, et srv a une adresse IPv6 globale routée. Réponds aux quatre questions."
+    champs:
+      - id: ouvert
+        libelle: "Un client d'Internet joint-il le port 22 de srv par son adresse IPv6 globale ?"
+        question: libre
+        saisie: ouinon
+        indices:
+          REPONSE_FAUSSE:
+            - "La règle citée vit dans un seul des deux jeux de règles."
+            - "Un jeu jamais configuré garde ses politiques d'origine."
+            - "Quelle est la politique d'origine d'une chaîne d'entrée, et qui la change en IPv6 ici ?"
+      - id: outil
+        libelle: "Quel outil de la famille iptables gère le filtrage IPv6 ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: iptables, libelle: "iptables"}, {valeur: ip6tables, libelle: "ip6tables"}, {valeur: arptables, libelle: "arptables"}]
+        indices:
+          REPONSE_FAUSSE:
+            - "Chaque famille d'adresses a son propre outil dans cette génération."
+            - "L'outil que tu as choisi ne voit pas les paquets IPv6."
+            - "Lequel des trois porte le numéro de la version du protocole dans son nom ?"
+      - id: casse
+        libelle: "Tu passes la politique INPUT d'IPv6 à DROP, sans aucune règle. Que perd d'abord un voisin du lien qui veut joindre srv ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: rien, libelle: "Rien : la résolution d'adresse passe hors du pare-feu"}, {valeur: ndp, libelle: "La résolution de l'adresse MAC de srv par NDP"}, {valeur: dhcp, libelle: "Son bail DHCPv6"}]
+        indices:
+          REPONSE_FAUSSE:
+            - "Avant le premier paquet utile, l'émetteur doit connaître l'adresse MAC de srv."
+            - "En IPv6, cette résolution n'utilise pas un protocole à part : elle passe en ICMPv6, donc par la chaîne INPUT."
+            - "Que devient une sollicitation de voisin qui arrive sur une chaîne dont la politique jette tout ?"
+      - id: famille
+        libelle: "Dans nftables, quelle famille de table applique un seul jeu de règles aux deux versions d'IP ?"
+        question: libre
+        saisie: choix
+        choix: [{valeur: ip, libelle: "ip"}, {valeur: ip6, libelle: "ip6"}, {valeur: inet, libelle: "inet"}]
+        indices:
+          REPONSE_FAUSSE:
+            - "Deux de ces familles ne voient qu'une seule version d'IP."
+            - "La famille cherchée a été ajoutée pour éviter de dupliquer les règles."
+            - "Laquelle des trois ne porte pas de numéro de version et ne désigne pas une seule famille d'adresses ?"
+    solution: {ouvert: "oui", outil: ip6tables, casse: ndp, famille: inet}
+    erreurs_typiques:
+      - {nom: "verrou IPv4 cru valable pour IPv6", reponse: {ouvert: "non"}, code: REPONSE_FAUSSE, champ: ouvert}
+      - {nom: "NDP cru hors du pare-feu comme ARP", reponse: {casse: rien}, code: REPONSE_FAUSSE, champ: casse}
+      - {nom: "famille ip6 choisie", reponse: {famille: ip6}, code: REPONSE_FAUSSE, champ: famille}

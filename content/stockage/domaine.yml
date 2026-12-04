@@ -1,0 +1,18 @@
+# Domaine annoncé : une seule page qui présente son programme.
+id: stockage
+onglet: Stockage
+etat: a-venir
+accent: '#7c3aed'
+accent_sombre: '#b794f6'
+icone: "▤"
+titre: Stockage
+description: 'Où vivent les données et comment elles survivent : disques, systèmes de fichiers, stockage
+  bloc, fichier et objet, sauvegardes.'
+programme:
+- 'Disques et périphériques bloc : partitions, LVM, RAID'
+- 'Systèmes de fichiers : ext4, XFS, journalisation, fsync'
+- 'Stockage réseau : NFS, iSCSI, stockage distribué (Ceph)'
+- 'Stockage objet : modèle S3, cohérence, cycle de vie'
+- 'Stockage cloud : volumes, instantanés, classes de performance (IOPS, débit)'
+- 'Sauvegarde et restauration : RPO, RTO, règle 3-2-1'
+- 'Bases de données en production : réplication, sauvegarde cohérente'

@@ -1,8 +1,10 @@
-# Écrire une question pour kubebank
+# Contribuer à sysbank
 
-Ce guide décrit le format d'une question, la façon de la vérifier et le ton du livre. Le
+Ce guide décrit le format d'une question, la façon de la vérifier et le ton du site, puis
+le format d'un domaine, d'une chaîne et d'un module du simulateur réseau. Le
 script `build.py` contrôle le format : il refuse de construire le site tant qu'une question
-ne le respecte pas. La commande `python3 build.py --check` donne la liste des défauts.
+ne le respecte pas. La commande `python3 build.py --check` donne la liste des défauts ;
+l'option `--check` contrôle tout sans rien écrire.
 
 ## Le lecteur
 
@@ -14,7 +16,8 @@ résultat et s'arrête quand il est atteint.
 ## Un fichier par question
 
 Une question est un fichier Markdown dans le dossier de son chapitre,
-`content/<chapitre>/<nom-court>.md`. Le nom du fichier est libre, en minuscules avec des
+`content/<domaine>/<chapitre>/<nom-court>.md`, par exemple
+`content/kubernetes/05-services-dns/headless.md`. Le nom du fichier est libre, en minuscules avec des
 tirets. Dans un chapitre, les questions sont classées par niveau croissant, puis par nom
 de fichier.
 
@@ -50,11 +53,11 @@ verifie: cluster
 
 | Champ | Valeur |
 |---|---|
-| `id` | Identifiant unique et définitif, en minuscules, chiffres et tirets, préfixé par le chapitre (`svc-`, `pod-`, `sched-`). Il sert d'ancre dans les URL et de clé pour les notes du lecteur : on ne le change plus après publication. |
+| `id` | Identifiant unique dans tout le site (tous domaines confondus) et définitif, en minuscules, chiffres et tirets, préfixé par le chapitre (`svc-`, `pod-`, `sched-`). Il sert d'ancre dans les URL et de clé pour les notes du lecteur : on ne le change plus après publication. |
 | `titre` | La question telle qu'un intervieweur la pose à l'oral, terminée par un point d'interrogation. |
 | `niveau` | De 1 à 5 : 1 Fondamentaux, 2 Mid-level, 3 Mid-level confirmé, 4 Senior, 5 Expert. |
 | `tags` | Une à quatre étiquettes en minuscules. |
-| `verifie` | `cluster` si les commandes et les sorties ont été relevées sur le laboratoire ; `docs` si la réponse s'appuie seulement sur la documentation officielle. |
+| `verifie` | `cluster` si les commandes et les sorties ont été relevées sur le cluster de laboratoire ; `labo` si elles ont été relevées sur une machine de laboratoire hors Kubernetes (espaces de noms réseau, VM) ; `docs` si la réponse s'appuie seulement sur la documentation officielle. |
 
 ### Les sections, dans cet ordre
 
@@ -63,7 +66,7 @@ verifie: cluster
 | Ce que l'intervieweur cherche | oui | Deux ou trois phrases : ce que la question teste, et la réponse qui inquiète un jury. |
 | Réponse en 30 secondes | oui | Ce qu'on dit à voix haute, en 130 mots au plus. Des phrases complètes, pas de liste. |
 | Comprendre | oui | L'explication développée, de 250 à 600 mots hors code. |
-| Vérifie-le toi-même | si `verifie: cluster` | Les commandes à rejouer et les sorties relevées. |
+| Vérifie-le toi-même | si `verifie: cluster` ou `labo` | Les commandes à rejouer et les sorties relevées. |
 | Idée reçue | non | Une croyance fausse et répandue, citée entre guillemets, puis réfutée. |
 | Relances probables | oui | Deux à quatre questions de relance, chacune en gras suivie d'une réponse de deux ou trois phrases. |
 | Ce qui distingue une réponse senior | niveaux 4 et 5 | Ce qu'un senior ajoute : un arbitrage, une limite, un chiffre, un incident vécu. |
@@ -72,7 +75,7 @@ verifie: cluster
 ## Comment une réponse enseigne
 
 Ces règles viennent de ce que la recherche sait de l'apprentissage. Elles sont détaillées
-et sourcées dans `content/pages/methode.md`.
+et sourcées dans `content/kubernetes/pages/methode.md`.
 
 1. **Le cas concret avant la règle.** « Comprendre » s'ouvre sur une situation précise,
    avec les vraies valeurs que le lecteur verra à l'écran sur le laboratoire, et ne
@@ -116,7 +119,7 @@ du laboratoire sont dans `lab/versions.env`.
 
 **Par une source primaire.** La documentation officielle du projet, son dépôt, une
 spécification. Un blog tiers, un forum ou une réponse d'IA n'est pas une source. Les
-domaines admis sont listés dans `content/book.yml`. Tout numéro de version, toute valeur
+domaines admis sont listés dans le `domaine.yml` du domaine (`sources_admises`). Tout numéro de version, toute valeur
 par défaut, tout statut de fonctionnalité (alpha, beta, stable) se vérifie dans la source
 à la date d'écriture : ce sont les faits qui vieillissent le plus vite.
 
@@ -247,7 +250,7 @@ un renvoi vers un identifiant qui n'existe pas.
 
 ## Le glossaire
 
-Le fichier `content/glossaire.yml` liste les termes que les réponses en 30 secondes
+Le fichier `content/<domaine>/glossaire.yml` liste les termes que les réponses en 30 secondes
 emploient sans avoir la place de les définir. Sur le site, la première occurrence d'un
 terme dans une réponse courte devient un lien : la définition s'affiche au survol, et le
 clic mène à la page du glossaire.
@@ -266,7 +269,7 @@ serait relié à tort dans une phrase ordinaire.
 
 ## Les entretiens blancs
 
-Un entretien est un fichier dans `content/entretiens/`, avec l'en-tête `id`, `titre`,
+Un entretien est un fichier dans `content/<domaine>/entretiens/`, avec l'en-tête `id`, `titre`,
 `profil` (`mid` ou `senior`), `duree` en minutes, `poste` et `resume`. Le corps est libre.
 Par convention, une réplique de l'intervieweur est une citation Markdown (ligne commençant
 par `>`), et chaque question est suivie de « Une bonne réponse », « Ce qui alerte » et
@@ -282,3 +285,93 @@ python3 tools/check_links.py
 
 Le premier appel contrôle le format, le deuxième construit le site dans `docs/`, le
 troisième contrôle tous les liens. L'option `--check` demande le contrôle sans écriture.
+
+## Un domaine
+
+Le site a un onglet par domaine. `content/site.yml` donne le nom du site, son accroche,
+l'adresse du dépôt et la liste ordonnée des domaines (`domaines: [kubernetes, reseau, …]`).
+Chaque domaine a son dossier `content/<id>/` et un fichier `domaine.yml` :
+
+| Champ | Valeur |
+|---|---|
+| `id` | Le nom du dossier : `kubernetes`, `reseau`, `linux`… Il devient le dossier des pages, `docs/<id>/`. |
+| `onglet` | Le libellé court de l'onglet. |
+| `etat` | `actif` (le domaine publie ce qu'il contient) ou `a-venir` (une seule page qui annonce le programme). |
+| `accent`, `accent_sombre` | La couleur du domaine en `#rrggbb`, pour le thème clair et le thème sombre. Le texte blanc doit rester lisible sur `accent`. |
+| `icone` | Un ou deux caractères affichés dans les cartes du portail. |
+| `titre`, `description` | Le nom affiché et une phrase de présentation. |
+| `pages` | L'ordre de la sous-navigation, parmi `questions`, `labo`, `chaines`, `entretiens`, `simulateur`, `glossaire`, `methode`, `sources`. Une page sans contenu n'apparaît pas. |
+| `parties` | Les chapitres, groupés : `- {titre: Fondations, chapitres: [01-xxx, 02-yyy]}`. |
+| `prevu` | Pour un chapitre listé mais pas encore écrit, le titre à afficher avec la mention « en préparation ». |
+| `sources_admises` | Les domaines web acceptés dans les sections Sources. |
+| `programme` | Pour un domaine `a-venir` : la liste des thèmes annoncés. |
+
+Les autres champs (`sujet`, `accroche`, `recherche`, `commande_table`, `intro_chapitres`,
+`versions_env`) habillent la page d'accueil du domaine et sont facultatifs. Les libellés
+des pages suivent le plan : `simulateur` est l'**entretien simulé** (tirage de questions),
+`labo` est le **simulateur réseau**.
+
+## Une chaîne
+
+Une chaîne est un schéma interactif : des colonnes de gauche à droite pour le temps, des
+nœuds, des liens typés, et des pannes à explorer. Un fichier par chaîne,
+`content/<domaine>/chaines/<id>.yml`, l'`id` égal au nom du fichier :
+
+```yaml
+id: dns-resolution
+titre: "Du nom au paquet : la résolution DNS récursive"
+resume: "Une phrase qui dit ce que la chaîne montre."
+colonnes:
+  - {id: client, titre: "Poste", sous_titre: "ce qui se passe localement"}
+noeuds:
+  - id: stub
+    col: client
+    type: acteur
+    titre: "Résolveur local (stub)"
+    sous: "systemd-resolved, 127.0.0.53:53"
+    lignes: [{k: "lit", v: "/etc/resolv.conf"}]
+    voir: "resolvectl query exemple.fr"
+liens:
+  - {de: stub, a: recursor, type: envoie, label: "requête A exemple.fr", etape: 2}
+pannes:
+  - id: resolver-injoignable
+    titre: "Le récursif ne répond pas"
+    casse: [lien:stub>recursor]
+    symptome: "dig renvoie « connection timed out; no servers could be reached »"
+    diagnostic: "dig @10.0.0.53 exemple.fr +tries=1 +time=2"
+    explication: "…"
+```
+
+`build.py` refuse la chaîne si un id est mal formé ou en double, si un nœud vise une
+colonne inconnue, si un lien vise un nœud inconnu, si un type n'est pas dans la liste, si
+`etape` n'est pas un entier à partir de 1, ou si une panne casse un nœud (`noeud:id`) ou un
+lien (`lien:de>a`) qui n'existe pas. Types de nœud : `source`, `config`, `geste`, `objet`,
+`acteur`, `externe`, `paquet`. Types de lien : `envoie`, `repond`, `lit`, `cree`,
+`declenche`, `encapsule`, `configure`. Un même couple de nœuds peut revenir à des étapes
+différentes. Les champs facultatifs `verifie` (chaîne), `voir_options` (nœud), `recit`
+(lien, le texte de la lecture pas à pas) et `diagnostic_options` (panne) sont acceptés ; un
+autre champ produit un avertissement.
+
+Chaque chaîne devient la page `docs/<domaine>/chaine-<id>.html`, et l'index
+`docs/<domaine>/chaines.html` les présente toutes. Les pages chaînes restent au même niveau
+que les autres pages du domaine, ce qui garde les mêmes chemins relatifs vers `../assets/`.
+La page embarque les données dans `<script type="application/json" class="chain-data">`,
+suivi d'un `<div class="chain-root">`, tous deux dans une `<section class="chain-view">` ;
+`theme/chain.js` et `theme/chain.css`, copiés dans `docs/assets/`, font le dessin.
+
+## Un module du simulateur réseau
+
+Un module est un fichier `content/<domaine>/labo/NN-<id>.yml`, lu dans l'ordre des noms de
+fichiers. `build.py` vérifie seulement qu'il s'agit d'un YAML valide avec les champs `id`,
+`titre` et `exercices` (une liste non vide) ; le contenu des exercices est interprété par
+le moteur. L'API du moteur, les types d'exercices, les prédicats d'objectif et les indices
+sont décrits dans `theme/sim/ENGINE.md`. Rappel de la règle pédagogique : quand l'objectif
+échoue, le moteur désigne **où** et **quel type** d'erreur, avec des indices gradués, jamais
+la valeur attendue.
+
+Tous les modules d'un domaine sont embarqués dans la page `docs/<domaine>/labo.html`, en
+JSON dans `<script type="application/json" id="labo-data">`, avec le conteneur
+`<div id="labo-root">`. La page charge `assets/sim/engine.js`, `assets/sim/ui.js` et
+`assets/sim/sim.css`, copiés depuis `theme/sim/`. Les tests du moteur se lancent avec
+`make test-sim` (`node --test tests/sim/`), et la comparaison avec de vrais espaces de noms
+réseau Linux avec `make oracle` (qui demande `sudo`).

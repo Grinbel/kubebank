@@ -1,0 +1,14 @@
+<header class="ch-head">
+  <p class="eyebrow">{{ dom.titre }} · chaîne</p>
+  <h1>{{ chain.titre_html }}</h1>
+  <p class="lead">{{ chain.resume }}</p>
+</header>
+<section class="chain-view" data-chain="{{ chain.id }}">
+<script type="application/json" class="chain-data">{{ chain.json }}</script>
+<div class="chain-root">
+{% if not assets.chain %}
+  <p class="placeholder">Le moteur de dessin des chaînes n'est pas encore installé : cette page affichera le schéma interactif dès qu'il le sera.</p>
+{% endif %}
+</div>
+</section>
+<p class="block"><a href="{{ url('chaines') }}">← Toutes les chaînes</a></p>

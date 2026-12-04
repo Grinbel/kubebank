@@ -1,25 +1,60 @@
-<section class="hero">
-  <p class="eyebrow">Banque de questions d'entretien · Kubernetes {{ book.k8s }}</p>
-  <h1>{{ questions|length }} questions d'entretien Kubernetes, de la plus simple à la plus dure.</h1>
-  <p class="lead">{{ book.accroche }}</p>
+<section class="hero dom-hero">
+  <p class="eyebrow"><span class="dom-dot" aria-hidden="true"></span>{{ dom.titre }}{% if dom.k8s %} · rejoué sur {{ dom.k8s }}{% endif %}{% if not questions %} · en préparation{% endif %}</p>
+{% if questions %}
+  <h1>{{ questions|length }} questions d'entretien {{ dom.sujet }}, de la plus simple à la plus dure.</h1>
+{% else %}
+  <h1>{{ dom.titre }} : le programme se construit.</h1>
+{% endif %}
+  <p class="lead">{{ dom.accroche or dom.description }}</p>
   <dl class="facts">
+{% if questions %}
     <div><dt>questions</dt><dd>{{ questions|length }}</dd></div>
     <div><dt>chapitres</dt><dd>{{ chapters|length }}</dd></div>
+{% else %}
+    <div><dt>chapitres prévus</dt><dd>{{ book.parties|map(attribute='prevus')|map('length')|sum }}</dd></div>
+{% endif %}
+{% if interviews %}
     <div><dt>entretiens blancs</dt><dd>{{ interviews|length }}</dd></div>
+{% endif %}
+{% if labo %}
+    <div><dt>modules de simulateur</dt><dd>{{ labo|length }}</dd></div>
+{% endif %}
+{% if chaines %}
+    <div><dt>chaînes</dt><dd>{{ chaines|length }}</dd></div>
+{% endif %}
+{% if nlinks %}
     <div><dt>sources contrôlées</dt><dd>{{ nlinks }}</dd></div>
+{% endif %}
   </dl>
+{% if labo or chaines %}
+  <div class="dom-cta">
+{% if labo %}
+    <a class="btn primary" href="{{ url('labo') }}">Ouvrir le simulateur réseau</a>
+{% endif %}
+{% if chaines %}
+    <a class="btn" href="{{ url('chaines') }}">Voir les chaînes</a>
+{% endif %}
+  </div>
+{% endif %}
 </section>
 
 <section class="block" id="chapitres">
-  <h2>Les chapitres</h2>
-  <p>Le livre avance du fonctionnement d'un cluster vers la conception d'une plateforme. Dans chaque chapitre, les questions sont rangées par niveau croissant.</p>
+  <h2>{% if questions %}Les chapitres{% else %}Le programme{% endif %}</h2>
+{% if dom.intro_chapitres %}
+  <p>{{ dom.intro_chapitres }}</p>
+{% elif questions %}
+  <p>Dans chaque chapitre, les questions sont rangées par niveau croissant.</p>
+{% endif %}
+{% if book.parties|map(attribute='prevus')|map('length')|sum %}
+  <p>Les lignes grisées sont des chapitres en préparation : leurs questions arrivent.</p>
+{% endif %}
   <div class="term">
-    <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>kubebank</span></div>
+    <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>{{ site.nom }} · {{ dom.id }}</span></div>
     <div class="term-body" tabindex="0" role="region" aria-label="Table des chapitres">
-      <p class="term-cmd"><span class="ps">$</span>kubectl get chapitres --sort-by=.spec.niveau</p>
+      <p class="term-cmd"><span class="ps">$</span>{{ dom.commande_table }}</p>
       <table class="term-table">
         <thead><tr><th>NAME</th><th>TITRE</th><th>QUESTIONS</th><th>NIVEAUX</th><th>ACQUISES</th></tr></thead>
-{% for part in book.parties if part.chapters %}
+{% for part in book.parties if part.chapters or part.prevus %}
         <tbody>
           <tr class="term-part"><td colspan="5"># partie {{ part.num }} · {{ part.titre }}</td></tr>
 {% for ch in part.chapters %}
@@ -28,7 +63,16 @@
             <td class="title">{{ ch.titre_html }}</td>
             <td>{{ ch.questions|length }}</td>
             <td>{{ gauge(ch.lmin, ch.lmax) }}</td>
-            <td data-progress="{{ ch.page }}" data-total="{{ ch.questions|length }}">0/{{ ch.questions|length }}</td>
+            <td data-progress="{{ pkey(ch.page) }}" data-total="{{ ch.questions|length }}">0/{{ ch.questions|length }}</td>
+          </tr>
+{% endfor %}
+{% for pv in part.prevus %}
+          <tr class="term-prevu">
+            <td>{{ pv.slug }}</td>
+            <td class="title">{{ pv.titre }}</td>
+            <td>—</td>
+            <td><span class="pill">en préparation</span></td>
+            <td></td>
           </tr>
 {% endfor %}
         </tbody>
@@ -38,20 +82,23 @@
   </div>
 </section>
 
+{% if questions %}
 <section class="block">
   <h2>Comment travailler une question</h2>
   <ol class="steps">
     <li><h3>Réponds à voix haute</h3><p>La réponse est repliée. Tu parles deux minutes avant de l'ouvrir : chercher une réponse en mémoire la fixe mieux que la relire.</p></li>
     <li><h3>Compare avec la réponse</h3><p>D'abord ce qu'on dit en trente secondes, puis l'explication qui te permet de tenir les relances.</p></li>
-    <li><h3>Rejoue la vérification</h3><p>Chaque commande se relance sur le cluster de laboratoire du dépôt. Tu prédis la sortie, puis tu regardes.</p></li>
+    <li><h3>Rejoue la vérification</h3><p>Chaque commande se relance sur le laboratoire du dépôt. Tu prédis la sortie, puis tu regardes.</p></li>
     <li><h3>Note-toi</h3><p>La question revient au bon moment : demain si tu as séché, dans plusieurs semaines si tu la tiens.</p></li>
   </ol>
+  {% if pages|selectattr('page', 'equalto', 'methode')|list %}
   <p><a href="{{ url('methode') }}">La méthode, ses sources et le montage du laboratoire</a></p>
+{% endif %}
 </section>
 
 <section class="block">
   <h2>À revoir aujourd'hui</h2>
-  <div class="review" id="kb-review">
+  <div class="review" data-kb="review">
     <p class="empty">Aucune question notée pour l'instant. Note une première réponse et elle reviendra ici le jour où il faut la retravailler. Tes notes restent dans ce navigateur.</p>
   </div>
 </section>
@@ -67,6 +114,8 @@
     <li><strong>{{ gauge(5) }} Expert</strong><span class="d">Tu raisonnes sur le code des composants et sur les incidents rares.</span></li>
   </ul>
 </section>
+
+{% endif %}
 
 {% if interviews %}
 <section class="block">

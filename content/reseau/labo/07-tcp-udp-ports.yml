@@ -1,0 +1,209 @@
+id: tcp-udp-ports
+numero: 7
+titre: "TCP, UDP et ports"
+resume: "Remettre une connexion TCP dans l'ordre, distinguer un refus d'un silence, lier un service à la bonne adresse, choisir le bon protocole, lire les états de ss et calculer le débit permis par la fenêtre."
+exercices:
+
+  - id: poignee-de-main
+    titre: "La vie d'une connexion TCP"
+    type: ordre
+    concept: |
+      TCP ouvre une connexion par une poignée de main en trois segments. Le client envoie un segment avec le drapeau SYN, qui propose son numéro de séquence initial. Le serveur répond par un segment qui porte à la fois SYN, pour proposer son propre numéro, et ACK, pour accuser réception de celui du client. Le client accuse enfin réception du numéro du serveur par un segment ACK seul. La connexion est alors établie des deux côtés, et les données peuvent circuler.
+
+      La fermeture se fait sens par sens, parce que chaque côté annonce séparément qu'il n'a plus rien à envoyer, avec le drapeau FIN. Avec `nc -z`, le client ferme le premier. Le serveur Linux qui lit la fin du flux ferme aussitôt et joint son propre FIN à l'accusé de réception : un seul segment FIN-ACK. Le client termine par un dernier ACK.
+
+      Le côté qui a fermé le premier passe ensuite par l'état TIME-WAIT, où il attend deux fois la durée de vie maximale d'un segment avant d'oublier la connexion.
+    consigne: "Range les segments d'une connexion de a1 vers b1:80, ouverte puis fermée par le client, du premier envoyé (en haut) au dernier."
+    elements:
+      - {id: fin-serveur, libelle: "b1 → a1 : FIN, ACK", detail: "le serveur ferme son sens et accuse le FIN reçu"}
+      - {id: ack, libelle: "a1 → b1 : ACK", detail: "accusé de réception du numéro de séquence du serveur"}
+      - {id: syn, libelle: "a1 → b1 : SYN", detail: "numéro de séquence initial du client"}
+      - {id: ack-final, libelle: "a1 → b1 : ACK", detail: "accusé de réception du FIN du serveur"}
+      - {id: fin-client, libelle: "a1 → b1 : FIN, ACK", detail: "le client n'a plus rien à envoyer"}
+      - {id: syn-ack, libelle: "b1 → a1 : SYN, ACK", detail: "numéro du serveur et accusé de réception de celui du client"}
+    rendu: liste
+    indices:
+      - "Sépare d'abord les segments en deux familles : ceux qui ouvrent la connexion (drapeau SYN, ou accusé d'un SYN) et ceux qui la ferment (drapeau FIN, ou accusé d'un FIN)."
+      - "Un accusé de réception ne peut partir qu'après le segment qu'il accuse : regarde, pour chaque segment mal placé, quel numéro de séquence il confirme et qui l'a proposé."
+      - "Dans chaque famille, qui parle en premier ? Celui qui ouvre est celui qui ferme ici : que doit-il envoyer avant que l'autre ait quelque chose à accuser ?"
+    solution: [syn, syn-ack, ack, fin-client, fin-serveur, ack-final]
+    erreurs_typiques:
+      - {nom: "le serveur ferme avant le client", reponse: [syn, syn-ack, ack, fin-serveur, fin-client, ack-final], positions: [3, 4]}
+      - {nom: "accusé avant le SYN-ACK", reponse: [syn, ack, syn-ack, fin-client, fin-serveur, ack-final], positions: [1, 2]}
+      - {nom: "les deux ACK du client confondus", reponse: [syn, syn-ack, ack-final, fin-client, fin-serveur, ack], positions: [2, 5]}
+
+  - id: refus-ou-silence
+    titre: "Refused ou timeout"
+    type: calcul
+    types_erreur: [port-ferme]
+    concept: |
+      Quand une connexion TCP échoue, le message du client dit ce qui est revenu, et donc où chercher.
+
+      « Connection refused » arrive tout de suite. Quelque chose a répondu : soit la machine visée, par un segment RST parce qu'aucun programme n'écoute sur ce port, soit un pare-feu sur le trajet, par un RST forgé ou par un message ICMP « port unreachable ». Le noyau Linux traduit les deux par l'erreur ECONNREFUSED.
+
+      « timed out » arrive au bout du délai. Rien n'est revenu : le SYN a été jeté en silence (règle DROP, politique DROP) ou s'est perdu. Le client a réémis son SYN plusieurs fois sans réponse, puis abandonne.
+
+      « No route to host » arrive tout de suite aussi, mais il traduit un message ICMP « host unreachable » ou « host prohibited », c'est-à-dire l'erreur EHOSTUNREACH : un routeur dit qu'il ne peut pas ou ne veut pas atteindre la machine.
+
+      La commande de test est `nc -vz -w 3 10.2.0.10 22`. L'option `-v` affiche le résultat, `-z` ouvre la connexion sans envoyer de données puis la referme, et `-w 3` abandonne après 3 secondes sans réponse.
+    consigne: "a1 lance nc vers b1:22 à travers r1, dans quatre situations. b1 écoute sur le port 80 seulement. Prédis le message que nc affiche dans chaque cas."
+    champs:
+      - id: s1
+        libelle: "a) Aucune règle sur r1 ; rien n'écoute sur b1:22."
+        question: libre
+        saisie: choix
+        choix: &messages
+          - {valeur: econnrefused, libelle: "failed: Connection refused (immédiat)"}
+          - {valeur: etimedout, libelle: "timed out (après le délai)"}
+          - {valeur: ehostunreach, libelle: "failed: No route to host (immédiat)"}
+      - {id: s2, libelle: "b) r1 a la règle -A FORWARD -p tcp --dport 22 -j DROP", question: libre, saisie: choix, choix: *messages}
+      - {id: s3, libelle: "c) r1 a la règle -A FORWARD -p tcp --dport 22 -j REJECT (réponse par défaut)", question: libre, saisie: choix, choix: *messages}
+      - {id: s4, libelle: "d) r1 a la règle -A FORWARD -p tcp --dport 22 -j REJECT --reject-with icmp-host-prohibited", question: libre, saisie: choix, choix: *messages}
+    indices:
+      '*':
+        - "Pour chaque situation marquée en rouge, demande-toi d'abord si quelque chose revient vers a1, ou si a1 n'entend plus rien."
+        - "Une cible DROP ne répond jamais. Une cible REJECT répond toujours, et ce qu'elle renvoie dépend de son option, ou de sa valeur par défaut documentée dans iptables-extensions."
+        - "Quand une réponse revient, est-ce un message qui parle du port, ou un message qui parle de la machine ? Lequel des trois messages de nc correspond à chacun ?"
+    solution: {s1: econnrefused, s2: etimedout, s3: econnrefused, s4: ehostunreach}
+    erreurs_typiques:
+      - {nom: "REJECT pris pour un silence", reponse: {s3: etimedout}, code: REPONSE_FAUSSE, champ: s3}
+      - {nom: "port fermé pris pour un filtrage", reponse: {s1: etimedout}, code: REPONSE_FAUSSE, champ: s1}
+      - {nom: "DROP pris pour un refus", reponse: {s2: econnrefused}, code: REPONSE_FAUSSE, champ: s2}
+
+  - id: adresse-ecoute
+    titre: "L'adresse d'écoute"
+    type: topologie
+    oracle: true
+    types_erreur: [port-ferme]
+    concept: |
+      Un serveur ne se contente pas d'ouvrir un port : il le lie à une adresse locale, par l'appel système `bind`. Lié à `0.0.0.0`, il accepte les connexions arrivées sur n'importe quelle adresse de la machine. Lié à `127.0.0.1`, il n'accepte que celles qui arrivent par la boucle locale, c'est-à-dire celles qui viennent de la machine elle-même.
+
+      Un client distant qui vise un port lié à la boucle locale reçoit un RST, exactement comme si rien n'écoutait. Sur le serveur, `ss -tln` montre la différence : l'option `-t` garde TCP, `-l` les sockets à l'écoute, `-n` affiche les adresses et les ports en chiffres. La colonne « Local Address:Port » dit à quelle adresse le service est lié.
+
+      On ne peut lier un service qu'à une adresse que la machine possède, ou à « toutes les adresses » : `0.0.0.0` en IPv4, ou `::`, qui sous Linux accepte aussi l'IPv4 tant que `net.ipv6.bindv6only` vaut 0 (valeur par défaut, ipv6(7)). Avec une adresse que la machine n'a pas, `bind` échoue (`EADDRNOTAVAIL`, « Cannot assign requested address ») : le service ne démarre pas, et le client reçoit un RST parce que plus rien n'écoute.
+    consigne: "Le service de b1 sur le port 8080 refuse les connexions de a1. Change son adresse d'écoute pour que a1 le joigne."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}]}
+        - {id: b1, type: server, icone: web, x: 460, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: generic, name: appli, port: 8080, bind: "127.0.0.1"}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: b1, champs: [{chemin: services.0.bind, libelle: "Adresse d'écoute du service appli", type: texte}]}
+    objectifs:
+      - {id: appli, libelle: "a1 ouvre une connexion TCP vers b1:8080", type: tcp, de: a1, vers: b1, port: 8080}
+    envois:
+      - {libelle: "nc -vz a1 → b1:8080", op: tcp, de: a1, vers: b1, port: 8080}
+    indices:
+      ECOUTE_RESTREINTE:
+        - "Le paquet arrive bien jusqu'à b1 : le problème n'est ni dans le routage ni dans un pare-feu, il est dans le service lui-même."
+        - "b1 répond par un RST parce que le service n'accepte pas les connexions qui arrivent sur l'adresse visée par a1 : regarde à quelle adresse il est lié."
+        - "Quelle adresse de b1 le paquet de a1 vise-t-il, et le service accepte-t-il les connexions sur cette adresse ?"
+      PORT_FERME:
+        - "Le paquet arrive bien jusqu'à b1, mais plus rien n'écoute sur ce port : le service n'a pas pu démarrer avec l'adresse que tu lui as donnée."
+        - "Un service ne peut se lier qu'à une adresse que sa machine possède ; sinon bind échoue et le programme s'arrête."
+        - "L'adresse que tu as écrite est-elle portée par une interface de b1, ou appartient-elle à une autre machine ?"
+    solution:
+      modifications: {b1: {services.0.bind: "0.0.0.0"}}
+    erreurs_typiques:
+      - {nom: "adresse du client au lieu de celle du serveur", modifications: {b1: {services.0.bind: "10.1.0.10"}}, code: PORT_FERME, noeud: b1}
+      - {nom: "adresse de la passerelle", modifications: {b1: {services.0.bind: "10.2.0.1"}}, code: PORT_FERME, noeud: b1}
+
+  - id: udp-ou-tcp
+    titre: "UDP ou TCP"
+    type: topologie
+    types_erreur: [mauvais-protocole]
+    concept: |
+      Un port n'existe qu'à l'intérieur d'un protocole. Le port 514 en TCP et le port 514 en UDP sont deux portes distinctes : un programme qui écoute sur l'une ne reçoit rien de ce qui arrive sur l'autre.
+
+      UDP n'a pas de poignée de main. Le client envoie un datagramme et ne sait pas s'il est arrivé. Si aucun programme n'écoute sur ce port UDP, la machine visée renvoie un message ICMP « port unreachable ». Côté serveur, `ss -uln` liste les ports UDP à l'écoute : `-u` garde UDP, `-l` les sockets à l'écoute, `-n` affiche en chiffres. `ss -tln` fait de même pour TCP.
+
+      syslog est un exemple classique : le protocole d'origine envoie les journaux en UDP sur le port 514, alors que certains serveurs n'écoutent qu'en TCP.
+    consigne: "a1 envoie ses journaux à b1 en UDP, port 514, mais b1 ne les reçoit pas. Corrige le service de b1, sans toucher au client."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 260, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}]}
+        - {id: b1, type: server, x: 460, y: 120, label: "b1 (journaux)",
+           interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"],
+           services: [{type: generic, name: syslog, proto: tcp, port: 514}]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: b1, champs: [{chemin: services.0.proto, libelle: "Protocole du service syslog", type: texte}, {chemin: services.0.port, libelle: "Port du service syslog", type: nombre}]}
+    objectifs:
+      - {id: journaux, libelle: "Un datagramme UDP de a1 vers b1:514 est livré au service", type: udp, de: a1, vers: b1, port: 514}
+    envois:
+      - {libelle: "datagramme UDP a1 → b1:514", op: udp, de: a1, vers: b1, port: 514}
+    indices:
+      PORT_FERME:
+        - "Le datagramme arrive jusqu'à b1, qui répond par un message ICMP : regarde la couche transport de b1."
+        - "Un service écoute bien sur b1, mais un port n'existe que dans un protocole : compare le protocole du service à celui du datagramme."
+        - "Sur quel protocole le datagramme de a1 voyage-t-il, et sur quel protocole et quel port le service de b1 attend-il ?"
+    solution:
+      modifications: {b1: {services.0.proto: udp}}
+    erreurs_typiques:
+      - {nom: "port changé au lieu du protocole", modifications: {b1: {services.0.port: 513}}, code: PORT_FERME, noeud: b1}
+
+  - id: etats-ss
+    titre: "Qui a fermé le premier ?"
+    type: calcul
+    concept: |
+      Une connexion TCP se ferme sens par sens, et chaque côté traverse des états différents selon qu'il a fermé le premier (fermeture active) ou en second (fermeture passive). La RFC 9293 décrit ces états, et `ss -tan` les affiche : `-t` garde TCP, `-a` montre toutes les sockets (pas seulement les connexions établies), `-n` affiche les adresses et les ports en chiffres.
+
+      Le côté qui ferme le premier envoie un FIN et passe en FIN-WAIT-1, puis en FIN-WAIT-2 quand son FIN est accusé. Quand il reçoit à son tour le FIN de l'autre, il l'accuse et passe en TIME-WAIT, où il attend deux fois la durée de vie maximale d'un segment.
+
+      Le côté qui reçoit le FIN en premier passe en CLOSE-WAIT : le pair a fini, mais le programme local n'a pas encore fermé sa socket. Quand il la ferme, il envoie son FIN et passe en LAST-ACK jusqu'au dernier accusé. Un CLOSE-WAIT qui dure est presque toujours un programme qui oublie d'appeler `close()`. Dans la colonne Recv-Q, le 1 de CLOSE-WAIT compte le FIN reçu, qui occupe un numéro de séquence et que le programme n'a pas encore lu.
+    consigne: "Ces lignes viennent de `ss -tan`, lancé sur b1 puis sur a1 dans de vrais namespaces. Pour chaque ligne, dis si c'est la machine où ss tourne (le côté local) qui a fermé la connexion la première, ou le pair."
+    champs:
+      - id: l1
+        libelle: "Sur b1 : CLOSE-WAIT 1 0 10.2.0.10:80 10.1.0.10:51234"
+        question: libre
+        saisie: choix
+        choix: &cote
+          - {valeur: cote-local, libelle: "le côté local (Local Address) a fermé le premier"}
+          - {valeur: cote-pair, libelle: "le pair (Peer Address) a fermé le premier"}
+      - {id: l2, libelle: "Sur b1 : TIME-WAIT 0 0 10.2.0.10:80 10.1.0.10:51240", question: libre, saisie: choix, choix: *cote}
+      - {id: l3, libelle: "Sur a1 : FIN-WAIT-2 0 0 10.1.0.10:51234 10.2.0.10:80", question: libre, saisie: choix, choix: *cote}
+    indices:
+      '*':
+        - "Chaque état de fermeture n'existe que d'un seul côté de la connexion : celui qui a envoyé le premier FIN, ou celui qui l'a reçu."
+        - "Les états dont le nom contient WAIT ne se lisent pas tous pareil : demande-toi, pour la ligne en rouge, si cette socket attend un segment du pair ou une action de son propre programme."
+        - "Pour atteindre l'état de la ligne en rouge, la socket locale a-t-elle dû envoyer un FIN avant d'en recevoir un, ou l'inverse ?"
+    solution: {l1: cote-pair, l2: cote-local, l3: cote-local}
+    erreurs_typiques:
+      - {nom: "CLOSE-WAIT pris pour une fermeture locale", reponse: {l1: cote-local}, code: REPONSE_FAUSSE, champ: l1}
+      - {nom: "TIME-WAIT attribué au pair", reponse: {l2: cote-pair}, code: REPONSE_FAUSSE, champ: l2}
+      - {nom: "FIN-WAIT-2 attribué au pair", reponse: {l3: cote-pair}, code: REPONSE_FAUSSE, champ: l3}
+
+  - id: debit-fenetre
+    titre: "Débit et fenêtre"
+    type: calcul
+    types_erreur: [calcul-bits]
+    concept: |
+      TCP n'envoie pas plus de données non accusées que la fenêtre annoncée par le récepteur. Une fois la fenêtre pleine, l'émetteur attend les accusés de réception, qui reviennent au bout d'un aller-retour (RTT). Il envoie donc au plus une fenêtre par aller-retour, d'où le débit maximal : débit = fenêtre ÷ RTT.
+
+      Les unités font l'essentiel des erreurs. La fenêtre se compte en octets, le RTT en millisecondes, et les débits de liens en bits par seconde. Un octet vaut huit bits, et une milliseconde vaut un millième de seconde. Dans l'autre sens, la fenêtre nécessaire pour remplir un lien vaut débit × RTT : c'est le produit débit-délai.
+
+      Sans l'option d'échelle de fenêtre (RFC 7323), le champ fenêtre de l'en-tête TCP tient sur 16 bits et plafonne à 65 535 octets.
+    consigne: "Un lien a un RTT de 100 ms. Calcule le débit maximal, en octets par seconde, d'une connexion dont la fenêtre fait 65 536 octets (64 Kio, ce qui suppose déjà l'échelle de fenêtre) ; puis la fenêtre, en octets, qu'il faudrait pour atteindre 1 Gbit/s (10⁹ bits par seconde)."
+    champs:
+      - {id: debit, libelle: "Débit maximal (octets par seconde, en chiffres sans espace)", question: libre, saisie: nombre}
+      - {id: fenetre, libelle: "Fenêtre pour 1 Gbit/s (octets, en chiffres sans espace)", question: libre, saisie: nombre}
+    indices:
+      '*':
+        - "Repère d'abord l'unité de chaque donnée de l'énoncé et celle de la réponse demandée : le champ en rouge en mélange probablement deux."
+        - "Le débit maximal est une fenêtre envoyée par aller-retour, et la fenêtre nécessaire est le débit multiplié par l'aller-retour : convertis tout en secondes et dans une seule unité de quantité avant de calculer."
+        - "Ton résultat est-il en bits ou en octets, et as-tu divisé ou multiplié par le RTT exprimé en secondes, ou en millisecondes ?"
+    solution: {debit: "655360", fenetre: "12500000"}
+    erreurs_typiques:
+      - {nom: "débit donné en bits", reponse: {debit: "5242880"}, code: REPONSE_FAUSSE, champ: debit}
+      - {nom: "RTT laissé en millisecondes", reponse: {debit: "655"}, code: REPONSE_FAUSSE, champ: debit}
+      - {nom: "fenêtre oubliée en bits", reponse: {fenetre: "100000000"}, code: REPONSE_FAUSSE, champ: fenetre}

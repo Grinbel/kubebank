@@ -1,0 +1,163 @@
+id: sortie-internet-cloud
+titre: "Une instance privée dans un VPC qui sort sur Internet"
+resume: "Dans un VPC AWS, une instance sans adresse publique (sous-réseau privé) télécharge une page sur Internet : son groupe de sécurité laisse sortir, la NACL du sous-réseau aussi, la table de routage privée envoie 0.0.0.0/0 vers la NAT Gateway, qui traduit la source vers sa propre adresse privée ; la table du sous-réseau public envoie vers l'Internet Gateway, qui la traduit vers l'Elastic IP. Chaque objet a son équivalent Linux, celui des autres chaînes du labo."
+verifie: "docs ; 2026-12-04, contre la documentation AWS : Amazon VPC User Guide (NAT gateways, Troubleshoot NAT gateways, Control subnet traffic with network ACLs, Custom network ACLs : Ephemeral ports, Network ACL rules) et AWS CLI Command Reference (ec2 describe-route-tables, describe-nat-gateways). Les identifiants (vpc-, subnet-, nat-, igw-, sg-, acl-) et les adresses sont des exemples. Non rejoué sur un compte AWS : les sorties décrites sont celles de la documentation."
+colonnes:
+  - {id: instance, titre: "Instance", sous_titre: "sous-réseau privé 10.0.2.0/24"}
+  - {id: sg, titre: "Groupe de sécurité", sous_titre: "à l'interface, avec état"}
+  - {id: nacl, titre: "NACL", sous_titre: "à la frontière du sous-réseau, sans état"}
+  - {id: rt_privee, titre: "Table de routage privée", sous_titre: "associée au sous-réseau privé"}
+  - {id: natgw, titre: "NAT Gateway", sous_titre: "sous-réseau public 10.0.1.0/24"}
+  - {id: rt_publique, titre: "Table de routage publique", sous_titre: "associée au sous-réseau public"}
+  - {id: igw, titre: "Internet Gateway", sous_titre: "attachée au VPC"}
+  - {id: internet, titre: "Internet", sous_titre: "le serveur visé"}
+noeuds:
+  - id: inst
+    col: instance
+    type: source
+    titre: "Instance 10.0.2.15"
+    sous: "pas d'adresse publique ; curl https://example.com"
+    lignes:
+      - {k: "port source", v: "éphémère, 32768-60999 sur un noyau Linux récent"}
+      - {k: "équivalent", v: "sb-a1 du labo, adresse privée 10.1.0.10"}
+    voir: "aws ec2 describe-instances --instance-ids i-0123456789abcdef0 --query 'Reservations[].Instances[].[PrivateIpAddress,PublicIpAddress,SubnetId]'"
+    voir_options:
+      - {o: "--instance-ids", d: "l'instance à décrire"}
+      - {o: "--query", d: "expression JMESPath qui ne garde que l'adresse privée, l'adresse publique (vide ici) et le sous-réseau"}
+  - id: secgroup
+    col: sg
+    type: config
+    titre: "Groupe de sécurité de l'instance"
+    sous: "règles d'autorisation seulement, avec état"
+    lignes:
+      - {k: "sortant", v: "par défaut : tout le trafic vers 0.0.0.0/0"}
+      - {k: "retour", v: "les réponses sont admises sans règle entrante"}
+      - {k: "équivalent", v: "nft avec « ct state established,related accept » sur l'hôte"}
+    voir: "aws ec2 describe-security-groups --group-ids sg-0123456789abcdef0 --query 'SecurityGroups[].IpPermissionsEgress'"
+    voir_options:
+      - {o: "--group-ids", d: "le groupe de sécurité à décrire"}
+      - {o: "--query 'SecurityGroups[].IpPermissionsEgress'", d: "n'affiche que les règles sortantes"}
+  - id: acl
+    col: nacl
+    type: config
+    titre: "NACL des sous-réseaux"
+    sous: "règles numérotées, la plus petite d'abord, sans état"
+    lignes:
+      - {k: "sortie", v: "TCP 443 vers 0.0.0.0/0 ALLOW"}
+      - {k: "retour", v: "il faut une règle entrante pour les ports éphémères"}
+      - {k: "défaut", v: "règle * : DENY si rien ne correspond"}
+      - {k: "équivalent", v: "nft sans conntrack : chaque sens se déclare"}
+    voir: "aws ec2 describe-network-acls --filters Name=association.subnet-id,Values=subnet-0aaaaaaaaaaaaaaaa"
+    voir_options:
+      - {o: "--filters Name=association.subnet-id,Values=…", d: "ne montre que la NACL associée à ce sous-réseau"}
+  - id: rtpriv
+    col: rt_privee
+    type: config
+    titre: "Table de routage du sous-réseau privé"
+    sous: "0.0.0.0/0 → nat-…"
+    lignes:
+      - {k: "local", v: "10.0.0.0/16 local"}
+      - {k: "défaut", v: "0.0.0.0/0 NatGatewayId nat-0123456789abcdef0, State active"}
+      - {k: "équivalent", v: "route par défaut de sb-r1 vers la passerelle sb-gw"}
+    voir: "aws ec2 describe-route-tables --filters Name=association.subnet-id,Values=subnet-0aaaaaaaaaaaaaaaa"
+    voir_options:
+      - {o: "--filters Name=association.subnet-id,Values=…", d: "la table associée explicitement à ce sous-réseau ; sans association explicite, le sous-réseau suit la table principale (filtre association.main=true)"}
+  - id: nat
+    col: natgw
+    type: acteur
+    titre: "NAT Gateway publique"
+    sous: "source 10.0.2.15 → 10.0.1.211 (son adresse privée)"
+    lignes:
+      - {k: "Elastic IP", v: "associée à la création (ex. 203.0.113.25)"}
+      - {k: "état", v: "State available"}
+      - {k: "ports", v: "1024-65535 ; jusqu'à 55 000 connexions simultanées par adresse et destination"}
+      - {k: "inactivité", v: "connexion coupée après 350 s sans trafic"}
+      - {k: "équivalent", v: "sb-gw et sa règle masquerade + conntrack"}
+    voir: "aws ec2 describe-nat-gateways --nat-gateway-ids nat-0123456789abcdef0 --query 'NatGateways[].[State,SubnetId,NatGatewayAddresses]'"
+    voir_options:
+      - {o: "--nat-gateway-ids", d: "la NAT Gateway à décrire"}
+      - {o: "--query", d: "garde l'état (available), le sous-réseau où elle vit et ses adresses PrivateIp et PublicIp"}
+  - id: rtpub
+    col: rt_publique
+    type: config
+    titre: "Table de routage du sous-réseau public"
+    sous: "0.0.0.0/0 → igw-…"
+    lignes:
+      - {k: "défaut", v: "0.0.0.0/0 GatewayId igw-0123456789abcdef0, State active"}
+      - {k: "sens", v: "c'est cette route qui rend le sous-réseau « public »"}
+    voir: "aws ec2 describe-route-tables --filters Name=association.subnet-id,Values=subnet-0bbbbbbbbbbbbbbbb"
+    voir_options:
+      - {o: "Values=subnet-0bbb…", d: "le sous-réseau public, celui de la NAT Gateway"}
+  - id: gw
+    col: igw
+    type: acteur
+    titre: "Internet Gateway"
+    sous: "10.0.1.211 → Elastic IP 203.0.113.25"
+    lignes:
+      - {k: "rôle", v: "traduction un pour un entre adresse privée et adresse publique"}
+      - {k: "équivalent", v: "la sortie vers sb-inet, route par défaut d'un routeur de bordure"}
+    voir: "aws ec2 describe-internet-gateways --filters Name=attachment.vpc-id,Values=vpc-0123456789abcdef0"
+    voir_options:
+      - {o: "--filters Name=attachment.vpc-id,Values=…", d: "l'Internet Gateway attachée à ce VPC (Attachments State available)"}
+  - id: serveur
+    col: internet
+    type: externe
+    titre: "Serveur sur Internet"
+    sous: "voit la source 203.0.113.25"
+    lignes:
+      - {k: "retour", v: "vers 203.0.113.25 : IGW puis NAT Gateway retraduisent jusqu'à 10.0.2.15"}
+liens:
+  - {de: inst, a: secgroup, type: envoie, etape: 1, label: "SYN vers 443", recit: "L'instance ouvre une connexion TCP vers le port 443. Le groupe de sécurité, appliqué à son interface, autorise la sortie ; comme il a un état, la réponse sera admise sans règle entrante."}
+  - {de: secgroup, a: acl, type: envoie, etape: 2, label: "quitte le sous-réseau", recit: "En quittant le sous-réseau privé, le paquet passe la NACL. Elle n'a pas d'état : la sortie vers 443 doit être autorisée, et le retour vers le port éphémère de l'instance devra l'être aussi, dans les règles entrantes."}
+  - {de: acl, a: rtpriv, type: lit, etape: 3, label: "0.0.0.0/0 ?", recit: "Le routeur du VPC consulte la table associée au sous-réseau privé : la destination n'est pas dans 10.0.0.0/16, la route 0.0.0.0/0 désigne la NAT Gateway."}
+  - {de: rtpriv, a: nat, type: envoie, etape: 4, label: "vers nat-…", recit: "La NAT Gateway remplace la source 10.0.2.15 par sa propre adresse privée (10.0.1.211) et note la traduction, comme le masquerade de sb-gw dans conntrack."}
+  - {de: nat, a: rtpub, type: lit, etape: 5, label: "0.0.0.0/0 ?", recit: "La NAT Gateway vit dans le sous-réseau public : c'est la table de ce sous-réseau qui s'applique à ce qu'elle émet, et sa route 0.0.0.0/0 désigne l'Internet Gateway."}
+  - {de: rtpub, a: gw, type: envoie, etape: 6, label: "vers igw-…", recit: "L'Internet Gateway traduit l'adresse privée de la NAT Gateway en l'Elastic IP qui lui est associée. Sans Elastic IP ni Internet Gateway, rien ne sortirait du VPC."}
+  - {de: gw, a: serveur, type: envoie, etape: 7, label: "source 203.0.113.25", recit: "Le serveur voit une connexion venue de 203.0.113.25 et répond à cette adresse."}
+  - {de: serveur, a: nat, type: repond, etape: 8, label: "réponse retraduite", recit: "Au retour, l'Internet Gateway rend la destination 10.0.1.211, la NAT Gateway la rend à 10.0.2.15 grâce à sa table de traductions. La réponse franchit la NACL entrante (ports éphémères) puis le groupe de sécurité, qui la reconnaît."}
+pannes:
+  - id: route-defaut-absente
+    titre: "La table privée n'a pas de route 0.0.0.0/0 vers la NAT Gateway"
+    casse: ["noeud:rtpriv"]
+    aval: ["lien:rtpriv>nat", "lien:nat>rtpub", "lien:rtpub>gw", "lien:gw>serveur", "lien:serveur>nat"]
+    symptome: "Depuis l'instance, curl attend puis échoue : « curl: (28) Failed to connect to example.com port 443 after … ms: Timeout was reached »."
+    diagnostic: "aws ec2 describe-route-tables --filters Name=association.subnet-id,Values=subnet-0aaaaaaaaaaaaaaaa --query 'RouteTables[].Routes'"
+    diagnostic_options:
+      - {o: "--filters Name=association.subnet-id,Values=…", d: "la table du sous-réseau privé ; une réponse vide signifie qu'il suit la table principale, à examiner à son tour"}
+      - {o: "--query 'RouteTables[].Routes'", d: "n'affiche que les routes : on cherche 0.0.0.0/0 avec NatGatewayId et State active ; « blackhole » signale une cible disparue"}
+    explication: "Sans route par défaut (ou avec une route en blackhole vers une NAT Gateway supprimée), le VPC ne sait pas où envoyer une destination hors de 10.0.0.0/16. C'est le pendant de sb-a1 sans passerelle. Autre piège listé par AWS : une route plus précise qui détourne une partie d'Internet vers un autre équipement."
+  - id: natgw-sous-reseau-prive
+    titre: "La NAT Gateway est dans un sous-réseau privé"
+    casse: ["noeud:rtpub"]
+    aval: ["lien:rtpub>gw", "lien:gw>serveur", "lien:serveur>nat"]
+    symptome: "La route 0.0.0.0/0 → nat-… est active et la NAT Gateway est « available », mais curl expire toujours (« Timeout was reached »)."
+    diagnostic: "aws ec2 describe-nat-gateways --nat-gateway-ids nat-0123456789abcdef0 --query 'NatGateways[].SubnetId'\naws ec2 describe-route-tables --filters Name=association.subnet-id,Values=subnet-0bbbbbbbbbbbbbbbb --query 'RouteTables[].Routes'"
+    diagnostic_options:
+      - {o: "--query 'NatGateways[].SubnetId'", d: "le sous-réseau où la NAT Gateway a été créée"}
+      - {o: "Values=subnet-0bbb…", d: "la table de ce sous-réseau-là : elle doit contenir 0.0.0.0/0 → igw-…"}
+    explication: "La documentation AWS est explicite : la NAT Gateway doit être dans un sous-réseau public, dont la table envoie le trafic Internet vers l'Internet Gateway. Créée dans un sous-réseau privé, elle traduit bien, mais ce qu'elle émet suit une table sans route vers l'IGW (ou qui la renvoie vers elle-même). Il faut la recréer dans le sous-réseau public ; une NAT Gateway ne se déplace pas."
+  - id: nacl-sans-ephemeres
+    titre: "La NACL n'autorise pas le retour vers les ports éphémères"
+    casse: ["lien:serveur>nat"]
+    symptome: "Le SYN part, la NAT Gateway et l'Internet Gateway fonctionnent, mais curl expire : « Timeout was reached ». Le groupe de sécurité est pourtant ouvert."
+    diagnostic: "aws ec2 describe-network-acls --filters Name=association.subnet-id,Values=subnet-0aaaaaaaaaaaaaaaa --query 'NetworkAcls[].Entries'"
+    diagnostic_options:
+      - {o: "--query 'NetworkAcls[].Entries'", d: "affiche les règles ; Egress false = entrantes, true = sortantes ; RuleNumber, Protocol, PortRange, CidrBlock, RuleAction"}
+    explication: "La NACL n'a pas d'état : la réponse du serveur, adressée au port éphémère de l'instance (32768-60999 sous Linux), est une nouvelle entrée à autoriser. Côté sous-réseau public, la NAT Gateway utilise les ports 1024-65535. Sans règle ALLOW entrante couvrant ces ports, la règle * finale jette la réponse. AWS conseille d'ouvrir 1024-65535 en entrée et de placer d'éventuels DENY avant. Les journaux de flux VPC (flow logs) montrent ces rejets."
+  - id: sg-sortant-restreint
+    titre: "Le groupe de sécurité ne laisse pas sortir"
+    casse: ["lien:inst>secgroup"]
+    aval: ["lien:secgroup>acl", "lien:acl>rtpriv", "lien:rtpriv>nat", "lien:nat>rtpub", "lien:rtpub>gw", "lien:gw>serveur", "lien:serveur>nat"]
+    symptome: "curl expire (« Timeout was reached ») ; ping vers Internet échoue aussi, alors que les routes et la NAT Gateway sont correctes."
+    diagnostic: "aws ec2 describe-security-groups --group-ids sg-0123456789abcdef0 --query 'SecurityGroups[].IpPermissionsEgress'"
+    diagnostic_options:
+      - {o: "--query 'SecurityGroups[].IpPermissionsEgress'", d: "règles sortantes ; la règle par défaut est IpProtocol \"-1\" (tout) vers 0.0.0.0/0 : si elle a été remplacée, vérifier que TCP 443 (et ICMP pour ping) y figurent"}
+    explication: "Un groupe de sécurité ne contient que des autorisations : ce qui n'est pas permis en sortie ne part pas. La règle sortante par défaut autorise tout ; on la remplace souvent par des règles étroites et l'on oublie un port. AWS rappelle que ping exige aussi ICMP sortant."
+  - id: inactivite-350s
+    titre: "Connexion inactive coupée au bout de 350 secondes"
+    casse: ["noeud:nat"]
+    symptome: "Une connexion longue (base de données, tunnel SSH) marche, puis, après plus de 350 s sans trafic, l'application reçoit « Connection reset by peer »."
+    diagnostic: "sysctl net.ipv4.tcp_keepalive_time"
+    diagnostic_options:
+      - {o: "net.ipv4.tcp_keepalive_time", d: "délai d'inactivité, en secondes, avant que Linux envoie la première sonde keepalive (7200 par défaut, bien plus que 350)"}
+    explication: "D'après la documentation AWS, une connexion inactive 350 s ou plus expire dans la NAT Gateway, qui répond ensuite par un RST (pas un FIN) à l'instance qui tente de la reprendre. On garde la connexion active, par exemple avec TCP keepalive en dessous de 350 s (option de l'application ou réglage tcp_keepalive_time)."

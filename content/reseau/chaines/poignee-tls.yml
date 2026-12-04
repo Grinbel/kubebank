@@ -1,0 +1,168 @@
+id: poignee-tls
+titre: "HTTPS : DNS, TCP, TLS 1.3 puis HTTP"
+resume: "curl sur sb-a1 ouvre https://web.lab.test/ servi par sb-b1 : le nom donne 10.2.0.10, une connexion TCP s'ouvre sur le port 443, puis la poignée de main TLS 1.3 (ClientHello avec SNI, ALPN et key_share ; ServerHello ; certificat chiffré ; vérification de la chaîne contre l'autorité de confiance ; Finished) et enfin la requête HTTP, chiffrée. Le serveur de test est openssl s_server (lancé avec -alpn http/1.1 : sans cette option il ne choisit aucun protocole et curl affiche « ALPN: server did not agree on a protocol. Uses default. »), avec une autorité racine et une intermédiaire créées pour le labo."
+verifie: "2026-12-04 ; rejoué dans une copie du labo lab/reseau (netns, noyau Linux 6.8, OpenSSL 3.0.13 en client et en serveur, curl 8.5.0, dig) avec une PKI de test (racine, intermédiaire, certificats valide et expiré pour web.lab.test) : sorties de curl -v, openssl s_client et messages d'erreur recopiés tels quels ; RFC 8446 (TLS 1.3), RFC 6066 §3 (SNI), RFC 7301 (ALPN), RFC 5280 (chemin de certification), man openssl-s_client(1), openssl-s_server(1), curl(1)."
+colonnes:
+  - {id: dns, titre: "DNS", sous_titre: "web.lab.test → adresse"}
+  - {id: tcp, titre: "TCP", sous_titre: "10.2.0.10:443"}
+  - {id: hello, titre: "ClientHello", sous_titre: "en clair"}
+  - {id: serveur, titre: "ServerHello et certificat", sous_titre: "chiffré dès après ServerHello"}
+  - {id: verif, titre: "Vérification", sous_titre: "chez le client"}
+  - {id: http, titre: "HTTP", sous_titre: "dans le tunnel TLS"}
+noeuds:
+  - id: resolution
+    col: dns
+    type: geste
+    titre: "Résolution de web.lab.test"
+    sous: "dnsmasq de sb-dns : 10.2.0.10"
+    lignes:
+      - {k: "réponse", v: "web.lab.test. 0 IN A 10.2.0.10"}
+      - {k: "voir aussi", v: "la chaîne « Du nom au paquet »"}
+    voir: "sudo ip netns exec sb-a1 dig @10.2.0.53 web.lab.test +short"
+    voir_options:
+      - {o: "@10.2.0.53", d: "interroge directement le serveur DNS du labo"}
+      - {o: "+short", d: "n'affiche que la réponse : 10.2.0.10"}
+  - id: tcp443
+    col: tcp
+    type: geste
+    titre: "Connexion TCP vers le port 443"
+    sous: "SYN, SYN-ACK, ACK"
+    lignes:
+      - {k: "curl -v", v: "* Connected to web.lab.test (10.2.0.10) port 443"}
+      - {k: "voir aussi", v: "la chaîne « Une connexion TCP »"}
+  - id: clienthello
+    col: hello
+    type: paquet
+    titre: "ClientHello"
+    sous: "TLSv1.3 (OUT), TLS handshake, Client hello (1)"
+    lignes:
+      - {k: "SNI", v: "server_name = web.lab.test : quel site, en clair"}
+      - {k: "ALPN", v: "curl offers h2,http/1.1"}
+      - {k: "key_share", v: "part publique X25519 du client"}
+      - {k: "versions", v: "supported_versions : TLS 1.3, 1.2"}
+    voir: "sudo ip netns exec sb-a1 curl -v --cacert ca.pem --resolve web.lab.test:443:10.2.0.10 -o /dev/null https://web.lab.test/"
+    voir_options:
+      - {o: "-v", d: "verbeux : affiche la connexion, chaque message TLS et le résultat de la vérification"}
+      - {o: "--cacert ca.pem", d: "fait confiance à l'autorité racine du labo (fichier PEM), en plus du magasin système"}
+      - {o: "--resolve web.lab.test:443:10.2.0.10", d: "impose l'adresse de ce nom pour ce port, sans requête DNS : le nom reste envoyé dans le SNI et vérifié dans le certificat"}
+      - {o: "-o /dev/null", d: "jette le corps de la page"}
+  - id: serverhello
+    col: serveur
+    type: paquet
+    titre: "ServerHello"
+    sous: "TLSv1.3 (IN), TLS handshake, Server hello (2)"
+    lignes:
+      - {k: "choisit", v: "TLS 1.3, TLS_AES_256_GCM_SHA384, X25519"}
+      - {k: "key_share", v: "part publique du serveur : les deux côtés calculent les clés"}
+      - {k: "ensuite", v: "tout est chiffré"}
+  - id: certificat
+    col: serveur
+    type: objet
+    titre: "Certificate, CertificateVerify, Finished"
+    sous: "Encrypted Extensions (8), Certificate (11), CERT verify (15), Finished (20)"
+    lignes:
+      - {k: "0", v: "s:CN = web.lab.test, i:CN = Lab Intermediate CA"}
+      - {k: "1", v: "s:CN = Lab Intermediate CA, i:CN = Lab Root CA"}
+      - {k: "ALPN", v: "server accepted http/1.1 (dans Encrypted Extensions)"}
+      - {k: "CertificateVerify", v: "signature de l'échange avec la clé privée du certificat"}
+    voir: "sudo ip netns exec sb-a1 openssl s_client -connect 10.2.0.10:443 -servername web.lab.test -verify_hostname web.lab.test -CAfile ca.pem </dev/null"
+    voir_options:
+      - {o: "-connect 10.2.0.10:443", d: "adresse et port du serveur TLS"}
+      - {o: "-servername web.lab.test", d: "nom envoyé dans le SNI"}
+      - {o: "-verify_hostname web.lab.test", d: "vérifie aussi que ce nom figure dans le certificat (s_client ne le fait pas sans cette option)"}
+      - {o: "-CAfile ca.pem", d: "autorité de confiance à utiliser pour la vérification"}
+      - {o: "</dev/null", d: "n'envoie rien et termine dès la poignée de main faite ; on lit « Certificate chain » et « Verify return code: 0 (ok) »"}
+  - id: magasin
+    col: verif
+    type: config
+    titre: "Magasin de confiance du client"
+    sous: "CAfile ca.pem, CApath /etc/ssl/certs"
+    lignes:
+      - {k: "contient", v: "la racine Lab Root CA, jamais envoyée par le serveur"}
+  - id: verification
+    col: verif
+    type: geste
+    titre: "Vérification du certificat"
+    sous: "chaîne, dates, nom, signature"
+    lignes:
+      - {k: "chaîne", v: "web.lab.test → Lab Intermediate CA → Lab Root CA (de confiance)"}
+      - {k: "dates", v: "start date: Dec  3 … 2026 GMT, expire date: Mar  4 … 2027 GMT"}
+      - {k: "nom", v: "subjectAltName: host \"web.lab.test\" matched cert's \"web.lab.test\""}
+      - {k: "verdict", v: "SSL certificate verify ok."}
+  - id: finished
+    col: verif
+    type: geste
+    titre: "Finished du client"
+    sous: "TLSv1.3 (OUT), TLS handshake, Finished (20)"
+    lignes:
+      - {k: "résultat", v: "SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519 / RSASSA-PSS"}
+      - {k: "aller-retour", v: "un seul avant de pouvoir envoyer la requête"}
+  - id: requete
+    col: http
+    type: acteur
+    titre: "Requête HTTP chiffrée"
+    sous: "GET / HTTP/1.1, Host: web.lab.test"
+    lignes:
+      - {k: "réponse", v: "200 (s_server -www renvoie une page d'état)"}
+liens:
+  - {de: resolution, a: tcp443, type: declenche, etape: 1, label: "10.2.0.10", recit: "Le nom web.lab.test se résout en 10.2.0.10 (dans la commande, --resolve fixe cette réponse ; dig montre ce que répond le DNS du labo). curl ouvre alors une connexion TCP vers le port 443."}
+  - {de: tcp443, a: clienthello, type: envoie, etape: 2, label: "ClientHello", recit: "Premier message TLS, en clair : le client annonce les versions et suites qu'il accepte, le nom du site voulu (SNI), les protocoles applicatifs (ALPN : h2, http/1.1) et directement sa part d'échange de clés (key_share)."}
+  - {de: clienthello, a: serverhello, type: repond, etape: 3, label: "ServerHello", recit: "Le serveur choisit TLS 1.3, une suite et un groupe, et renvoie sa propre part de clé. Les deux côtés ont maintenant un secret commun : tout ce qui suit est chiffré, certificat compris."}
+  - {de: serverhello, a: certificat, type: envoie, etape: 4, label: "chiffré", recit: "Le serveur envoie ses extensions (dont l'ALPN choisi), son certificat avec l'intermédiaire, une signature prouvant qu'il détient la clé privée (CertificateVerify), et son Finished."}
+  - {de: certificat, a: verification, type: envoie, etape: 5, label: "chaîne à vérifier", recit: "Le client remonte la chaîne : le certificat de web.lab.test est signé par l'intermédiaire, lui-même signé par la racine. Il contrôle les dates de validité et que le nom demandé figure dans le subjectAltName."}
+  - {de: magasin, a: verification, type: lit, etape: 5, label: "racine de confiance", recit: "La chaîne doit aboutir à une racine présente dans le magasin du client. Le serveur n'envoie jamais la racine : c'est la confiance du client qui la fournit."}
+  - {de: verification, a: finished, type: declenche, etape: 6, label: "verify ok", recit: "Vérification réussie : le client envoie son Finished. La poignée de main TLS 1.3 n'a coûté qu'un aller-retour."}
+  - {de: finished, a: requete, type: declenche, etape: 7, label: "HTTP dans TLS", recit: "La requête HTTP part enfin, chiffrée, dans le protocole négocié par ALPN. Un observateur du réseau a vu le nom (SNI) et l'adresse, pas l'URL ni le contenu."}
+pannes:
+  - id: nom-absent-san
+    titre: "Le nom demandé n'est pas dans le certificat"
+    casse: ["noeud:verification"]
+    aval: ["lien:verification>finished", "lien:finished>requete"]
+    symptome: "curl : « curl: (60) SSL: no alternative certificate subject name matches target host name 'autre.lab.test' ». s_client : « Verify return code: 62 (hostname mismatch) »."
+    diagnostic: "sudo ip netns exec sb-a1 openssl s_client -connect 10.2.0.10:443 -servername autre.lab.test -verify_hostname autre.lab.test -CAfile ca.pem </dev/null\nopenssl x509 -in web.pem -noout -ext subjectAltName"
+    diagnostic_options:
+      - {o: "-verify_hostname autre.lab.test", d: "contrôle le nom demandé contre le certificat reçu"}
+      - {o: "x509 -in web.pem -noout", d: "lit le certificat sans le réimprimer en PEM"}
+      - {o: "-ext subjectAltName", d: "affiche seulement les noms couverts : DNS:web.lab.test, DNS:www.lab.test"}
+    explication: "Le client compare le nom qu'il a demandé aux noms du subjectAltName (le CN n'est plus consulté quand un SAN existe). autre.lab.test n'y figure pas : refus. Il faut ajouter le nom au certificat, ou appeler le service par un nom couvert."
+  - id: intermediaire-manquant
+    titre: "Le serveur n'envoie pas le certificat intermédiaire"
+    casse: ["lien:certificat>verification"]
+    aval: ["lien:verification>finished", "lien:finished>requete"]
+    symptome: "curl : « curl: (60) SSL certificate problem: unable to get local issuer certificate ». s_client : « Verify return code: 21 (unable to verify the first certificate) »."
+    diagnostic: "sudo ip netns exec sb-a1 openssl s_client -connect 10.2.0.10:443 -servername web.lab.test -CAfile ca.pem -showcerts </dev/null"
+    diagnostic_options:
+      - {o: "-showcerts", d: "affiche tous les certificats envoyés par le serveur ; ici un seul, celui de web.lab.test"}
+      - {o: "-CAfile ca.pem", d: "la racine est bien connue du client : seul le maillon du milieu manque"}
+    explication: "Le serveur doit envoyer son certificat et les intermédiaires (s_server -cert_chain, ou un fichier « fullchain » côté nginx). Sans l'intermédiaire, le client ne relie pas le certificat à sa racine. Certains navigateurs complètent la chaîne d'eux-mêmes, ce qui masque l'erreur ; curl et les clients d'API, non."
+  - id: certificat-expire
+    titre: "Le certificat a expiré"
+    casse: ["noeud:certificat"]
+    aval: ["lien:certificat>verification", "lien:verification>finished", "lien:finished>requete"]
+    symptome: "curl : « curl: (60) SSL certificate problem: certificate has expired ». s_client : « Verify return code: 10 (certificate has expired) »."
+    diagnostic: "sudo ip netns exec sb-a1 sh -c 'openssl s_client -connect 10.2.0.10:443 -servername web.lab.test </dev/null 2>/dev/null | openssl x509 -noout -dates'"
+    diagnostic_options:
+      - {o: "sh -c '…'", d: "exécute le tube entier dans le netns sb-a1"}
+      - {o: "2>/dev/null", d: "masque les messages de s_client pour ne garder que le certificat"}
+      - {o: "x509 -noout -dates", d: "lit le certificat reçu et affiche notBefore et notAfter"}
+    explication: "La date courante du client est après notAfter. Le remède est de renouveler le certificat ; une surveillance de la date d'expiration évite la surprise."
+  - id: horloge-client
+    titre: "L'horloge du client est fausse"
+    casse: ["noeud:verification"]
+    aval: ["lien:verification>finished", "lien:finished>requete"]
+    symptome: "Avec un client qui se croit le 1er janvier 2020 : « verify error:num=9:certificate is not yet valid » puis « Verify return code: 9 (certificate is not yet valid) ». Le certificat est pourtant valide."
+    diagnostic: "sudo ip netns exec sb-a1 openssl s_client -connect 10.2.0.10:443 -servername web.lab.test -CAfile ca.pem -attime 1577836800 </dev/null\ntimedatectl"
+    diagnostic_options:
+      - {o: "-attime 1577836800", d: "vérifie comme si l'on était à cette date (secondes depuis 1970 : 2020-01-01 00:00 UTC) ; simule une horloge fausse"}
+      - {o: "timedatectl", d: "affiche l'heure locale, l'heure UTC et l'état de la synchronisation NTP de la machine"}
+    explication: "La validité d'un certificat se juge avec l'horloge du client. En retard, il voit un certificat « pas encore valide » ; en avance, « expiré ». Le serveur n'y est pour rien : il faut remettre l'horloge à l'heure (NTP)."
+  - id: version-refusee
+    titre: "Aucune version TLS commune"
+    casse: ["lien:clienthello>serverhello"]
+    aval: ["lien:serverhello>certificat", "lien:certificat>verification", "lien:verification>finished", "lien:finished>requete"]
+    symptome: "Serveur limité à TLS 1.3, client limité à TLS 1.2 : « curl: (35) OpenSSL/3.0.13: error:0A00042E:SSL routines::tlsv1 alert protocol version »."
+    diagnostic: "sudo ip netns exec sb-a1 openssl s_client -connect 10.2.0.10:443 -servername web.lab.test -tls1_2 </dev/null\nsudo ip netns exec sb-a1 openssl s_client -connect 10.2.0.10:443 -servername web.lab.test -tls1_3 </dev/null"
+    diagnostic_options:
+      - {o: "-tls1_2", d: "n'accepte que TLS 1.2 ; ici « tlsv1 alert protocol version … SSL alert number 70 » et « Cipher is (NONE) »"}
+      - {o: "-tls1_3", d: "n'accepte que TLS 1.3 ; la poignée de main réussit, ce qui désigne la version comme cause"}
+    explication: "Le serveur n'a trouvé dans le ClientHello aucune version qu'il accepte : il répond par l'alerte protocol_version (numéro 70) au lieu d'un ServerHello. On essaie chaque version séparément avec s_client pour savoir laquelle le serveur parle, puis on aligne la configuration du plus ancien des deux."

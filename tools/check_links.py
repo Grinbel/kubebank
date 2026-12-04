@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contrôle de tous les liens marqués #link dans content/.
+"""Contrôle de tous les liens marqués #link dans content/ (tous les domaines).
 
   python3 tools/check_links.py            contrôle tout et écrit verification/liens.json
   python3 tools/check_links.py --list     affiche seulement les URL trouvées, une par ligne

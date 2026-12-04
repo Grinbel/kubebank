@@ -1,0 +1,17 @@
+<header class="ch-head">
+  <p class="eyebrow">{{ dom.titre }} · schémas en chaîne</p>
+  <h1>Chaînes</h1>
+  <p class="lead">Une chaîne montre, de gauche à droite dans l'ordre du temps, qui alimente quoi : les acteurs, les fichiers qu'ils lisent, les paquets qu'ils envoient. Clique un élément pour isoler sa chaîne, lis-la pas à pas, puis passe en mode panne pour voir ce qui casse en aval.</p>
+</header>
+<ul class="chain-cards">
+{% for c in chaines %}
+  <li class="chain-card">
+    <a href="{{ url(c.page) }}">
+      <span class="cc-strip" aria-hidden="true">{% for col in c.colonnes %}<span>{{ col }}</span>{% endfor %}</span>
+      <span class="cc-title">{{ c.titre_html }}</span>
+      <span class="cc-resume">{{ c.resume }}</span>
+      <span class="meta"><span>{{ c.nnoeuds }} éléments</span><span>{{ c.nliens }} liens</span>{% if c.netapes %}<span>{{ c.netapes }} étapes</span>{% endif %}{% if c.npannes %}<span>{{ c.npannes }} pannes à explorer</span>{% endif %}</span>
+    </a>
+  </li>
+{% endfor %}
+</ul>

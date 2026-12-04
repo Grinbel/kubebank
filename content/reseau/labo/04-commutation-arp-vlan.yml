@@ -1,0 +1,379 @@
+id: commutation-arp-vlan
+numero: 4
+titre: "Commutation, ARP et VLAN"
+resume: "Suivre l'apprentissage d'un commutateur, prédire les requêtes ARP, corriger un masque, isoler des VLAN, configurer un trunk, router entre VLAN et casser une boucle de commutation."
+exercices:
+
+  - id: apprentissage
+    titre: "Un commutateur apprend"
+    type: calcul
+    types_erreur: [prediction-trame]
+    concept: |
+      Un commutateur (switch) relie des machines au niveau 2, celui des trames Ethernet et des adresses MAC. Il tient une table MAC qui associe chaque adresse MAC au port derrière lequel il l'a vue. Cette table démarre vide.
+
+      À chaque trame reçue, il fait deux choses, dans cet ordre. D'abord il **apprend** : il note l'adresse MAC **source** de la trame et le port d'arrivée. Ensuite il **décide** d'après l'adresse MAC **destination** : si elle est dans sa table, il envoie la trame sur ce seul port ; si elle est inconnue, ou si c'est la diffusion `ff:ff:ff:ff:ff:ff`, il l'**inonde** sur tous les ports sauf celui d'arrivée.
+
+      Le commutateur sw1 a quatre ports : A est branché sur p1, B sur p2, C sur p3 et D sur p4. Sa table est vide au départ, et les six trames ci-dessous passent dans l'ordre. Une entrée vit 300 secondes par défaut sous Linux (`ageing_time` d'un pont) : rien n'expire pendant l'exercice.
+    consigne: "Pour chaque trame, dans l'ordre, prédis ce que fait sw1 : le port de sortie, ou l'inondation."
+    champs:
+      - &trame {id: t1, libelle: "1. A → B", question: libre, saisie: choix, code: PREDICTION_FAUSSE,
+                choix: [{valeur: p1, libelle: "sort par p1"}, {valeur: p2, libelle: "sort par p2"}, {valeur: p3, libelle: "sort par p3"}, {valeur: p4, libelle: "sort par p4"}, {valeur: inonde, libelle: "inondée sur les autres ports"}]}
+      - {<<: *trame, id: t2, libelle: "2. B → A"}
+      - {<<: *trame, id: t3, libelle: "3. A → B"}
+      - {<<: *trame, id: t4, libelle: "4. C → diffusion ff:ff:ff:ff:ff:ff"}
+      - {<<: *trame, id: t5, libelle: "5. A → C"}
+      - {<<: *trame, id: t6, libelle: "6. B → D"}
+    indices:
+      '*':
+        - "Rejoue les trames une par une, dans l'ordre, en tenant la table MAC à jour sur un papier."
+        - "À chaque trame, le commutateur apprend d'abord la source, puis il cherche la destination dans la table telle qu'elle est à cet instant."
+        - "Pour la trame désignée, la machine de destination a-t-elle déjà émis une trame avant elle ? Si oui, par quel port est-elle arrivée ?"
+    solution: {t1: inonde, t2: p1, t3: p2, t4: inonde, t5: p3, t6: inonde}
+    erreurs_typiques:
+      - {nom: "destination apprise comme la source", reponse: {t1: p2}, code: PREDICTION_FAUSSE, champ: t1}
+      - {nom: "table oubliée après la première trame", reponse: {t2: inonde}, code: PREDICTION_FAUSSE, champ: t2}
+      - {nom: "diffusion envoyée vers un seul port", reponse: {t4: p1}, code: PREDICTION_FAUSSE, champ: t4}
+      - {nom: "machine silencieuse supposée connue", reponse: {t6: p4}, code: PREDICTION_FAUSSE, champ: t6}
+
+  - id: arp
+    titre: "La requête ARP"
+    type: calcul
+    oracle: true
+    types_erreur: [arp-sans-reponse]
+    concept: |
+      Pour envoyer un paquet IP sur Ethernet, une machine doit connaître l'adresse MAC de la machine suivante sur le lien. Elle la demande par ARP : une requête en diffusion « qui a telle adresse IP ? », à laquelle seule la machine qui porte cette adresse répond.
+
+      Quelle adresse IP la machine demande-t-elle ? Elle regarde d'abord sa table de routage. Si la destination est sur un de ses réseaux connectés, elle demande l'adresse de la destination elle-même. Sinon, la route choisie a une passerelle (`via`), et c'est la MAC de **la passerelle** qu'elle demande : le paquet garde l'IP de destination finale, mais la trame est adressée au routeur.
+
+      Le LAN A (10.1.0.0/24) relie a1 (10.1.0.10), a2 (10.1.0.20) et r1 (10.1.0.1) par le commutateur sw1. a1 a la route `default via 10.1.0.1`. b1 (10.2.0.10) est dans le LAN B, derrière r1. `tcpdump -n -i eth0 arp` sur a1 montrerait ces requêtes (`-n` : pas de résolution de noms ; `-i eth0` : l'interface écoutée ; `arp` : le filtre).
+    consigne: "Le cache ARP de a1 est vide. a1 lance un ping vers a2, puis un ping vers b1. Pour chacun, quelle adresse IP a1 demande-t-il dans sa requête ARP, et quelle machine répond ?"
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 60, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: a2, x: 60, y: 240, interfaces: [{name: eth0, addresses: ["10.1.0.20/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: sw1, type: switch, x: 220, y: 150, ports: [p1, p2, p3]}
+        - {id: r1, type: router, x: 380, y: 150,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}]}
+        - {id: b1, type: server, x: 540, y: 150, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "sw1:p1"}
+        - {a: "a2:eth0", b: "sw1:p2"}
+        - {a: "r1:eth0", b: "sw1:p3"}
+        - {a: "r1:eth1", b: "b1:eth0"}
+    champs:
+      - {id: q_a2, libelle: "ping a2 : IP demandée dans la requête ARP", question: trace-champ, aide: "adresse IPv4",
+         entree: {operation: {op: ping, de: a1, vers: "10.1.0.20"}, de: a1, couche: ARP, champ: ip_cible}}
+      - {id: q_b1, libelle: "ping b1 : IP demandée dans la requête ARP", question: trace-champ, aide: "adresse IPv4",
+         entree: {operation: {op: ping, de: a1, vers: "10.2.0.10"}, de: a1, couche: ARP, champ: ip_cible}}
+      - id: rep_b1
+        libelle: "ping b1 : la machine qui répond à cette requête ARP"
+        question: libre
+        saisie: choix
+        choix: [{valeur: a2, libelle: "a2"}, {valeur: sw1, libelle: "sw1"}, {valeur: r1, libelle: "r1"}, {valeur: b1, libelle: "b1"}, {valeur: personne, libelle: "personne"}]
+    indices:
+      '*':
+        - "Avant d'émettre, a1 consulte sa table de routage : la destination est-elle sur son propre réseau ?"
+        - "ARP ne sert qu'à trouver la machine suivante sur le lien ; une requête ARP ne traverse jamais un routeur."
+        - "Pour la destination désignée, la route choisie par a1 a-t-elle une passerelle ? Si oui, c'est cette machine-là que a1 doit trouver sur le lien."
+    solution: {q_a2: "10.1.0.20", q_b1: "10.1.0.1", rep_b1: r1}
+    erreurs_typiques:
+      - {nom: "IP de destination finale demandée hors du lien", reponse: {q_b1: "10.2.0.10"}, code: PREDICTION_FAUSSE, champ: q_b1}
+      - {nom: "le commutateur pris pour celui qui répond", reponse: {rep_b1: sw1}, code: REPONSE_FAUSSE, champ: rep_b1}
+      - {nom: "la machine distante supposée répondre", reponse: {rep_b1: b1}, code: REPONSE_FAUSSE, champ: rep_b1}
+
+  - id: mauvais-masque
+    titre: "Le mauvais masque"
+    type: topologie
+    oracle: true
+    types_erreur: [masque-incoherent, arp-sans-reponse]
+    concept: |
+      Le masque d'une interface crée la route connectée de la machine. Avec 10.1.0.20/24, a2 croit sur son lien toutes les adresses de 10.1.0.0 à 10.1.0.255. Avec un préfixe plus court, il croit sur son lien un bloc beaucoup plus grand.
+
+      Le piège est discret. Pour une destination que a2 croit sur son lien, il n'utilise pas sa passerelle : il envoie une requête ARP pour la destination elle-même. Si elle est en réalité derrière un routeur, personne ne répond, et ping affiche `Destination Host Unreachable` au bout de quelques secondes. Les machines vraiment voisines, elles, restent joignables, ce qui fait croire à une panne lointaine.
+
+      `ip -br addr` affiche les adresses avec leur préfixe (`-br` : une ligne par interface) ; `ip route get 10.2.0.10` montre si a2 passe par sa passerelle (`via`) ou croit la destination sur son lien.
+    consigne: "a2 joint a1 mais pas b1, alors que a1 joint b1. Corrige la configuration d'adresse de a2, sans changer son adresse IP."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 60, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: a2, x: 60, y: 240, interfaces: [{name: eth0, addresses: ["10.1.0.20/8"]}], routes: ["default via 10.1.0.1"]}
+        - {id: sw1, type: switch, x: 220, y: 150, ports: [p1, p2, p3]}
+        - {id: r1, type: router, x: 380, y: 150,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.2.0.1/24"]}]}
+        - {id: b1, type: server, x: 540, y: 150, interfaces: [{name: eth0, addresses: ["10.2.0.10/24"]}], routes: ["default via 10.2.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "sw1:p1"}
+        - {a: "a2:eth0", b: "sw1:p2"}
+        - {a: "r1:eth0", b: "sw1:p3"}
+        - {a: "r1:eth1", b: "b1:eth0"}
+    modifiable:
+      - {noeud: a2, champs: [interfaces.eth0.addresses]}
+    objectifs:
+      - {id: b1, libelle: "a2 joint b1 (ping)", type: ping, de: a2, vers: b1}
+      - {id: a1, libelle: "a2 joint toujours a1 (ping)", type: ping, de: a2, vers: a1}
+      - {id: lan, libelle: "a2 voit tout le LAN A sur son lien (ip route get 10.1.0.200, sans passerelle)", type: route, noeud: a2, destination: "10.1.0.200", via: null}
+      - {id: lint, libelle: "aucune adresse en double ni configuration refusée", type: lint}
+    envois:
+      - {libelle: "ping a1 → b1", op: ping, de: a1, vers: b1}
+    indices:
+      ARP_SANS_REPONSE:
+        - "C'est un problème de couche 2 : a2 attend une réponse ARP qui ne vient jamais. Regarde quelle adresse il demande."
+        - "a2 demande la destination elle-même au lieu de sa passerelle : il croit donc la destination sur son lien. C'est son préfixe qui le lui fait croire."
+        - "Quel préfixe ont les autres machines du LAN A ? Avec celui de a2, quelles adresses croit-il sur son lien ?"
+      PAS_DE_ROUTE:
+        - "a2 ne trouve plus de route : sa route par défaut a peut-être disparu avec ton changement."
+        - "Une passerelle doit rester dans le sous-réseau de l'interface ; sinon le noyau retire la route."
+        - "Ta nouvelle adresse est-elle encore dans le même sous-réseau que la passerelle de a2 ?"
+      OBJ_CHEMIN:
+        - "Les pings passent, mais a2 ne voit qu'une partie du LAN A sur son lien : pour une adresse du LAN, il passerait par r1."
+        - "Le préfixe d'une interface doit être celui de son réseau : plus long, il rétrécit le lien ; plus court, il l'élargit."
+        - "Quel préfixe ont les autres machines du LAN A, et celui de a2 est-il identique ?"
+      OBJ_LINT:
+        - "Le trafic passe peut-être, mais la configuration de a2 est signalée comme fautive : lis le message sous le champ souligné."
+        - "Deux machines d'un même lien ne peuvent pas porter la même adresse IP : les réponses ARP se contrediraient."
+        - "La consigne demande de garder l'adresse IP de a2 : seul ce qui suit la barre oblique est à revoir."
+    solution:
+      modifications: {a2: {interfaces.eth0.addresses: ["10.1.0.20/24"]}}
+    erreurs_typiques:
+      - {nom: "préfixe raccourci autrement", modifications: {a2: {interfaces.eth0.addresses: ["10.1.0.20/12"]}}, code: ARP_SANS_REPONSE, noeud: a2, objectif: b1}
+      - {nom: "adresse déplacée dans le LAN B", modifications: {a2: {interfaces.eth0.addresses: ["10.2.0.20/24"]}}, code: ARP_SANS_REPONSE, noeud: a2, objectif: b1}
+      - {nom: "préfixe trop long, qui rétrécit le lien", modifications: {a2: {interfaces.eth0.addresses: ["10.1.0.20/25"]}}, code: OBJ_CHEMIN, noeud: a2, objectif: lan}
+      - {nom: "adresse d'une autre machine du LAN reprise", modifications: {a2: {interfaces.eth0.addresses: ["10.1.0.10/24"]}}, code: OBJ_LINT, noeud: a2, objectif: lint}
+
+  - id: vlan-acces
+    titre: "Des VLAN sur un commutateur"
+    type: topologie
+    types_erreur: [vlan-mismatch]
+    concept: |
+      Un VLAN découpe un commutateur en plusieurs commutateurs logiques. Chaque port d'accès appartient à un seul VLAN, et une trame entrée dans un VLAN ne sort que par les ports de ce même VLAN, diffusions et requêtes ARP comprises. Deux machines de VLAN différents ne se voient pas, même branchées sur le même commutateur et configurées dans le même sous-réseau IP.
+
+      Les machines ne savent rien de leur VLAN : elles envoient des trames ordinaires, sans étiquette. C'est le commutateur qui range chaque port dans un VLAN. Sur un pont Linux, `bridge vlan show` affiche cette répartition, et `bridge vlan add dev <port> vid <n> pvid untagged` place un port en accès dans un VLAN (`vid` : le numéro du VLAN ; `pvid` : VLAN donné aux trames non étiquetées qui entrent ; `untagged` : l'étiquette est retirée à la sortie).
+
+      Ici, h1 et h2 sont à la comptabilité (VLAN 10), h3 et h4 à la production (VLAN 20). Les ports p5 et p6, déjà réglés, portent les serveurs de chaque service : srv-compta dans le VLAN 10, srv-prod dans le VLAN 20. Les six machines sont dans 10.1.0.0/24 : seul le VLAN les sépare.
+    consigne: "h3 ne joint pas h4. Range chaque port dans le bon VLAN : h1 et h2 dans le VLAN 10, h3 et h4 dans le VLAN 20, sans aucun trafic entre les deux groupes."
+    topologie:
+      nodes:
+        - {id: h1, x: 60, y: 60, interfaces: [{name: eth0, addresses: ["10.1.0.11/24"]}]}
+        - {id: h2, x: 60, y: 260, interfaces: [{name: eth0, addresses: ["10.1.0.12/24"]}]}
+        - {id: sw1, type: switch, x: 260, y: 160,
+           ports: [{name: p1, vlan: 10}, {name: p2, vlan: 10}, {name: p3, vlan: 20}, {name: p4, vlan: 10}, {name: p5, vlan: 10}, {name: p6, vlan: 20}]}
+        - {id: srv-compta, type: server, x: 260, y: 20, interfaces: [{name: eth0, addresses: ["10.1.0.21/24"]}]}
+        - {id: srv-prod, type: server, x: 260, y: 300, interfaces: [{name: eth0, addresses: ["10.1.0.22/24"]}]}
+        - {id: h3, x: 460, y: 60, interfaces: [{name: eth0, addresses: ["10.1.0.13/24"]}]}
+        - {id: h4, x: 460, y: 260, interfaces: [{name: eth0, addresses: ["10.1.0.14/24"]}]}
+      links:
+        - {a: "h1:eth0", b: "sw1:p1"}
+        - {a: "h2:eth0", b: "sw1:p2"}
+        - {a: "h3:eth0", b: "sw1:p3"}
+        - {a: "h4:eth0", b: "sw1:p4"}
+        - {a: "srv-compta:eth0", b: "sw1:p5"}
+        - {a: "srv-prod:eth0", b: "sw1:p6"}
+    modifiable:
+      - noeud: sw1
+        champs:
+          - {chemin: ports.p1.vlan, libelle: "VLAN du port p1 (h1)", type: nombre}
+          - {chemin: ports.p2.vlan, libelle: "VLAN du port p2 (h2)", type: nombre}
+          - {chemin: ports.p3.vlan, libelle: "VLAN du port p3 (h3)", type: nombre}
+          - {chemin: ports.p4.vlan, libelle: "VLAN du port p4 (h4)", type: nombre}
+    objectifs:
+      - {id: h3h4, libelle: "h3 joint h4", type: ping, de: h3, vers: h4}
+      - {id: h1h2, libelle: "h1 joint h2", type: ping, de: h1, vers: h2}
+      - {id: h1h4, libelle: "h1 ne joint pas h4", type: ping, de: h1, vers: h4, attendu: false}
+      - {id: h2h3, libelle: "h2 ne joint pas h3", type: ping, de: h2, vers: h3, attendu: false}
+      - {id: compta, libelle: "srv-compta joint h1", type: ping, de: srv-compta, vers: h1}
+      - {id: prod, libelle: "srv-prod joint h4", type: ping, de: srv-prod, vers: h4}
+    indices:
+      VLAN_DIFFERENT:
+        - "C'est un problème de couche 2 : la requête ARP n'atteint pas la machine voulue. Regarde le port désigné."
+        - "Une trame ne sort que par les ports du VLAN où elle est entrée ; le port désigné n'est pas dans le même VLAN que la machine qui émet."
+        - "Le port désigné appartient-il au groupe de la machine qui y est branchée ?"
+      OBJ_DEVRAIT_ETRE_BLOQUE:
+        - "Ce trafic passe alors qu'il devrait être isolé : les deux machines partagent un VLAN."
+        - "Le sous-réseau IP ne sépare rien ici ; seul le VLAN des ports isole les deux groupes."
+        - "Relis la consigne : à quel groupe appartient chacune des deux machines, et dans quel VLAN est son port ?"
+    solution:
+      modifications: {sw1: {ports.p4.vlan: 20}}
+    erreurs_typiques:
+      - {nom: "h3 déplacé vers le VLAN de h4 au lieu de l'inverse", modifications: {sw1: {ports.p3.vlan: 10, ports.p4.vlan: 10}}, code: OBJ_DEVRAIT_ETRE_BLOQUE, objectif: h1h4}
+      - {nom: "h2 rangé avec la production", modifications: {sw1: {ports.p2.vlan: 20}}, code: VLAN_DIFFERENT, noeud: sw1, objectif: h1h2}
+      - {nom: "numéros des deux groupes inversés", modifications: {sw1: {ports.p1.vlan: 20, ports.p2.vlan: 20, ports.p3.vlan: 10, ports.p4.vlan: 10}}, code: VLAN_DIFFERENT, noeud: sw1, objectif: compta}
+      - {nom: "production rangée dans un VLAN inventé", modifications: {sw1: {ports.p3.vlan: 30, ports.p4.vlan: 30}}, code: VLAN_DIFFERENT, noeud: sw1, objectif: prod}
+
+  - id: trunk
+    titre: "Le trunk entre deux commutateurs"
+    type: topologie
+    types_erreur: [vlan-mismatch, natif-incoherent]
+    concept: |
+      Quand deux commutateurs portent les mêmes VLAN, on les relie par un seul lien, le trunk. Les trames y circulent avec une étiquette 802.1Q de quatre octets qui porte le numéro du VLAN. Chaque bout du trunk a une liste de VLAN autorisés : une trame d'un VLAN absent de la liste est jetée.
+
+      Le VLAN natif est l'exception : ses trames traversent le trunk **sans** étiquette. Les deux bouts doivent donc avoir le même VLAN natif, sinon une trame non étiquetée change de VLAN en passant le lien.
+
+      Sur un pont Linux, `bridge vlan add dev <port> vid <n>` autorise un VLAN étiqueté sur un port, et `bridge vlan add dev <port> vid <n> pvid untagged` en fait le VLAN natif. Ici, h1 et h3 sont dans le VLAN 10, h2 et h4 dans le VLAN 20, et le VLAN natif du trunk est le VLAN 1, qui ne porte aucune machine.
+    consigne: "Le VLAN 10 traverse le trunk, le VLAN 20 non. Corrige les deux bouts du trunk pour que les deux VLAN passent, sans incohérence entre sw1 et sw2."
+    topologie:
+      nodes:
+        - {id: h1, x: 60, y: 60, interfaces: [{name: eth0, addresses: ["10.10.0.11/24"]}]}
+        - {id: h2, x: 60, y: 260, interfaces: [{name: eth0, addresses: ["10.20.0.12/24"]}]}
+        - {id: sw1, type: switch, x: 240, y: 160,
+           ports: [{name: p1, vlan: 10}, {name: p2, vlan: 20}, {name: t1, mode: trunk, vlans: [10], native: 1}]}
+        - {id: sw2, type: switch, x: 440, y: 160,
+           ports: [{name: p1, vlan: 10}, {name: p2, vlan: 20}, {name: t1, mode: trunk, vlans: [10, 20], native: 1}]}
+        - {id: h3, x: 620, y: 60, interfaces: [{name: eth0, addresses: ["10.10.0.13/24"]}]}
+        - {id: h4, x: 620, y: 260, interfaces: [{name: eth0, addresses: ["10.20.0.14/24"]}]}
+      links:
+        - {a: "h1:eth0", b: "sw1:p1"}
+        - {a: "h2:eth0", b: "sw1:p2"}
+        - {a: "sw1:t1", b: "sw2:t1"}
+        - {a: "sw2:p1", b: "h3:eth0"}
+        - {a: "sw2:p2", b: "h4:eth0"}
+    modifiable:
+      - noeud: sw1
+        champs:
+          - {chemin: ports.t1.vlans, libelle: "VLAN autorisés sur le trunk t1 de sw1", type: liste}
+          - {chemin: ports.t1.native, libelle: "VLAN natif du trunk t1 de sw1", type: nombre}
+      - noeud: sw2
+        champs:
+          - {chemin: ports.t1.vlans, libelle: "VLAN autorisés sur le trunk t1 de sw2", type: liste}
+          - {chemin: ports.t1.native, libelle: "VLAN natif du trunk t1 de sw2", type: nombre}
+    objectifs:
+      - {id: v10, libelle: "h1 joint h3 (VLAN 10)", type: ping, de: h1, vers: h3}
+      - {id: v20, libelle: "h2 joint h4 (VLAN 20)", type: ping, de: h2, vers: h4}
+      - {id: lint, libelle: "les deux bouts du trunk sont cohérents", type: lint}
+    indices:
+      VLAN_NON_TRANSPORTE:
+        - "C'est un problème de couche 2, sur le lien entre les deux commutateurs : regarde le bout désigné."
+        - "Chaque bout d'un trunk a sa liste de VLAN autorisés ; une trame d'un VLAN absent de la liste est jetée."
+        - "Le VLAN de la machine qui émet figure-t-il dans la liste du bout désigné ?"
+      VLAN_NATIF_DIFFERENT:
+        - "C'est un problème de couche 2, sur le trunk : une trame arrive sans étiquette au bout désigné."
+        - "Les trames du VLAN natif traversent le trunk sans étiquette ; chaque bout les range dans son propre VLAN natif."
+        - "Les deux bouts du trunk ont-ils le même VLAN natif ?"
+      CONFIG_VLAN:
+        - "Le trafic passe peut-être, mais les deux bouts du trunk ne sont pas réglés pareil."
+        - "Liste des VLAN autorisés et VLAN natif doivent concorder des deux côtés du lien."
+        - "Compare, réglage par réglage, le bout de sw1 et celui de sw2 : lequel diffère ?"
+      OBJ_LINT:
+        - "Le trafic passe, mais les deux bouts du trunk ne sont pas réglés pareil."
+        - "Liste des VLAN autorisés et VLAN natif doivent concorder des deux côtés du lien."
+        - "Compare, réglage par réglage, le bout de sw1 et celui de sw2 : lequel diffère ?"
+    solution:
+      modifications: {sw1: {ports.t1.vlans: [10, 20]}}
+    erreurs_typiques:
+      - {nom: "VLAN 20 mis à la place du VLAN 10", modifications: {sw1: {ports.t1.vlans: [20]}}, code: VLAN_NON_TRANSPORTE, noeud: sw1, objectif: v10}
+      - {nom: "VLAN natif changé d'un seul côté", modifications: {sw1: {ports.t1.vlans: [10, 20], ports.t1.native: 20}}, code: VLAN_NATIF_DIFFERENT, noeud: sw2, objectif: v20}
+
+  - id: inter-vlan
+    titre: "Router entre deux VLAN"
+    type: topologie
+    types_erreur: [passerelle-hors-lien, vlan-mismatch]
+    concept: |
+      Deux VLAN sont deux réseaux séparés : pour passer de l'un à l'autre, il faut un routeur. Plutôt que de lui donner une interface physique par VLAN, on le branche sur un port trunk du commutateur et on crée une sous-interface par VLAN : `eth0.10` reçoit et émet les trames étiquetées 10, `eth0.20` celles du VLAN 20. C'est le « routeur sur un bâton ».
+
+      Sous Linux, `ip link add link eth0 name eth0.10 type vlan id 10` crée la sous-interface (`link eth0` : l'interface physique porteuse ; `type vlan id 10` : le numéro de VLAN). Chaque sous-interface reçoit l'adresse de passerelle de son VLAN.
+
+      Côté hôtes, chaque machine prend pour passerelle l'adresse du routeur **dans son propre VLAN**. Côté commutateur, le port vers le routeur doit transporter les deux VLAN. Ici, r1 porte 10.10.0.1/24 sur eth0.10 et 10.20.0.1/24 sur eth0.20.
+    consigne: "h1 (VLAN 10) ne joint pas h2 (VLAN 20). Corrige la passerelle de h2 et le trunk vers r1 pour que les deux se joignent."
+    topologie:
+      nodes:
+        - {id: h1, x: 60, y: 60, interfaces: [{name: eth0, addresses: ["10.10.0.11/24"]}], routes: ["default via 10.10.0.1"]}
+        - {id: h2, x: 60, y: 260, interfaces: [{name: eth0, addresses: ["10.20.0.12/24"]}], routes: ["default via 10.10.0.1"]}
+        - {id: sw1, type: switch, x: 260, y: 160,
+           ports: [{name: p1, vlan: 10}, {name: p2, vlan: 20}, {name: t1, mode: trunk, vlans: [10], native: 1}]}
+        - {id: r1, type: router, x: 460, y: 160,
+           interfaces: [{name: eth0}, {name: eth0.10, addresses: ["10.10.0.1/24"]}, {name: eth0.20, addresses: ["10.20.0.1/24"]}]}
+      links:
+        - {a: "h1:eth0", b: "sw1:p1"}
+        - {a: "h2:eth0", b: "sw1:p2"}
+        - {a: "sw1:t1", b: "r1:eth0"}
+    modifiable:
+      - {noeud: h2, champs: [routes]}
+      - noeud: sw1
+        champs:
+          - {chemin: ports.t1.vlans, libelle: "VLAN autorisés sur le trunk t1 (vers r1)", type: liste}
+    objectifs:
+      - {id: h1h2, libelle: "h1 joint h2 (ping)", type: ping, de: h1, vers: h2}
+      - {id: h2gw, libelle: "h2 joint sa passerelle", type: ping, de: h2, vers: "10.20.0.1"}
+    indices:
+      PAS_DE_ROUTE:
+        - "C'est un problème de couche 3 : h2 n'a aucune route utilisable vers l'autre VLAN."
+        - "Une passerelle doit être dans le sous-réseau de l'interface de la machine ; sinon le noyau refuse la route."
+        - "Quelle sous-interface de r1 est dans le même VLAN, et donc le même sous-réseau, que h2 ?"
+      PAS_DE_ROUTE_RETOUR:
+        - "L'aller arrive, la réponse se perd : suis le trajet retour depuis h2."
+        - "h2 doit renvoyer sa réponse par sa passerelle, et celle-ci doit être dans son sous-réseau."
+        - "Quelle sous-interface de r1 est dans le même VLAN, et donc le même sous-réseau, que h2 ?"
+      VLAN_NON_TRANSPORTE:
+        - "C'est un problème de couche 2, sur le lien entre sw1 et r1."
+        - "Le port vers le routeur doit transporter chaque VLAN que le routeur sert ; une trame d'un VLAN absent de sa liste est jetée."
+        - "Les deux VLAN des hôtes figurent-ils dans la liste du port désigné ?"
+    solution:
+      modifications: {h2: {routes: ["default via 10.20.0.1"]}, sw1: {ports.t1.vlans: [10, 20]}}
+    erreurs_typiques:
+      - {nom: "passerelle corrigée, trunk oublié", modifications: {sw1: {ports.t1.vlans: [10]}}, code: VLAN_NON_TRANSPORTE, noeud: sw1}
+      - {nom: "trunk corrigé, passerelle de h2 restée dans l'autre VLAN", modifications: {h2: {routes: ["default via 10.10.0.1"]}}, code: PASSERELLE_HORS_SOUS_RESEAU, noeud: h2}
+
+  - id: boucle-l2
+    titre: "Une boucle de commutation"
+    type: topologie
+    types_erreur: [boucle]
+    concept: |
+      Trois commutateurs reliés en triangle forment une boucle. Une trame de diffusion, comme une requête ARP, est inondée par chaque commutateur sur tous ses autres ports : elle revient à son point de départ, repart, et tourne sans fin. Ethernet n'a pas de TTL pour l'arrêter. En quelques secondes, ces copies saturent les liens : c'est une tempête de diffusion.
+
+      Le protocole STP (Spanning Tree, IEEE 802.1D) évite cela en bloquant automatiquement des ports jusqu'à ce qu'il ne reste qu'un arbre sans cycle. Sur un pont Linux, il s'active par `ip link set dev br0 type bridge stp_state 1`. Sans lui, il faut casser la boucle à la main : couper un lien, ou retirer le VLAN d'un lien entre commutateurs.
+
+      Le simulateur ne modélise pas STP. Ici, les trois liens entre commutateurs sont des trunks qui portent le VLAN 10, celui de h1 et h2. Tu casses la boucle en retirant le VLAN 10 d'un de ces liens, aux deux bouts : pour ce VLAN, c'est comme si le lien était coupé. Une liste vide n'autorise aucun VLAN. Retirer le VLAN d'un seul bout coupe déjà le cycle, car un pont Linux à `vlan_filtering 1` jette à l'entrée une trame d'un VLAN que le port ne porte pas (bridge(8), `bridge vlan`) ; mais le lien reste réglé différemment à ses deux bouts, ce qui prépare la panne suivante. On le règle toujours des deux côtés.
+    consigne: "Le ping de h1 vers h2 déclenche une tempête. Casse la boucle pour le VLAN 10 sur un seul lien, de façon cohérente, sans isoler personne."
+    topologie:
+      nodes:
+        - {id: h1, x: 40, y: 60, interfaces: [{name: eth0, addresses: ["10.1.0.11/24"]}]}
+        - {id: sw1, type: switch, x: 200, y: 60,
+           ports: [{name: p1, vlan: 10}, {name: vers-sw2, mode: trunk, vlans: [10]}, {name: vers-sw3, mode: trunk, vlans: [10]}]}
+        - {id: sw2, type: switch, x: 680, y: 250,
+           ports: [{name: p1, vlan: 10}, {name: vers-sw1, mode: trunk, vlans: [10]}, {name: vers-sw3, mode: trunk, vlans: [10]}]}
+        - {id: h2, x: 840, y: 250, interfaces: [{name: eth0, addresses: ["10.1.0.12/24"]}]}
+        - {id: sw3, type: switch, x: 230, y: 280,
+           ports: [{name: vers-sw1, mode: trunk, vlans: [10]}, {name: vers-sw2, mode: trunk, vlans: [10]}]}
+      links:
+        - {a: "h1:eth0", b: "sw1:p1"}
+        - {a: "sw2:p1", b: "h2:eth0"}
+        - {a: "sw1:vers-sw2", b: "sw2:vers-sw1"}
+        - {a: "sw2:vers-sw3", b: "sw3:vers-sw2"}
+        - {a: "sw3:vers-sw1", b: "sw1:vers-sw3"}
+    modifiable:
+      - noeud: sw1
+        champs:
+          - {chemin: ports.vers-sw2.vlans, libelle: "sw1 : VLAN autorisés vers sw2", type: liste}
+          - {chemin: ports.vers-sw3.vlans, libelle: "sw1 : VLAN autorisés vers sw3", type: liste}
+      - noeud: sw2
+        champs:
+          - {chemin: ports.vers-sw1.vlans, libelle: "sw2 : VLAN autorisés vers sw1", type: liste}
+          - {chemin: ports.vers-sw3.vlans, libelle: "sw2 : VLAN autorisés vers sw3", type: liste}
+      - noeud: sw3
+        champs:
+          - {chemin: ports.vers-sw1.vlans, libelle: "sw3 : VLAN autorisés vers sw1", type: liste}
+          - {chemin: ports.vers-sw2.vlans, libelle: "sw3 : VLAN autorisés vers sw2", type: liste}
+    objectifs:
+      - {id: ping, libelle: "h1 joint h2 sans tempête", type: ping, de: h1, vers: h2}
+      - {id: lint, libelle: "chaque lien est réglé pareil à ses deux bouts", type: lint, codes: [CONFIG_VLAN]}
+    indices:
+      BOUCLE_L2:
+        - "C'est un problème de couche 2 : une trame de diffusion revient sur un commutateur qu'elle a déjà traversé."
+        - "Les trois commutateurs forment un cycle ; tant que le VLAN circule sur les trois liens, une diffusion tourne sans fin."
+        - "Sur combien de liens entre commutateurs faut-il retirer le VLAN pour qu'il ne reste plus de cycle, tout en gardant un chemin entre h1 et h2 ?"
+      VLAN_NON_TRANSPORTE:
+        - "C'est un problème de couche 2 : le port désigné jette une trame parce que son VLAN n'y est pas autorisé."
+        - "Si le VLAN est retiré de trop de liens, il ne reste plus de chemin entre h1 et h2."
+        - "Combien de liens faut-il garder pour relier trois commutateurs sans cycle ?"
+      CONFIG_VLAN:
+        - "Les deux bouts d'un même lien ne sont pas réglés pareil."
+        - "Un lien entre commutateurs se règle à ses deux bouts."
+        - "Pour le lien que tu as modifié, le bout d'en face a-t-il la même liste ?"
+      OBJ_LINT:
+        - "Les deux bouts d'un même lien ne sont pas réglés pareil."
+        - "Un lien entre commutateurs se règle à ses deux bouts."
+        - "Pour le lien que tu as modifié, le bout d'en face a-t-il la même liste ?"
+    solution:
+      modifications: {sw1: {ports.vers-sw3.vlans: []}, sw3: {ports.vers-sw1.vlans: []}}
+    erreurs_typiques:
+      - {nom: "VLAN retiré de deux liens : h1 isolé", modifications: {sw1: {ports.vers-sw2.vlans: [], ports.vers-sw3.vlans: []}, sw2: {ports.vers-sw1.vlans: []}, sw3: {ports.vers-sw1.vlans: []}}, code: VLAN_NON_TRANSPORTE, noeud: sw1}
+      - {nom: "VLAN retiré d'un seul bout du lien", modifications: {sw1: {ports.vers-sw3.vlans: []}, sw3: {ports.vers-sw1.vlans: [10]}}, code: OBJ_LINT, objectif: lint}

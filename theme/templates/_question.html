@@ -6,6 +6,8 @@
       <span>{{ q.niveau_nom }}</span>
 {% if q.verifie == 'cluster' %}
       <span class="badge v-cluster" title="Les commandes et les sorties de cette réponse ont été relevées sur un cluster Kubernetes {{ book.k8s }}">rejoué sur cluster {{ book.k8s }}</span>
+{% elif q.verifie == 'labo' %}
+      <span class="badge v-cluster" title="Les commandes et les sorties de cette réponse ont été relevées sur une machine de laboratoire">rejoué en laboratoire</span>
 {% else %}
       <span class="badge" title="Cette réponse s'appuie sur la documentation officielle citée en sources">appuyé sur la documentation</span>
 {% endif %}

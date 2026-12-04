@@ -1,0 +1,85 @@
+id: reseau
+onglet: Réseau
+etat: actif
+accent: "#0b7468"
+accent_sombre: "#4fd1c0"
+icone: "⇄"
+# Pages possibles, dans l'ordre de la sous-navigation. Une page sans contenu (aucune
+# question, aucun entretien, aucune chaîne, aucun module de labo) n'apparaît pas.
+pages: [questions, labo, chaines, entretiens, simulateur, glossaire, methode, sources]
+commande_table: "ls content/reseau/"
+titre: Réseau
+sujet: réseau
+recherche: "MTU, NAT, DNS"
+description: >-
+  Le réseau d'un ingénieur cloud, de l'adresse IP et des couches jusqu'aux routeurs, NAT,
+  pare-feu, DNS, TLS et tunnels VPN, avec un simulateur qui montre où l'on se trompe.
+accroche: >-
+  Chaque notion se voit sur un schéma, se manipule dans le simulateur et se vérifie dans de
+  vrais espaces de noms réseau Linux. Le simulateur désigne l'endroit de l'erreur sans jamais
+  donner la réponse.
+
+sources_admises:
+  - ietf.org
+  - rfc-editor.org
+  - datatracker.ietf.org
+  - kernel.org
+  - man7.org
+  - iana.org
+  - netfilter.org
+  - wireguard.com
+  - strongswan.org
+  - openvpn.net
+  - isc.org
+  - nlnetlabs.nl
+  - systemd.io
+  - freedesktop.org
+  - openssl.org
+  - wireshark.org
+  - tcpdump.org
+  - iproute2.wiki.kernel.org
+  - aws.amazon.com
+  - cloud.google.com
+  - learn.microsoft.com
+  - kubernetes.io
+  - cilium.io
+  - nginx.org
+  - haproxy.org
+  - envoyproxy.io
+  - letsencrypt.org
+  - github.com
+  - docs.aws.amazon.com
+  - developer.mozilla.org
+  - httpwg.org
+  - frrouting.org
+  - docs.tigera.io
+  - docs.cilium.io
+  - dnsmasq.org
+  - thekelleys.org.uk
+
+# Les chapitres prévus. Un chapitre listé sans dossier ou sans question est annoncé
+# « en préparation » avec le titre donné dans « prevu ».
+parties:
+  - titre: Fondations
+    chapitres: [01-couches-encapsulation, 02-adressage-ipv4-ipv6, 03-ethernet-arp-commutation]
+  - titre: Routage et filtrage
+    chapitres: [04-routage, 05-nat-pare-feu]
+  - titre: Transport et services
+    chapitres: [06-tcp-udp, 07-dns, 08-tls-http]
+  - titre: Interconnexion
+    chapitres: [09-tunnels-vpn, 10-reseau-cloud-conteneurs]
+  - titre: Production
+    chapitres: [11-equilibrage-haute-disponibilite, 12-depannage-reseau]
+prevu:
+  01-couches-encapsulation: "Les couches et l'encapsulation"
+  02-adressage-ipv4-ipv6: "Adressage IPv4 et IPv6, masques et sous-réseaux"
+  03-ethernet-arp-commutation: "Ethernet, ARP et commutation"
+  04-routage: "Routage : tables, passerelles, routage dynamique"
+  05-nat-pare-feu: "NAT et pare-feu (netfilter, nftables, groupes de sécurité)"
+  06-tcp-udp: "TCP et UDP : ports, poignée de main, états, MTU"
+  07-dns: "DNS : résolution récursive, zones, cache"
+  08-tls-http: "TLS et HTTP : certificats, SNI, proxys"
+  09-tunnels-vpn: "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec"
+  10-reseau-cloud-conteneurs: "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay"
+  11-equilibrage-haute-disponibilite: "Équilibrage de charge et haute disponibilité"
+  12-depannage-reseau: "Dépannage réseau en production"

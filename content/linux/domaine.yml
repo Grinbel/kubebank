@@ -1,0 +1,18 @@
+# Domaine annoncé : une seule page qui présente son programme.
+id: linux
+onglet: Linux
+etat: a-venir
+accent: '#c2410c'
+accent_sombre: '#fb923c'
+icone: "$_"
+titre: Linux
+description: 'Le système sur lequel tout tourne : processus, mémoire, systemd, permissions, noyau
+  et diagnostic de performance.'
+programme:
+- Processus, signaux et cycle de vie (fork, exec, états, zombies)
+- 'Mémoire : mémoire virtuelle, cache de pages, OOM killer, swap'
+- 'systemd : unités, dépendances, journald, cgroups'
+- Permissions, utilisateurs, capabilities et namespaces
+- 'Système de fichiers : inodes, montages, descripteurs ouverts'
+- 'Diagnostic de performance : load average, USE, strace, perf'
+- 'Démarrage du système et noyau : modules, sysctl, dmesg'

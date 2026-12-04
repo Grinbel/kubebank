@@ -1,12 +1,22 @@
-<title>kubebank</title>
+<title>{{ site.nom }}</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="{{ book.polices }}">
+<link rel="stylesheet" href="{{ site.polices }}">
 <style>
 {{ css }}
 </style>
+{% if asset_text.chain_css %}
+<style>
+{{ asset_text.chain_css }}
+</style>
+{% endif %}
+{% if asset_text.sim_css %}
+<style>
+{{ asset_text.sim_css }}
+</style>
+{% endif %}
 {% include '_header.html' %}
 {% for s in sections %}
-<main class="page" id="{{ s.page }}" data-page="{{ s.page }}"{% if not loop.first %} hidden{% endif %}>
+<main class="page" id="{{ s.id }}" data-page="{{ s.page }}" data-domain="{{ s.dom }}"{% for d in domains if d.id == s.dom %} data-dom="{{ d.id }}" style="--dom-l:{{ d.accent }};--dom-d:{{ d.accent_sombre }}"{% endfor %}{% if not loop.first %} hidden{% endif %}>
 {{ s.main }}
 </main>
 {% endfor %}
@@ -15,3 +25,16 @@
 <script>
 {{ js }}
 </script>
+{% if assets.chain %}
+<script{% if assets.chain_module %} type="module"{% endif %}>
+{{ asset_text.chain_js }}
+</script>
+{% endif %}
+{% if assets.sim %}
+<script{% if assets.sim_module %} type="module"{% endif %}>
+{{ asset_text.sim_engine }}
+</script>
+<script{% if assets.sim_module %} type="module"{% endif %}>
+{{ asset_text.sim_ui }}
+</script>
+{% endif %}

@@ -1,0 +1,146 @@
+id: publication-dnat
+titre: "Publier un service interne avec une redirection de port (DNAT)"
+resume: "Le serveur web de sb-b1 (10.2.0.10:80) n'a pas d'adresse publique : un client sur Internet (sb-inet) vise 203.0.113.1:8080, la règle DNAT de sb-gw réécrit la destination en 10.2.0.10:80 avant le routage, le paquet traverse forward puis sb-r1 et sb-r2 ; la réponse remonte jusqu'à sb-gw, où conntrack remet 203.0.113.1:8080 comme source."
+verifie: "2026-12-04 ; rejoué dans une copie du labo lab/reseau à laquelle on ajoute la règle DNAT et un serveur python3 -m http.server sur sb-b1 (netns, noyau 6.8, nftables, conntrack-tools 1.4.8, curl, tcpdump) : sorties et messages d'erreur recopiés tels quels ; wiki nftables (Performing Network Address Translation, Netfilter hooks), man nft(8)."
+colonnes:
+  - {id: client, titre: "Client externe", sous_titre: "sb-inet, 203.0.113.10"}
+  - {id: pre, titre: "sb-gw : prerouting", sous_titre: "DNAT, avant le routage"}
+  - {id: fwd, titre: "sb-gw : routage et forward", sous_titre: "vers 10.2.0.0/24"}
+  - {id: interne, titre: "LAN B", sous_titre: "via sb-r1 et sb-r2"}
+  - {id: b1, titre: "sb-b1", sous_titre: "serveur web 10.2.0.10:80"}
+noeuds:
+  - id: curl
+    col: client
+    type: source
+    titre: "curl http://203.0.113.1:8080/"
+    sous: "le client ne connaît que l'adresse publique"
+    voir: "sudo ip netns exec sb-inet curl -sS -m 3 http://203.0.113.1:8080/"
+    voir_options:
+      - {o: "-s", d: "silencieux : pas de barre de progression"}
+      - {o: "-S", d: "affiche quand même les erreurs (avec -s)"}
+      - {o: "-m 3", d: "abandonne au bout de 3 secondes au total"}
+  - id: syn
+    col: client
+    type: paquet
+    titre: "SYN vers 203.0.113.1:8080"
+    sous: "arrive sur to-inet de sb-gw"
+    lignes:
+      - {k: "tcpdump", v: "to-inet In IP 203.0.113.10.<port> > 203.0.113.1.8080: Flags [S]"}
+    voir: "sudo ip netns exec sb-gw tcpdump -ni any 'tcp port 8080 or tcp port 80'"
+    voir_options:
+      - {o: "-n", d: "pas de résolution de noms"}
+      - {o: "-i any", d: "écoute toutes les interfaces de sb-gw et indique pour chaque paquet l'interface et le sens (In/Out)"}
+      - {o: "'tcp port 8080 or tcp port 80'", d: "le paquet avant traduction (8080) et après (80)"}
+  - id: dnat
+    col: pre
+    type: config
+    titre: "Règle DNAT"
+    sous: "table ip nat, chaîne prerouting"
+    lignes:
+      - {k: "crochet", v: "type nat hook prerouting priority dstnat"}
+      - {k: "règle", v: "iifname \"to-inet\" tcp dport 8080 dnat to 10.2.0.10:80"}
+      - {k: "pourquoi là", v: "la destination doit changer avant la décision de routage"}
+    voir: "sudo ip netns exec sb-gw nft list chain ip nat prerouting"
+    voir_options:
+      - {o: "list chain ip nat prerouting", d: "affiche la chaîne prerouting de la table nat et sa règle dnat"}
+  - id: ct
+    col: pre
+    type: objet
+    titre: "Entrée conntrack"
+    sous: "la traduction est retenue pour tout le flux"
+    lignes:
+      - {k: "aller", v: "src=203.0.113.10 dst=203.0.113.1 sport=… dport=8080"}
+      - {k: "retour", v: "src=10.2.0.10 dst=203.0.113.10 sport=80 dport=…"}
+    voir: "sudo ip netns exec sb-gw conntrack -L -p tcp"
+    voir_options:
+      - {o: "-L", d: "liste la table de suivi des connexions"}
+      - {o: "-p tcp", d: "seulement TCP"}
+  - id: routage
+    col: fwd
+    type: geste
+    titre: "Décision de routage"
+    sous: "10.2.0.10 via 10.0.13.1 dev to-r1"
+    lignes:
+      - {k: "routage", v: "net.ipv4.ip_forward = 1"}
+    voir: "sudo ip netns exec sb-gw ip route get 10.2.0.10"
+    voir_options:
+      - {o: "route get 10.2.0.10", d: "décision de routage de sb-gw pour l'adresse interne"}
+  - id: forward
+    col: fwd
+    type: config
+    titre: "Filtrage forward"
+    sous: "s'il existe une chaîne forward en policy drop"
+    lignes:
+      - {k: "accepter", v: "ct status dnat accept"}
+      - {k: "et", v: "ct state established,related accept"}
+    voir: "sudo ip netns exec sb-gw nft list ruleset"
+    voir_options:
+      - {o: "list ruleset", d: "affiche toutes les tables et chaînes ; dans le labo d'origine, aucune chaîne forward : tout passe"}
+  - id: routeurs
+    col: interne
+    type: acteur
+    titre: "sb-r1 puis sb-r2"
+    sous: "routage ordinaire jusqu'au LAN B"
+    lignes:
+      - {k: "sb-r1", v: "10.2.0.0/24 via 10.0.12.2"}
+      - {k: "sb-r2", v: "10.2.0.0/24 connecté ; retour : default via 10.0.12.1"}
+    voir: "sudo ip netns exec sb-r1 ip route get 10.2.0.10"
+    voir_options:
+      - {o: "route get 10.2.0.10", d: "on attend « via 10.0.12.2 dev to-r2 »"}
+  - id: web
+    col: b1
+    type: acteur
+    titre: "Serveur web de sb-b1"
+    sous: "voit le vrai client, 203.0.113.10"
+    lignes:
+      - {k: "tcpdump", v: "IP 203.0.113.10.<port> > 10.2.0.10.80: Flags [S]"}
+      - {k: "réponse", v: "vers 203.0.113.10 par default via 10.2.0.1"}
+    voir: "sudo ip netns exec sb-b1 tcpdump -ni eth0 tcp port 80"
+    voir_options:
+      - {o: "-i eth0", d: "écoute l'interface de sb-b1"}
+      - {o: "tcp port 80", d: "le trafic du serveur web, déjà traduit"}
+liens:
+  - {de: curl, a: syn, type: cree, etape: 1, label: "SYN vers 203.0.113.1:8080", recit: "Le client ouvre une connexion TCP vers l'adresse publique de sb-gw, port 8080. Il ignore tout du réseau interne."}
+  - {de: syn, a: dnat, type: envoie, etape: 2, label: "entre par to-inet, crochet prerouting", recit: "Le SYN arrive sur to-inet. Avant toute décision de routage, il traverse le crochet prerouting, où la règle DNAT correspond : entrée to-inet, TCP, port 8080."}
+  - {de: dnat, a: ct, type: cree, etape: 3, label: "destination → 10.2.0.10:80", recit: "La destination devient 10.2.0.10:80. conntrack retient la traduction : les paquets suivants du flux seront traduits pareil, et les réponses traduites à l'envers."}
+  - {de: ct, a: routage, type: envoie, etape: 4, label: "route vers 10.2.0.10", recit: "Le routage voit maintenant une destination interne : 10.2.0.10 via 10.0.13.1. Si la règle avait été placée après le routage, sb-gw aurait cru le paquet pour lui-même."}
+  - {de: routage, a: forward, type: envoie, etape: 5, label: "crochet forward", recit: "Le paquet transite : il passe par le crochet forward, où un éventuel pare-feu doit l'accepter."}
+  - {de: forward, a: routeurs, type: envoie, etape: 6, label: "vers sb-r1 puis sb-r2", recit: "sb-r1 puis sb-r2 routent le paquet comme n'importe quel autre jusqu'au LAN B."}
+  - {de: routeurs, a: web, type: envoie, etape: 7, label: "SYN 203.0.113.10 → 10.2.0.10:80", recit: "Le serveur reçoit le SYN avec la vraie source du client, 203.0.113.10 : le DNAT ne change que la destination."}
+  - {de: web, a: routeurs, type: repond, etape: 8, label: "SYN-ACK vers 203.0.113.10", recit: "Le serveur répond vers 203.0.113.10 par sa route par défaut ; sb-r2 et sb-r1 la remontent jusqu'à sb-gw. La réponse doit repasser par sb-gw, sinon personne ne la retraduit."}
+  - {de: routeurs, a: ct, type: repond, etape: 9, label: "source → 203.0.113.1:8080", recit: "Sur sb-gw, la réponse correspond au tuple retour : la source 10.2.0.10:80 redevient 203.0.113.1:8080."}
+  - {de: ct, a: curl, type: repond, etape: 10, label: "réponse de 203.0.113.1:8080", recit: "Le client reçoit une réponse cohérente, venue de l'adresse qu'il a visée ; la connexion s'établit et curl affiche la page."}
+pannes:
+  - id: dnat-postrouting
+    titre: "La règle DNAT est écrite dans postrouting"
+    casse: ["noeud:dnat"]
+    symptome: "nft refuse la règle : « Error: Could not process rule: Operation not supported »."
+    diagnostic: "sudo ip netns exec sb-gw nft add rule ip nat postrouting tcp dport 8080 dnat to 10.2.0.10:80"
+    diagnostic_options:
+      - {o: "add rule ip nat postrouting", d: "ajoute une règle à la chaîne postrouting de la table nat ; le noyau rejette le dnat sur ce crochet"}
+    explication: "Le DNAT doit agir avant la décision de routage, donc en prerouting (ou en output pour le trafic émis par sb-gw lui-même). En postrouting, le routage a déjà eu lieu : changer la destination n'aurait plus de sens, et nftables refuse la règle. La règle va dans une chaîne de type nat sur le crochet prerouting, priorité dstnat."
+  - id: forward-drop
+    titre: "forward en policy drop, sans règle d'acceptation"
+    casse: ["noeud:forward"]
+    symptome: "curl échoue : « curl: (28) Connection timed out after 3002 milliseconds ». tcpdump sur sb-gw voit le SYN entrer par to-inet, mais rien ne ressort vers to-r1, et sb-b1 ne voit rien."
+    diagnostic: "sudo ip netns exec sb-gw nft list chain inet filter forward"
+    diagnostic_options:
+      - {o: "list chain inet filter forward", d: "montre « policy drop » sans aucune règle : tout le transit est jeté"}
+    explication: "Le DNAT a bien traduit le paquet, mais il doit ensuite traverser forward, et la politique par défaut le jette. Il faut accepter les flux traduits et leurs réponses : ct status dnat accept et ct state established,related accept. Avec ces deux règles, curl affiche de nouveau la page."
+  - id: retour-b1
+    titre: "sb-b1 ne sait pas répondre (route par défaut absente)"
+    casse: ["lien:web>routeurs"]
+    symptome: "curl échoue : « curl: (28) Connection timed out after 3002 milliseconds ». Le SYN arrive sur sb-b1, aucun SYN-ACK ne revient."
+    diagnostic: "sudo ip netns exec sb-b1 ip route get 203.0.113.10"
+    diagnostic_options:
+      - {o: "route get 203.0.113.10", d: "répond « RTNETLINK answers: Network is unreachable » : le serveur ne connaît aucun chemin vers le client"}
+    explication: "Le DNAT conserve la source réelle du client : le serveur doit savoir répondre à une adresse d'Internet, donc avoir une route par défaut qui ramène la réponse jusqu'à sb-gw. Une route par défaut vers une autre sortie serait aussi fautive : la réponse ne serait pas retraduite et le client recevrait un SYN-ACK de 10.2.0.10, qu'il rejette."
+  - id: epingle
+    titre: "Un client interne vise l'adresse publique (épingle)"
+    casse: ["lien:syn>dnat"]
+    symptome: "Depuis sb-a1, curl http://203.0.113.1:8080/ répond « curl: (7) Failed to connect to 203.0.113.1 port 8080 after 0 ms: Couldn't connect to server », alors que ça marche depuis Internet."
+    diagnostic: "sudo ip netns exec sb-gw nft list chain ip nat prerouting\nsudo ip netns exec sb-gw conntrack -L -p tcp"
+    diagnostic_options:
+      - {o: "list chain ip nat prerouting", d: "la règle exige iifname \"to-inet\" : un paquet venu de to-r1 n'est pas traduit, sb-gw le reçoit pour lui-même et répond par un refus (RST)"}
+      - {o: "conntrack -L -p tcp", d: "une fois la condition élargie à ip daddr 203.0.113.1, l'entrée reste « SYN_SENT … [UNREPLIED] » : la réponse de sb-b1 ne repasse pas par sb-gw"}
+    explication: "Deux obstacles s'enchaînent. D'abord la règle ne regarde que l'entrée to-inet. Ensuite, même traduit, le paquet porte la source 10.1.0.10 : sb-b1 répond directement par sb-r2 et sb-r1, sans repasser par sb-gw, et sb-a1 reçoit un SYN-ACK de 10.2.0.10 qu'il ne reconnaît pas. Il faut à la fois viser ip daddr 203.0.113.1 dans la règle DNAT et masquer la source en postrouting (ip saddr 10.0.0.0/8 ip daddr 10.2.0.10 tcp dport 80 masquerade) ; testé dans le labo, curl affiche alors la page. La solution propre reste un DNS interne qui donne directement 10.2.0.10."

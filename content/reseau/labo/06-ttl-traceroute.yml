@@ -1,0 +1,231 @@
+id: ttl-traceroute
+numero: 6
+titre: "TTL, traceroute et boucles"
+resume: "Prédire le TTL reçu, lire un traceroute, interpréter les étoiles, casser une boucle de routage et repérer un chemin asymétrique."
+exercices:
+
+  - id: ttl
+    titre: "Le TTL reçu"
+    type: calcul
+    oracle: true
+    types_erreur: [compte-des-sauts]
+    concept: |
+      Chaque paquet IPv4 porte un champ TTL (time to live), sur huit bits. L'émetteur le fixe au départ : 64 par défaut sous Linux (`net.ipv4.ip_default_ttl`). Chaque routeur qui relaie le paquet retire 1 au TTL. Un routeur qui reçoit un paquet de TTL 1 ne le relaie pas : il le jette et renvoie à la source un ICMP « Time to live exceeded ».
+
+      Le TTL qu'affiche `ping` (`ttl=62` sur chaque ligne de réponse) est celui de la **réponse**, pas celui de la requête. Il part de la valeur initiale de la machine qui répond et perd 1 à chaque routeur traversé sur le chemin du retour. La machine de destination, elle, ne décrémente rien.
+
+      Le réseau est une ligne : a1 (10.1.0.10) – r1 – r2 – r3 – c1 (10.3.0.10). r1 porte 10.1.0.1 côté a1 et 10.0.12.1 côté r2 ; r2 porte 10.0.12.2 et 10.0.23.1 ; r3 porte 10.0.23.2 et 10.3.0.1 côté c1. Toutes les machines sont des Linux au TTL initial par défaut.
+    consigne: "a1 lance un ping vers chacune de ces adresses. Prédis le TTL affiché dans la réponse."
+    topologie:
+      nodes:
+        - {id: a1, x: 40, y: 120, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 200, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}],
+           routes: ["default via 10.0.12.2"]}
+        - {id: r2, type: router, x: 360, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}, {name: eth1, addresses: ["10.0.23.1/30"]}],
+           routes: ["10.1.0.0/24 via 10.0.12.1", "10.3.0.0/24 via 10.0.23.2"]}
+        - {id: r3, type: router, x: 520, y: 120,
+           interfaces: [{name: eth0, addresses: ["10.0.23.2/30"]}, {name: eth1, addresses: ["10.3.0.1/24"]}],
+           routes: ["default via 10.0.23.1"]}
+        - {id: c1, type: server, x: 680, y: 120, interfaces: [{name: eth0, addresses: ["10.3.0.10/24"]}], routes: ["default via 10.3.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r2:eth1", b: "r3:eth0"}
+        - {a: "r3:eth1", b: "c1:eth0"}
+    champs:
+      - {id: t1, libelle: "ping 10.1.0.1 (r1, côté a1)", question: ttl-recu, entree: {de: a1, vers: "10.1.0.1"}, saisie: nombre}
+      - {id: t2, libelle: "ping 10.0.23.1 (r2, côté r3)", question: ttl-recu, entree: {de: a1, vers: "10.0.23.1"}, saisie: nombre}
+      - {id: t3, libelle: "ping 10.3.0.10 (c1)", question: ttl-recu, entree: {de: a1, vers: "10.3.0.10"}, saisie: nombre}
+    indices:
+      '*':
+        - "Le TTL affiché est celui de la réponse : pars de la machine qui répond, pas de a1."
+        - "Seuls les routeurs qui relaient la réponse retirent un ; la machine qui répond ne retire rien, et a1 non plus à l'arrivée."
+        - "Compte les routeurs que la réponse traverse entre la machine qui répond et a1, puis retire ce nombre à la valeur initiale de Linux."
+    solution: {t1: "64", t2: "63", t3: "61"}
+    erreurs_typiques:
+      - {nom: "la destination comptée comme un saut", reponse: {t3: "60"}, code: PREDICTION_FAUSSE, champ: t3}
+      - {nom: "r2 compté comme s'il relayait sa propre réponse", reponse: {t2: "62"}, code: PREDICTION_FAUSSE, champ: t2}
+      - {nom: "le routeur voisin compté comme un saut", reponse: {t1: "63"}, code: PREDICTION_FAUSSE, champ: t1}
+
+  - id: lire-traceroute
+    titre: "Lire un traceroute"
+    type: ordre
+    types_erreur: [saut-mal-place]
+    concept: |
+      `traceroute` envoie des sondes de TTL 1, puis 2, puis 3, et ainsi de suite. La sonde de TTL n meurt sur le n-ième routeur, qui renvoie un ICMP « Time to live exceeded » : la ligne n affiche l'adresse source de cet ICMP. La dernière ligne est la destination elle-même, qui répond autrement (port UDP fermé, par défaut).
+
+      L'adresse affichée est celle de l'interface par laquelle le routeur renvoie l'ICMP vers la source. Sur un chemin symétrique, c'est l'interface tournée vers la source, celle par où la sonde est entrée. Ce n'est donc pas forcément la première adresse de la liste du routeur.
+
+      Sortie relevée sur a1 (`-n` : n'affiche que les adresses, sans résolution DNS ; `-q 1` : une seule sonde par saut ; les temps sont omis ici) :
+
+      ```
+      $ traceroute -n -q 1 10.4.0.10
+      traceroute to 10.4.0.10 (10.4.0.10), 30 hops max, 60 byte packets
+       1  10.1.0.1
+       2  10.0.1.2
+       3  10.0.2.2
+       4  10.0.3.2
+       5  10.4.0.10
+      ```
+    consigne: "Range les machines dans l'ordre où le traceroute les traverse, de la plus proche de a1 (en haut) à la plus lointaine."
+    elements:
+      - {id: bleu, libelle: "bleu", detail: "eth0 10.0.3.1/30 · eth1 10.0.2.2/30"}
+      - {id: d1, libelle: "d1", detail: "eth0 10.4.0.10/24"}
+      - {id: rouge, libelle: "rouge", detail: "eth0 10.1.0.1/24 · eth1 10.0.1.1/30 · eth2 172.16.9.1/24"}
+      - {id: jaune, libelle: "jaune", detail: "eth0 10.4.0.1/24 · eth1 10.0.3.2/30"}
+      - {id: vert, libelle: "vert", detail: "eth0 10.0.1.2/30 · eth1 10.0.2.1/30"}
+    rendu: liste
+    code: ORDRE_FAUX
+    indices:
+      - "Chaque ligne du traceroute donne une adresse : cherche à quelle machine elle appartient, parmi toutes ses interfaces."
+      - "Ne te fie pas à la première interface listée : l'adresse affichée est celle de l'interface tournée vers a1."
+      - "Pour chaque élément mal placé, quelle ligne de la sortie contient l'une de ses adresses ?"
+    solution: [rouge, vert, bleu, jaune, d1]
+    erreurs_typiques:
+      - {nom: "première interface de la liste prise pour celle qui répond", reponse: [rouge, vert, jaune, bleu, d1], code: ORDRE_FAUX, positions: [2, 3]}
+      - {nom: "destination placée avant le dernier routeur", reponse: [rouge, vert, bleu, d1, jaune], code: ORDRE_FAUX, positions: [3, 4]}
+
+  - id: etoiles
+    titre: "Les étoiles"
+    type: calcul
+    types_erreur: [icmp-filtre]
+    concept: |
+      Une étoile `*` dans un traceroute veut dire qu'aucune réponse n'est revenue pour cette sonde dans le délai. Elle ne dit pas pourquoi. Un routeur peut très bien relayer le trafic tout en refusant d'émettre des ICMP « Time to live exceeded », par une règle de pare-feu ou une limite de débit ICMP.
+
+      La règle d'or : regarde la suite. Si les sauts suivants répondent et que la destination est atteinte, le paquet a bien traversé le routeur muet. Une vraie panne, au contraire, arrête tout : les lignes suivantes ne sont que des étoiles, ou une annotation comme `!N` (réseau injoignable) ou `!H` (hôte injoignable).
+
+      Le réseau est une ligne : a1 – r1 – r2 – r3 – c1. r1 porte 10.1.0.1 côté a1, r2 porte 10.0.12.2 côté r1, r3 porte 10.0.23.2 côté r2, et c1 porte 10.3.0.10. Sortie relevée sur a1 (`-n` : adresses sans DNS ; `-q 1` : une sonde par saut) :
+
+      ```
+      $ traceroute -n -q 1 10.3.0.10
+      traceroute to 10.3.0.10 (10.3.0.10), 30 hops max, 60 byte packets
+       1  10.1.0.1
+       2  *
+       3  10.0.23.2
+       4  10.3.0.10
+      ```
+    consigne: "Lis cette sortie : quel routeur ne répond pas, la destination est-elle atteinte, et quelle est la cause la plus probable ?"
+    champs:
+      - id: muet
+        libelle: "Le routeur qui ne répond pas"
+        question: libre
+        saisie: choix
+        choix: [{valeur: r1, libelle: "r1"}, {valeur: r2, libelle: "r2"}, {valeur: r3, libelle: "r3"}, {valeur: c1, libelle: "c1"}]
+      - {id: atteinte, libelle: "La destination est-elle atteinte ?", question: libre, saisie: ouinon}
+      - id: cause
+        libelle: "La cause la plus probable"
+        question: libre
+        saisie: choix
+        choix:
+          - {valeur: panne-routeur, libelle: "Le routeur est en panne ou éteint"}
+          - {valeur: route-absente, libelle: "Le routeur n'a pas de route vers la destination"}
+          - {valeur: icmp-bloque, libelle: "Le routeur relaie le trafic mais n'émet pas l'ICMP « Time to live exceeded »"}
+          - {valeur: boucle, libelle: "Une boucle de routage"}
+    indices:
+      '*':
+        - "Une ligne de traceroute correspond à un TTL, donc à un rang sur le chemin ; compte depuis a1."
+        - "Regarde les lignes qui suivent l'étoile : si une machine plus lointaine répond, le paquet est passé par le routeur muet."
+        - "Un routeur qui relaie les sondes suivantes fonctionne et route correctement : qu'est-ce qui peut l'empêcher de répondre à la seule sonde qui meurt chez lui ?"
+    solution: {muet: r2, atteinte: "oui", cause: icmp-bloque}
+    erreurs_typiques:
+      - {nom: "étoile prise pour une panne", reponse: {cause: panne-routeur}, code: REPONSE_FAUSSE, champ: cause}
+      - {nom: "rang de l'étoile mal compté", reponse: {muet: r3}, code: REPONSE_FAUSSE, champ: muet}
+      - {nom: "étoile prise pour une route manquante", reponse: {cause: route-absente}, code: REPONSE_FAUSSE, champ: cause}
+
+  - id: boucle
+    titre: "Casser une boucle de routage"
+    type: topologie
+    oracle: true
+    types_erreur: [boucle]
+    concept: |
+      Une boucle de routage apparaît quand deux routeurs se renvoient la même destination : r1 croit qu'elle est derrière r2, r2 croit qu'elle est derrière r1. Le paquet fait des allers-retours, son TTL baisse d'un cran à chaque passage, et le routeur qui le reçoit avec un TTL de 1 renvoie un ICMP « Time to live exceeded ».
+
+      Le traceroute la montre très bien : les deux mêmes adresses alternent jusqu'à la fin. Le ping, lui, affiche `Time to live exceeded` au lieu d'une réponse.
+
+      Pour la casser, il faut qu'au moins un des deux routeurs envoie la destination vers le bon voisin. Ici, le réseau 10.9.0.0/24 est derrière r3. r2 est un cul-de-sac : sa route par défaut renvoie tout vers r1.
+    consigne: "a1 ne joint pas n1 (10.9.0.10) : le paquet tourne en rond. Corrige les tables pour que n1 soit joignable."
+    topologie:
+      nodes:
+        - {id: a1, x: 60, y: 160, interfaces: [{name: eth0, addresses: ["10.1.0.10/24"]}], routes: ["default via 10.1.0.1"]}
+        - {id: r1, type: router, x: 240, y: 160,
+           interfaces: [{name: eth0, addresses: ["10.1.0.1/24"]}, {name: eth1, addresses: ["10.0.12.1/30"]}, {name: eth2, addresses: ["10.0.13.1/30"]}],
+           routes: ["10.9.0.0/24 via 10.0.12.2"]}
+        - {id: r2, type: router, x: 420, y: 20,
+           interfaces: [{name: eth0, addresses: ["10.0.12.2/30"]}],
+           routes: ["default via 10.0.12.1"]}
+        - {id: r3, type: router, x: 420, y: 300,
+           interfaces: [{name: eth0, addresses: ["10.0.13.2/30"]}, {name: eth1, addresses: ["10.9.0.1/24"]}],
+           routes: ["default via 10.0.13.1"]}
+        - {id: n1, type: server, x: 600, y: 300, interfaces: [{name: eth0, addresses: ["10.9.0.10/24"]}], routes: ["default via 10.9.0.1"]}
+      links:
+        - {a: "a1:eth0", b: "r1:eth0"}
+        - {a: "r1:eth1", b: "r2:eth0"}
+        - {a: "r1:eth2", b: "r3:eth0"}
+        - {a: "r3:eth1", b: "n1:eth0"}
+    modifiable:
+      - {noeud: r1, champs: [routes]}
+      - {noeud: r2, champs: [routes]}
+    objectifs:
+      - {id: ping, libelle: "a1 joint n1 (ping)", type: ping, de: a1, vers: n1}
+      - {id: chemin, libelle: "le trafic de a1 vers n1 passe par r1 puis r3", type: chemin, de: a1, vers: n1, passe_par: [r1, r3]}
+    envois:
+      - {libelle: "traceroute a1 → n1", op: traceroute, de: a1, vers: n1, options: {maxHops: 8}}
+    indices:
+      BOUCLE_ROUTAGE:
+        - "C'est un problème de couche 3 : lance le traceroute et regarde les adresses qui se répètent."
+        - "Deux routeurs se renvoient le paquet : chacun croit que l'autre sait où est la destination."
+        - "Lequel de ces deux routeurs est vraiment relié, par un voisin, au réseau de destination ?"
+      PAS_DE_ROUTE:
+        - "La boucle a disparu, mais un routeur rejette maintenant le paquet faute de route."
+        - "Supprimer la mauvaise route ne suffit pas : il faut aussi dire par où passer."
+        - "Quel voisin de ce routeur est relié au réseau de destination ?"
+      ARP_SANS_REPONSE:
+        - "Le routeur envoie une requête ARP sur le lien et personne ne répond : regarde quelle adresse il y cherche."
+        - "La passerelle d'une route est le voisin d'en face, pas une adresse du routeur lui-même ni une adresse que personne ne porte."
+        - "Sur le lien vers le bon voisin, quelle adresse porte ce voisin ?"
+    solution:
+      modifications: {r1: {routes: ["10.9.0.0/24 via 10.0.13.2"]}}
+    erreurs_typiques:
+      - {nom: "route fautive supprimée sans la remplacer", modifications: {r1: {routes: []}}, code: PAS_DE_ROUTE, noeud: r1}
+      - {nom: "boucle cassée chez r2, qui rejette au lieu de router", modifications: {r1: {routes: ["10.9.0.0/24 via 10.0.12.2"]}, r2: {routes: []}}, code: PAS_DE_ROUTE, noeud: r2}
+      - {nom: "sa propre adresse de lien comme passerelle", modifications: {r1: {routes: ["10.9.0.0/24 via 10.0.13.1"]}}, code: ARP_SANS_REPONSE, noeud: r1}
+      - {nom: "r2 corrigé avec sa propre adresse comme passerelle", modifications: {r1: {routes: ["10.9.0.0/24 via 10.0.12.2"]}, r2: {routes: ["default via 10.0.12.2"]}}, code: ARP_SANS_REPONSE, noeud: r2}
+
+  - id: asymetrie
+    titre: "Un chemin asymétrique"
+    type: calcul
+    types_erreur: [sens-fautif]
+    concept: |
+      Chaque routeur choisit la sortie d'après la destination du paquet, et seulement elle. L'aller et le retour n'ont donc aucune raison de suivre le même chemin : il suffit que deux routeurs aient des tables qui ne se répondent pas. On parle de routage asymétrique. Le trafic passe quand même, mais un traceroute lancé de chaque côté montre deux chemins différents.
+
+      Autre détail utile : un routeur émet son ICMP « Time to live exceeded » par l'interface de sa route vers la source, et c'est l'adresse de cette interface que le traceroute affiche. Quand le retour ne passe pas par où la sonde est entrée, l'adresse affichée n'est pas celle de l'interface d'entrée.
+
+      Le réseau : a1 (10.1.0.10) est derrière r1, b1 (10.2.0.10) derrière r2. r1 et r2 sont reliés directement (r1 10.0.12.1, r2 10.0.12.2) et aussi par r3 (r1 10.0.13.1 – r3 10.0.13.2 ; r3 10.0.23.1 – r2 10.0.23.2). r1 porte 10.1.0.1 côté a1, r2 porte 10.2.0.1 côté b1. Les tables :
+
+      ```
+      r1 : 10.2.0.0/24 via 10.0.12.2
+           10.0.23.0/30 via 10.0.13.2
+      r2 : 10.1.0.0/24 via 10.0.23.1
+      r3 : 10.1.0.0/24 via 10.0.13.1
+           10.2.0.0/24 via 10.0.23.2
+      ```
+
+      La deuxième route de r1 n'est pas décorative. Sans elle, r1 n'aurait aucune route vers l'adresse source de certains ICMP, et le filtrage par chemin inverse (`rp_filter`, réglé à 2, le mode lâche, sur Ubuntu et Fedora) les jetterait : la ligne correspondante deviendrait une étoile.
+    consigne: "Prédis les deux traceroute (traceroute -n vers l'autre machine, lancé depuis a1 puis depuis b1) : nombre de lignes et adresse affichée à la ligne 2."
+    champs:
+      - {id: lignes_a, libelle: "Depuis a1 : nombre de lignes (destination comprise)", question: libre, saisie: nombre}
+      - {id: saut2_a, libelle: "Depuis a1 : adresse affichée à la ligne 2", question: libre, aide: "adresse IPv4"}
+      - {id: lignes_b, libelle: "Depuis b1 : nombre de lignes (destination comprise)", question: libre, saisie: nombre}
+      - {id: saut2_b, libelle: "Depuis b1 : adresse affichée à la ligne 2", question: libre, aide: "adresse IPv4"}
+    indices:
+      '*':
+        - "Trace chaque sens séparément, en ne regardant que la destination du paquet et la table de chaque routeur traversé."
+        - "Pour l'adresse affichée à une ligne, ce n'est pas l'interface d'entrée qui compte, mais celle par laquelle ce routeur repart vers la machine qui a lancé le traceroute."
+        - "Pour le routeur de la ligne 2, quelle route de sa table couvre l'adresse de la source, et quelle interface porte la passerelle de cette route ?"
+    solution: {lignes_a: "3", saut2_a: "10.0.23.2", lignes_b: "4", saut2_b: "10.0.23.1"}
+    erreurs_typiques:
+      - {nom: "interface d'entrée prise pour celle qui répond", reponse: {saut2_a: "10.0.12.2"}, code: REPONSE_FAUSSE, champ: saut2_a}
+      - {nom: "retour supposé symétrique", reponse: {lignes_b: "3"}, code: REPONSE_FAUSSE, champ: lignes_b}
+      - {nom: "r2 placé à la ligne 2 du retour", reponse: {saut2_b: "10.0.12.2"}, code: REPONSE_FAUSSE, champ: saut2_b}

@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toutes les questions · Réseau · sysbank</title>
+<meta name="description" content="Le réseau d&#39;un ingénieur cloud, de l&#39;adresse IP et des couches jusqu&#39;aux routeurs, NAT, pare-feu, DNS, TLS et tunnels VPN, avec un simulateur qui montre où l&#39;on se trompe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=JetBrains+Mono:wght@400..700&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&amp;display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script>try{var s=localStorage,t=s.getItem("sysbank:theme");if(t===null&&s.getItem("kubebank:theme")){t=s.getItem("kubebank:theme");s.setItem("sysbank:theme",t)}if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-dom="reseau" style="--dom-l:#0b7468;--dom-d:#4fd1c0">
+<header class="top" data-mode="site">
+  <div class="top-in">
+    <a class="brand" href="../index.html" aria-label="sysbank, portail"><span class="brand-mark" aria-hidden="true"><i style="--c:#1d4ed8;--cd:#8aabff"></i><i style="--c:#0b7468;--cd:#4fd1c0"></i><i style="--c:#c2410c;--cd:#fb923c"></i><i style="--c:#7c3aed;--cd:#b794f6"></i><i style="--c:#be123c;--cd:#fb7185"></i></span><span>sys<b>bank</b></span></a>
+    <nav class="tabs" aria-label="Domaines">
+      <a href="../kubernetes/index.html" data-tab="kubernetes" style="--c:#1d4ed8;--cd:#8aabff"><i aria-hidden="true"></i>Kubernetes</a>
+      <a href="index.html" data-tab="reseau" style="--c:#0b7468;--cd:#4fd1c0" aria-current="page"><i aria-hidden="true"></i>Réseau</a>
+      <a href="../linux/index.html" data-tab="linux" style="--c:#c2410c;--cd:#fb923c"><i aria-hidden="true"></i>Linux<small>bientôt</small></a>
+      <a href="../stockage/index.html" data-tab="stockage" style="--c:#7c3aed;--cd:#b794f6"><i aria-hidden="true"></i>Stockage<small>bientôt</small></a>
+      <a href="../securite/index.html" data-tab="securite" style="--c:#be123c;--cd:#fb7185"><i aria-hidden="true"></i>Sécurité<small>bientôt</small></a>
+    </nav>
+    <button type="button" class="theme" id="kb-theme" aria-label="Basculer entre thème clair et thème sombre"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+  </div>
+  <div class="subnav-row">
+    <nav class="nav" aria-label="Pages du domaine Réseau">
+      <a href="index.html" data-nav="accueil">Chapitres</a>
+      <a href="questions.html" data-nav="questions">Toutes les questions</a>
+      <a href="labo.html" data-nav="labo">Simulateur réseau</a>
+      <a href="chaines.html" data-nav="chaines">Chaînes</a>
+      <a href="simulateur.html" data-nav="simulateur">Entretien simulé</a>
+      <a href="sources.html" data-nav="sources">Sources</a>
+    </nav>
+  </div>
+</header><main class="page" data-page="questions" data-domain="reseau">
+<header class="ch-head">
+  <p class="eyebrow">Classement général</p>
+  <h1>Toutes les questions, par niveau</h1>
+  <p class="lead">Les 152 questions du domaine Réseau, de la plus simple à la plus dure, tous chapitres confondus.</p>
+  <div class="filters">
+    <input type="search" data-kb="search" placeholder="Chercher un mot : MTU, NAT, DNS…" aria-label="Chercher dans les questions">
+    <div class="chips" role="group" aria-label="Filtrer par niveau">
+      <button type="button" class="chip" data-level-chip="1" aria-pressed="false"><span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span> 1</button>
+      <button type="button" class="chip" data-level-chip="2" aria-pressed="false"><span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span> 2</button>
+      <button type="button" class="chip" data-level-chip="3" aria-pressed="false"><span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span> 3</button>
+      <button type="button" class="chip" data-level-chip="4" aria-pressed="false"><span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span> 4</button>
+      <button type="button" class="chip" data-level-chip="5" aria-pressed="false"><span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span> 5</button>
+    </div>
+    <select data-kb="chapter" aria-label="Filtrer par chapitre">
+      <option value="">Tous les chapitres</option>
+      <option value="c-01-couches-encapsulation">1. Les couches et l&#39;encapsulation</option>
+      <option value="c-02-adressage-ipv4-ipv6">2. Adressage IPv4 et IPv6, masques et sous-réseaux</option>
+      <option value="c-03-ethernet-arp-commutation">3. Ethernet, ARP et commutation</option>
+      <option value="c-04-routage">4. Routage : tables, passerelles, routage dynamique</option>
+      <option value="c-05-nat-pare-feu">5. NAT et pare-feu (netfilter, nftables, groupes de sécurité)</option>
+      <option value="c-06-tcp-udp">6. TCP et UDP : ports, poignée de main, états, débit</option>
+      <option value="c-07-dns">7. DNS : résolution récursive, zones, cache</option>
+      <option value="c-08-tls-http">8. TLS et HTTP : certificats, SNI, proxys</option>
+      <option value="c-09-tunnels-vpn">9. Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec</option>
+      <option value="c-10-reseau-cloud-conteneurs">10. Réseau cloud et conteneurs : VPC, namespaces, veth, overlay</option>
+      <option value="c-11-equilibrage-haute-disponibilite">11. Équilibrage de charge et haute disponibilité</option>
+      <option value="c-12-depannage-reseau">12. Dépannage réseau en production</option>
+    </select>
+    <select data-kb="status" aria-label="Filtrer par état">
+      <option value="">Tous les états</option>
+      <option value="new">Jamais notée</option>
+      <option value="due">À revoir</option>
+      <option value="ok">Acquise</option>
+    </select>
+  </div>
+  <p class="count" data-kb="count" aria-live="polite">152 questions</p>
+</header>
+<ol class="rank" data-kb="rank">
+  <li data-qid="cou-adresses-par-couche" data-level="1" data-chapter="c-01-couches-encapsulation" data-text="mac, ip, port : qui sert à quoi, et lesquelles changent en route ? mac ipv4 ports routage">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.01</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-adresses-par-couche">MAC, IP, port : qui sert à quoi, et lesquelles changent en route ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Fondamentaux</span>
+  </li>
+  <li data-qid="cou-encapsulation" data-level="1" data-chapter="c-01-couches-encapsulation" data-text="que devient une requête http quand elle descend la pile ? encapsulation ethernet ipv4 tcp">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.02</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-encapsulation">Que devient une requête HTTP quand elle descend la pile ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Fondamentaux</span>
+  </li>
+  <li data-qid="cou-modeles-osi-tcpip" data-level="1" data-chapter="c-01-couches-encapsulation" data-text="à quoi servent les modèles osi et tcp/ip, et lequel utilises-tu vraiment ? couches osi tcp-ip methode">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.03</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-modeles-osi-tcpip">À quoi servent les modèles OSI et TCP/IP, et lequel utilises-tu vraiment ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Fondamentaux</span>
+  </li>
+  <li data-qid="adr-ip-et-masque" data-level="1" data-chapter="c-02-adressage-ipv4-ipv6" data-text="que signifie 10.1.0.10/24, et à quoi sert le masque ? ipv4 masque cidr">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.01</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-ip-et-masque">Que signifie 10.1.0.10/24, et à quoi sert le masque ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Fondamentaux</span>
+  </li>
+  <li data-qid="adr-privees-publiques" data-level="1" data-chapter="c-02-adressage-ipv4-ipv6" data-text="adresses privées, publiques, réservées : lesquelles connais-tu par cœur ? ipv4 rfc1918 cgnat iana">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.02</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-privees-publiques">Adresses privées, publiques, réservées : lesquelles connais-tu par cœur ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Fondamentaux</span>
+  </li>
+  <li data-qid="eth-arp" data-level="1" data-chapter="c-03-ethernet-arp-commutation" data-text="comment un hôte trouve-t-il l&#39;adresse mac de sa passerelle ? arp cache ethernet">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.01</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-arp">Comment un hôte trouve-t-il l'adresse MAC de sa passerelle ?</a>
+    <span class="where">Ethernet, ARP et commutation · Fondamentaux</span>
+  </li>
+  <li data-qid="eth-trame" data-level="1" data-chapter="c-03-ethernet-arp-commutation" data-text="que contient une trame ethernet, et que fait un commutateur avec ? ethernet trame commutateur mac">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.02</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-trame">Que contient une trame Ethernet, et que fait un commutateur avec ?</a>
+    <span class="where">Ethernet, ARP et commutation · Fondamentaux</span>
+  </li>
+  <li data-qid="rte-passerelle" data-level="1" data-chapter="c-04-routage" data-text="qu&#39;est-ce qu&#39;une passerelle par défaut, et que se passe-t-il sans elle ? routage passerelle ip-route">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.01</span>
+    <a href="c-04-routage.html#q-rte-passerelle">Qu'est-ce qu'une passerelle par défaut, et que se passe-t-il sans elle ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Fondamentaux</span>
+  </li>
+  <li data-qid="rte-table" data-level="1" data-chapter="c-04-routage" data-text="que lis-tu dans la sortie de ip route de ce routeur ? routage ip-route table">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.02</span>
+    <a href="c-04-routage.html#q-rte-table">Que lis-tu dans la sortie de <code>ip route</code> de ce routeur ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Fondamentaux</span>
+  </li>
+  <li data-qid="nat-pourquoi" data-level="1" data-chapter="c-05-nat-pare-feu" data-text="qu&#39;est-ce que le nat, et pourquoi tout le monde en a ? nat masquerade conntrack pat">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.01</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-pourquoi">Qu'est-ce que le NAT, et pourquoi tout le monde en a ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Fondamentaux</span>
+  </li>
+  <li data-qid="nat-stateful" data-level="1" data-chapter="c-05-nat-pare-feu" data-text="pare-feu sans état contre pare-feu avec état : quelle différence, avec un exemple ? pare-feu conntrack nftables etat">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.02</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-stateful">Pare-feu sans état contre pare-feu avec état : quelle différence, avec un exemple ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Fondamentaux</span>
+  </li>
+  <li data-qid="tcp-ports" data-level="1" data-chapter="c-06-tcp-udp" data-text="qu&#39;est-ce qu&#39;un port, et que veut dire « écouter sur 0.0.0.0:80 » ? tcp ports socket ss">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.01</span>
+    <a href="c-06-tcp-udp.html#q-tcp-ports">Qu'est-ce qu'un port, et que veut dire « écouter sur 0.0.0.0:80 » ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Fondamentaux</span>
+  </li>
+  <li data-qid="tcp-vs-udp" data-level="1" data-chapter="c-06-tcp-udp" data-text="tcp ou udp : que garantit chacun, et qui choisit udp ? tcp udp transport">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.02</span>
+    <a href="c-06-tcp-udp.html#q-tcp-vs-udp">TCP ou UDP : que garantit chacun, et qui choisit UDP ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Fondamentaux</span>
+  </li>
+  <li data-qid="dns-enregistrements" data-level="1" data-chapter="c-07-dns" data-text="a, aaaa, cname, mx, txt, ns, soa, ptr : à quoi sert chacun ? dns enregistrements zone">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.01</span>
+    <a href="c-07-dns.html#q-dns-enregistrements">A, AAAA, CNAME, MX, TXT, NS, SOA, PTR : à quoi sert chacun ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Fondamentaux</span>
+  </li>
+  <li data-qid="dns-resolution" data-level="1" data-chapter="c-07-dns" data-text="que se passe-t-il, côté dns, quand tu tapes un nom dans un navigateur ? dns resolution recursif cache">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.02</span>
+    <a href="c-07-dns.html#q-dns-resolution">Que se passe-t-il, côté DNS, quand tu tapes un nom dans un navigateur ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Fondamentaux</span>
+  </li>
+  <li data-qid="tls-http-requete" data-level="1" data-chapter="c-08-tls-http" data-text="que contient une requête http/1.1, et que contient la réponse ? http curl codes-etat">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.01</span>
+    <a href="c-08-tls-http.html#q-tls-http-requete">Que contient une requête HTTP/1.1, et que contient la réponse ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Fondamentaux</span>
+  </li>
+  <li data-qid="tls-a-quoi-sert" data-level="1" data-chapter="c-08-tls-http" data-text="qu&#39;apporte tls, et qu&#39;est-ce qu&#39;un certificat ? tls certificat pki">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.02</span>
+    <a href="c-08-tls-http.html#q-tls-a-quoi-sert">Qu'apporte TLS, et qu'est-ce qu'un certificat ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Fondamentaux</span>
+  </li>
+  <li data-qid="vpn-quoi" data-level="1" data-chapter="c-09-tunnels-vpn" data-text="qu&#39;est-ce qu&#39;un tunnel, et qu&#39;est-ce qui en fait un vpn ? tunnel vpn encapsulation wireguard">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.01</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-quoi">Qu'est-ce qu'un tunnel, et qu'est-ce qui en fait un VPN ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Fondamentaux</span>
+  </li>
+  <li data-qid="cld-public-prive" data-level="1" data-chapter="c-10-reseau-cloud-conteneurs" data-text="sous-réseau public contre privé : qu&#39;est-ce qui fait la différence ? vpc sous-reseau routage nat">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.01</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-public-prive">Sous-réseau public contre privé : qu'est-ce qui fait la différence ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Fondamentaux</span>
+  </li>
+  <li data-qid="cld-vpc" data-level="1" data-chapter="c-10-reseau-cloud-conteneurs" data-text="qu&#39;est-ce qu&#39;un vpc, et que contient-il ? vpc cloud sous-reseau routage">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.02</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-vpc">Qu'est-ce qu'un VPC, et que contient-il ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Fondamentaux</span>
+  </li>
+  <li data-qid="lb-l4-l7" data-level="1" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="répartiteur l4 contre répartiteur l7 : que voit chacun ? repartiteur haproxy l4 l7">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.01</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-l4-l7">Répartiteur L4 contre répartiteur L7 : que voit chacun ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Fondamentaux</span>
+  </li>
+  <li data-qid="dep-methode" data-level="1" data-chapter="c-12-depannage-reseau" data-text="quelle est ta méthode quand « le réseau ne marche pas » ? depannage methode routage">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.01</span>
+    <a href="c-12-depannage-reseau.html#q-dep-methode">Quelle est ta méthode quand « le réseau ne marche pas » ?</a>
+    <span class="where">Dépannage réseau en production · Fondamentaux</span>
+  </li>
+  <li data-qid="dep-ping-limites" data-level="1" data-chapter="c-12-depannage-reseau" data-text="que prouve un ping, et que ne prouve-t-il pas ? depannage icmp ping">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.02</span>
+    <a href="c-12-depannage-reseau.html#q-dep-ping-limites">Que prouve un ping, et que ne prouve-t-il pas ?</a>
+    <span class="where">Dépannage réseau en production · Fondamentaux</span>
+  </li>
+  <li data-qid="cou-en-tete-ipv4" data-level="2" data-chapter="c-01-couches-encapsulation" data-text="lis-moi un en-tête ipv4 : quels champs comptent en dépannage ? ipv4 en-tete ttl tcpdump">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.04</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-en-tete-ipv4">Lis-moi un en-tête IPv4 : quels champs comptent en dépannage ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Mid-level</span>
+  </li>
+  <li data-qid="cou-mtu-mss" data-level="2" data-chapter="c-01-couches-encapsulation" data-text="qu&#39;est-ce que la mtu, et quelle différence avec le mss ? mtu mss tcp ethernet">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.05</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-mtu-mss">Qu'est-ce que la MTU, et quelle différence avec le MSS ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Mid-level</span>
+  </li>
+  <li data-qid="cou-ou-vit-chaque-couche" data-level="2" data-chapter="c-01-couches-encapsulation" data-text="où vit chaque couche dans linux ? linux noyau socket outils">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.06</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-ou-vit-chaque-couche">Où vit chaque couche dans Linux ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Mid-level</span>
+  </li>
+  <li data-qid="adr-agregation" data-level="2" data-chapter="c-02-adressage-ipv4-ipv6" data-text="qu&#39;est-ce qu&#39;agréger des routes, et quand est-ce que ça casse ? ipv4 agregation routage cidr">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.03</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-agregation">Qu'est-ce qu'agréger des routes, et quand est-ce que ça casse ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Mid-level</span>
+  </li>
+  <li data-qid="adr-calcul-sous-reseau" data-level="2" data-chapter="c-02-adressage-ipv4-ipv6" data-text="combien d&#39;hôtes dans un /27, et quelles adresses sont utilisables ? ipv4 sous-reseau cidr rfc3021">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.04</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-calcul-sous-reseau">Combien d'hôtes dans un /27, et quelles adresses sont utilisables ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Mid-level</span>
+  </li>
+  <li data-qid="adr-meme-reseau" data-level="2" data-chapter="c-02-adressage-ipv4-ipv6" data-text="comment un hôte décide-t-il qu&#39;une destination est sur son lien ? ipv4 masque arp routage">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.05</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-meme-reseau">Comment un hôte décide-t-il qu'une destination est sur son lien ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Mid-level</span>
+  </li>
+  <li data-qid="adr-vlsm" data-level="2" data-chapter="c-02-adressage-ipv4-ipv6" data-text="comment découpes-tu un /22 pour quatre réseaux de tailles différentes ? ipv4 vlsm cidr sous-reseau">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.06</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-vlsm">Comment découpes-tu un /22 pour quatre réseaux de tailles différentes ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Mid-level</span>
+  </li>
+  <li data-qid="eth-arp-hors-reseau" data-level="2" data-chapter="c-03-ethernet-arp-commutation" data-text="pourquoi un hôte ne fait-il jamais d&#39;arp pour une adresse hors de son réseau ? arp passerelle masque routage">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.03</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-arp-hors-reseau">Pourquoi un hôte ne fait-il jamais d'ARP pour une adresse hors de son réseau ?</a>
+    <span class="where">Ethernet, ARP et commutation · Mid-level</span>
+  </li>
+  <li data-qid="eth-gratuitous-arp" data-level="2" data-chapter="c-03-ethernet-arp-commutation" data-text="à quoi sert un arp gratuit, et quel lien avec la bascule d&#39;une adresse virtuelle ? arp vrrp haute-disponibilite vip">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.04</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-gratuitous-arp">À quoi sert un ARP gratuit, et quel lien avec la bascule d'une adresse virtuelle ?</a>
+    <span class="where">Ethernet, ARP et commutation · Mid-level</span>
+  </li>
+  <li data-qid="eth-hub-switch-routeur" data-level="2" data-chapter="c-03-ethernet-arp-commutation" data-text="domaine de collision, domaine de diffusion : qu&#39;est-ce qui coupe l&#39;un et l&#39;autre ? diffusion commutateur routeur vlan">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.05</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-hub-switch-routeur">Domaine de collision, domaine de diffusion : qu'est-ce qui coupe l'un et l'autre ?</a>
+    <span class="where">Ethernet, ARP et commutation · Mid-level</span>
+  </li>
+  <li data-qid="eth-vlan" data-level="2" data-chapter="c-03-ethernet-arp-commutation" data-text="qu&#39;est-ce qu&#39;un vlan, un port d&#39;accès et un port trunk ? vlan 802.1q trunk bridge">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.06</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-vlan">Qu'est-ce qu'un VLAN, un port d'accès et un port trunk ?</a>
+    <span class="where">Ethernet, ARP et commutation · Mid-level</span>
+  </li>
+  <li data-qid="rte-ip-forward" data-level="2" data-chapter="c-04-routage" data-text="qu&#39;est-ce qui transforme une machine linux en routeur ? routage sysctl ip-forward netns">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.03</span>
+    <a href="c-04-routage.html#q-rte-ip-forward">Qu'est-ce qui transforme une machine Linux en routeur ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Mid-level</span>
+  </li>
+  <li data-qid="rte-plus-long-prefixe" data-level="2" data-chapter="c-04-routage" data-text="deux routes couvrent la destination : laquelle gagne ? routage prefixe metrique ip-route">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.04</span>
+    <a href="c-04-routage.html#q-rte-plus-long-prefixe">Deux routes couvrent la destination : laquelle gagne ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Mid-level</span>
+  </li>
+  <li data-qid="rte-retour" data-level="2" data-chapter="c-04-routage" data-text="le ping part mais ne revient pas : pourquoi le chemin retour compte-t-il autant que l&#39;aller ? routage retour asymetrie tcpdump">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.05</span>
+    <a href="c-04-routage.html#q-rte-retour">Le ping part mais ne revient pas : pourquoi le chemin retour compte-t-il autant que l'aller ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Mid-level</span>
+  </li>
+  <li data-qid="rte-ttl-traceroute" data-level="2" data-chapter="c-04-routage" data-text="comment fonctionne traceroute, et que veulent dire les étoiles ? routage traceroute ttl icmp">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.06</span>
+    <a href="c-04-routage.html#q-rte-ttl-traceroute">Comment fonctionne traceroute, et que veulent dire les étoiles ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Mid-level</span>
+  </li>
+  <li data-qid="nat-chaines-netfilter" data-level="2" data-chapter="c-05-nat-pare-feu" data-text="prerouting, input, forward, output, postrouting : quel paquet passe par où ? netfilter nftables crochets nat">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.03</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-chaines-netfilter">Prerouting, input, forward, output, postrouting : quel paquet passe par où ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Mid-level</span>
+  </li>
+  <li data-qid="nat-dnat-port" data-level="2" data-chapter="c-05-nat-pare-feu" data-text="comment publies-tu le port 80 d&#39;un serveur interne sur l&#39;adresse publique de la passerelle ? nat dnat nftables publication">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.04</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-dnat-port">Comment publies-tu le port 80 d'un serveur interne sur l'adresse publique de la passerelle ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Mid-level</span>
+  </li>
+  <li data-qid="nat-ordre-regles" data-level="2" data-chapter="c-05-nat-pare-feu" data-text="pourquoi l&#39;ordre des règles compte-t-il, et que fait la politique par défaut ? pare-feu nftables ordre politique">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.05</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-ordre-regles">Pourquoi l'ordre des règles compte-t-il, et que fait la politique par défaut ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Mid-level</span>
+  </li>
+  <li data-qid="tcp-etats" data-level="2" data-chapter="c-06-tcp-udp" data-text="comment lis-tu les états tcp de ss : listen, estab, time-wait, close-wait ? tcp ss etats depannage">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.03</span>
+    <a href="c-06-tcp-udp.html#q-tcp-etats">Comment lis-tu les états TCP de ss : LISTEN, ESTAB, TIME-WAIT, CLOSE-WAIT ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Mid-level</span>
+  </li>
+  <li data-qid="tcp-poignee-main" data-level="2" data-chapter="c-06-tcp-udp" data-text="peux-tu dérouler la poignée de main tcp, puis la fermeture de la connexion ? tcp handshake tcpdump sequence">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.04</span>
+    <a href="c-06-tcp-udp.html#q-tcp-poignee-main">Peux-tu dérouler la poignée de main TCP, puis la fermeture de la connexion ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Mid-level</span>
+  </li>
+  <li data-qid="tcp-refused-timeout" data-level="2" data-chapter="c-06-tcp-udp" data-text="« connection refused » ou « timed out » : qu&#39;est-ce que chacun te dit ? tcp udp depannage pare-feu">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.05</span>
+    <a href="c-06-tcp-udp.html#q-tcp-refused-timeout">« Connection refused » ou « timed out » : qu'est-ce que chacun te dit ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Mid-level</span>
+  </li>
+  <li data-qid="dns-cname-apex" data-level="2" data-chapter="c-07-dns" data-text="pourquoi ne peux-tu pas mettre un cname sur example.com lui-même, et comment les fournisseurs contournent-ils la règle ? dns cname apex alias">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.03</span>
+    <a href="c-07-dns.html#q-dns-cname-apex">Pourquoi ne peux-tu pas mettre un CNAME sur <code>example.com</code> lui-même, et comment les fournisseurs contournent-ils la règle ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Mid-level</span>
+  </li>
+  <li data-qid="dns-dig" data-level="2" data-chapter="c-07-dns" data-text="comment lis-tu une réponse dig : drapeaux, sections, ttl et statut ? dns dig depannage">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.04</span>
+    <a href="c-07-dns.html#q-dns-dig">Comment lis-tu une réponse <code>dig</code> : drapeaux, sections, TTL et statut ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Mid-level</span>
+  </li>
+  <li data-qid="dns-resolv-conf" data-level="2" data-chapter="c-07-dns" data-text="comment linux choisit-il son serveur dns, et pourquoi dig et ping ne voient-ils pas la même adresse ? dns nsswitch resolv-conf systemd-resolved">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.05</span>
+    <a href="c-07-dns.html#q-dns-resolv-conf">Comment Linux choisit-il son serveur DNS, et pourquoi <code>dig</code> et <code>ping</code> ne voient-ils pas la même adresse ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Mid-level</span>
+  </li>
+  <li data-qid="dns-ttl-cache" data-level="2" data-chapter="c-07-dns" data-text="tu as changé un enregistrement dns il y a dix minutes et certains clients voient encore l&#39;ancienne valeur : pourquoi ? dns ttl cache migration">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.06</span>
+    <a href="c-07-dns.html#q-dns-ttl-cache">Tu as changé un enregistrement DNS il y a dix minutes et certains clients voient encore l'ancienne valeur : pourquoi ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Mid-level</span>
+  </li>
+  <li data-qid="tls-chaine-confiance" data-level="2" data-chapter="c-08-tls-http" data-text="pourquoi curl répond-il « unable to get local issuer certificate » ? tls certificat chaine curl">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.03</span>
+    <a href="c-08-tls-http.html#q-tls-chaine-confiance">Pourquoi curl répond-il « unable to get local issuer certificate » ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Mid-level</span>
+  </li>
+  <li data-qid="tls-poignee-main-13" data-level="2" data-chapter="c-08-tls-http" data-text="comment se déroule une poignée de main tls 1.3 ? tls handshake openssl">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.04</span>
+    <a href="c-08-tls-http.html#q-tls-poignee-main-13">Comment se déroule une poignée de main TLS 1.3 ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Mid-level</span>
+  </li>
+  <li data-qid="tls-sni-san" data-level="2" data-chapter="c-08-tls-http" data-text="sni et san : comment un serveur sert-il plusieurs domaines https sur une seule adresse ip ? tls sni san certificat">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.05</span>
+    <a href="c-08-tls-http.html#q-tls-sni-san">SNI et SAN : comment un serveur sert-il plusieurs domaines HTTPS sur une seule adresse IP ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Mid-level</span>
+  </li>
+  <li data-qid="tls-http-versions" data-level="2" data-chapter="c-08-tls-http" data-text="http/1.1, http/2, http/3 : quelles différences comptent en production ? http http2 http3 alpn">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.06</span>
+    <a href="c-08-tls-http.html#q-tls-http-versions">HTTP/1.1, HTTP/2, HTTP/3 : quelles différences comptent en production ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Mid-level</span>
+  </li>
+  <li data-qid="vpn-gre-ipip" data-level="2" data-chapter="c-09-tunnels-vpn" data-text="gre et ipip : comment ça marche, et pourquoi sans chiffrement ? gre ipip tunnel mtu">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.02</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-gre-ipip">GRE et IPIP : comment ça marche, et pourquoi sans chiffrement ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Mid-level</span>
+  </li>
+  <li data-qid="vpn-site-a-site-vs-nomade" data-level="2" data-chapter="c-09-tunnels-vpn" data-text="vpn site à site contre accès distant : quelles différences de conception ? vpn site-a-site nomade split-tunnel">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.03</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-site-a-site-vs-nomade">VPN site à site contre accès distant : quelles différences de conception ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Mid-level</span>
+  </li>
+  <li data-qid="vpn-wireguard" data-level="2" data-chapter="c-09-tunnels-vpn" data-text="comment fonctionne wireguard ? wireguard vpn cryptokey-routing udp">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.04</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-wireguard">Comment fonctionne WireGuard ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Mid-level</span>
+  </li>
+  <li data-qid="cld-namespaces-linux" data-level="2" data-chapter="c-10-reseau-cloud-conteneurs" data-text="comment un conteneur a-t-il son propre réseau ? conteneurs netns veth nat">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.03</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-namespaces-linux">Comment un conteneur a-t-il son propre réseau ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Mid-level</span>
+  </li>
+  <li data-qid="cld-nat-gateway" data-level="2" data-chapter="c-10-reseau-cloud-conteneurs" data-text="comment une instance privée sort-elle sur internet ? vpc nat passerelle cout">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.04</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-nat-gateway">Comment une instance privée sort-elle sur Internet ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Mid-level</span>
+  </li>
+  <li data-qid="cld-sg-nacl" data-level="2" data-chapter="c-10-reseau-cloud-conteneurs" data-text="groupes de sécurité et nacl : quelles règles écris-tu pour un serveur web ? vpc pare-feu conntrack ports">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.05</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-sg-nacl">Groupes de sécurité et NACL : quelles règles écris-tu pour un serveur web ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Mid-level</span>
+  </li>
+  <li data-qid="lb-algorithmes" data-level="2" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="tourniquet, moindres connexions, hachage cohérent : lequel choisis-tu, et pourquoi ? repartiteur haproxy hachage algorithme">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.02</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-algorithmes">Tourniquet, moindres connexions, hachage cohérent : lequel choisis-tu, et pourquoi ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Mid-level</span>
+  </li>
+  <li data-qid="lb-health-checks" data-level="2" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="sondes de santé actives et passives : comment les régler, et quel est le piège du « tout est sain » ? repartiteur haproxy sonde disponibilite">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.03</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-health-checks">Sondes de santé actives et passives : comment les régler, et quel est le piège du « tout est sain » ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Mid-level</span>
+  </li>
+  <li data-qid="lb-ip-source" data-level="2" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="le serveur voit l&#39;adresse du répartiteur, pas celle du client : comment la retrouver ? repartiteur x-forwarded-for proxy-protocol haproxy">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.04</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-ip-source">Le serveur voit l'adresse du répartiteur, pas celle du client : comment la retrouver ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Mid-level</span>
+  </li>
+  <li data-qid="dep-ss-ip" data-level="2" data-chapter="c-12-depannage-reseau" data-text="quelles sont les cinq commandes iproute2 à connaître pour un diagnostic ? depannage iproute2 ss">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.03</span>
+    <a href="c-12-depannage-reseau.html#q-dep-ss-ip">Quelles sont les cinq commandes iproute2 à connaître pour un diagnostic ?</a>
+    <span class="where">Dépannage réseau en production · Mid-level</span>
+  </li>
+  <li data-qid="dep-dig-curl" data-level="2" data-chapter="c-12-depannage-reseau" data-text="comment sépares-tu dns, tcp, tls et http avec curl ? depannage curl dns tls">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.04</span>
+    <a href="c-12-depannage-reseau.html#q-dep-dig-curl">Comment sépares-tu DNS, TCP, TLS et HTTP avec curl ?</a>
+    <span class="where">Dépannage réseau en production · Mid-level</span>
+  </li>
+  <li data-qid="dep-tcpdump" data-level="2" data-chapter="c-12-depannage-reseau" data-text="comment fais-tu une capture ciblée avec tcpdump, et comment la lis-tu ? depannage tcpdump capture">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.05</span>
+    <a href="c-12-depannage-reseau.html#q-dep-tcpdump">Comment fais-tu une capture ciblée avec tcpdump, et comment la lis-tu ?</a>
+    <span class="where">Dépannage réseau en production · Mid-level</span>
+  </li>
+  <li data-qid="cou-fragmentation" data-level="3" data-chapter="c-01-couches-encapsulation" data-text="quand un paquet est-il fragmenté, et pourquoi faut-il l&#39;éviter ? fragmentation mtu icmp ipv6">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.07</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-fragmentation">Quand un paquet est-il fragmenté, et pourquoi faut-il l'éviter ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Mid-level confirmé</span>
+  </li>
+  <li data-qid="cou-offloads" data-level="3" data-chapter="c-01-couches-encapsulation" data-text="pourquoi tcpdump montre-t-il des paquets de plusieurs dizaines de kilo-octets alors que la mtu est 1 500 ? offload tso gso tcpdump">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.08</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-offloads">Pourquoi tcpdump montre-t-il des paquets de plusieurs dizaines de kilo-octets alors que la MTU est 1 500 ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Mid-level confirmé</span>
+  </li>
+  <li data-qid="cou-pmtud-trou-noir" data-level="3" data-chapter="c-01-couches-encapsulation" data-text="qu&#39;est-ce qu&#39;un trou noir pmtud, et comment le reconnaître ? pmtud mtu icmp mss">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.09</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-pmtud-trou-noir">Qu'est-ce qu'un trou noir PMTUD, et comment le reconnaître ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Mid-level confirmé</span>
+  </li>
+  <li data-qid="adr-dhcp" data-level="3" data-chapter="c-02-adressage-ipv4-ipv6" data-text="comment se déroule un échange dhcp, et que casse un changement de sous-réseau ? dhcp ipv4 relais bail">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.07</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-dhcp">Comment se déroule un échange DHCP, et que casse un changement de sous-réseau ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Mid-level confirmé</span>
+  </li>
+  <li data-qid="adr-ipv6-autoconfig" data-level="3" data-chapter="c-02-adressage-ipv4-ipv6" data-text="comment un hôte ipv6 obtient-il son adresse sans dhcp ? ipv6 slaac ndp dad">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.08</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-ipv6-autoconfig">Comment un hôte IPv6 obtient-il son adresse sans DHCP ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Mid-level confirmé</span>
+  </li>
+  <li data-qid="adr-ipv6-format" data-level="3" data-chapter="c-02-adressage-ipv4-ipv6" data-text="comment lis-tu une adresse ipv6 : abréviation, préfixe et portée ? ipv6 link-local ula rfc5952">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.09</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-ipv6-format">Comment lis-tu une adresse IPv6 : abréviation, préfixe et portée ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Mid-level confirmé</span>
+  </li>
+  <li data-qid="eth-boucle-stp" data-level="3" data-chapter="c-03-ethernet-arp-commutation" data-text="que se passe-t-il quand on boucle deux commutateurs, et que fait stp ? stp boucle diffusion bridge">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.07</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-boucle-stp">Que se passe-t-il quand on boucle deux commutateurs, et que fait STP ?</a>
+    <span class="where">Ethernet, ARP et commutation · Mid-level confirmé</span>
+  </li>
+  <li data-qid="eth-routage-inter-vlan" data-level="3" data-chapter="c-03-ethernet-arp-commutation" data-text="comment deux vlan communiquent-ils ? vlan routage trunk svi">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.08</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-routage-inter-vlan">Comment deux VLAN communiquent-ils ?</a>
+    <span class="where">Ethernet, ARP et commutation · Mid-level confirmé</span>
+  </li>
+  <li data-qid="eth-veth-bridge" data-level="3" data-chapter="c-03-ethernet-arp-commutation" data-text="veth, bridge, macvlan, ipvlan : quand utilises-tu chacun ? veth bridge macvlan ipvlan">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.09</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-veth-bridge">veth, bridge, macvlan, ipvlan : quand utilises-tu chacun ?</a>
+    <span class="where">Ethernet, ARP et commutation · Mid-level confirmé</span>
+  </li>
+  <li data-qid="rte-boucle" data-level="3" data-chapter="c-04-routage" data-text="comment naît une boucle de routage, et comment la vois-tu ? routage boucle ttl traceroute">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.07</span>
+    <a href="c-04-routage.html#q-rte-boucle">Comment naît une boucle de routage, et comment la vois-tu ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Mid-level confirmé</span>
+  </li>
+  <li data-qid="rte-icmp-redirect-unreachable" data-level="3" data-chapter="c-04-routage" data-text="quels messages icmp le routage produit-il, et pourquoi ne faut-il pas tout filtrer ? routage icmp redirect pare-feu">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.08</span>
+    <a href="c-04-routage.html#q-rte-icmp-redirect-unreachable">Quels messages ICMP le routage produit-il, et pourquoi ne faut-il pas tout filtrer ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Mid-level confirmé</span>
+  </li>
+  <li data-qid="rte-routage-politique" data-level="3" data-chapter="c-04-routage" data-text="comment routes-tu selon la source du paquet, avec ip rule et plusieurs tables ? routage ip-rule politique fwmark">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.09</span>
+    <a href="c-04-routage.html#q-rte-routage-politique">Comment routes-tu selon la source du paquet, avec <code>ip rule</code> et plusieurs tables ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Mid-level confirmé</span>
+  </li>
+  <li data-qid="rte-rp-filter" data-level="3" data-chapter="c-04-routage" data-text="qu&#39;est-ce que le filtrage de chemin inverse, et quand casse-t-il un routage asymétrique ? routage rp-filter asymetrie sysctl">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.10</span>
+    <a href="c-04-routage.html#q-rte-rp-filter">Qu'est-ce que le filtrage de chemin inverse, et quand casse-t-il un routage asymétrique ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Mid-level confirmé</span>
+  </li>
+  <li data-qid="nat-conntrack-table" data-level="3" data-chapter="c-05-nat-pare-feu" data-text="que contient la table conntrack, et que se passe-t-il quand elle est pleine ? conntrack nat sysctl capacite">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.06</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-conntrack-table">Que contient la table conntrack, et que se passe-t-il quand elle est pleine ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Mid-level confirmé</span>
+  </li>
+  <li data-qid="nat-hairpin" data-level="3" data-chapter="c-05-nat-pare-feu" data-text="pourquoi un client du réseau interne n&#39;arrive-t-il pas à joindre le service publié sur l&#39;adresse publique ? nat dnat hairpin conntrack">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.07</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-hairpin">Pourquoi un client du réseau interne n'arrive-t-il pas à joindre le service publié sur l'adresse publique ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Mid-level confirmé</span>
+  </li>
+  <li data-qid="nat-iptables-nftables" data-level="3" data-chapter="c-05-nat-pare-feu" data-text="iptables, iptables-nft, nftables : qui fait quoi aujourd&#39;hui ? iptables nftables netfilter migration">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.08</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-iptables-nftables">iptables, iptables-nft, nftables : qui fait quoi aujourd'hui ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Mid-level confirmé</span>
+  </li>
+  <li data-qid="nat-ports-epuises" data-level="3" data-chapter="c-05-nat-pare-feu" data-text="épuisement des ports source derrière un nat : quels symptômes, et quels remèdes ? nat ports conntrack cloud">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.09</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-ports-epuises">Épuisement des ports source derrière un NAT : quels symptômes, et quels remèdes ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Mid-level confirmé</span>
+  </li>
+  <li data-qid="tcp-backlog" data-level="3" data-chapter="c-06-tcp-udp" data-text="file syn et file d&#39;acceptation : que se passe-t-il quand l&#39;application n&#39;accepte pas assez vite ? tcp backlog somaxconn ss">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.06</span>
+    <a href="c-06-tcp-udp.html#q-tcp-backlog">File SYN et file d'acceptation : que se passe-t-il quand l'application n'accepte pas assez vite ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Mid-level confirmé</span>
+  </li>
+  <li data-qid="tcp-fenetre-debit" data-level="3" data-chapter="c-06-tcp-udp" data-text="pourquoi un transfert entre deux régions plafonne-t-il bien en dessous du débit du lien ? tcp fenetre debit latence">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.07</span>
+    <a href="c-06-tcp-udp.html#q-tcp-fenetre-debit">Pourquoi un transfert entre deux régions plafonne-t-il bien en dessous du débit du lien ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Mid-level confirmé</span>
+  </li>
+  <li data-qid="tcp-keepalive" data-level="3" data-chapter="c-06-tcp-udp" data-text="une connexion inactive meurt après 350 secondes derrière une passerelle nat : pourquoi, et quelle parade ? tcp keepalive nat cloud">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.08</span>
+    <a href="c-06-tcp-udp.html#q-tcp-keepalive">Une connexion inactive meurt après 350 secondes derrière une passerelle NAT : pourquoi, et quelle parade ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Mid-level confirmé</span>
+  </li>
+  <li data-qid="tcp-time-wait" data-level="3" data-chapter="c-06-tcp-udp" data-text="time-wait : pourquoi cet état existe-t-il, et faut-il le « régler » ? tcp time-wait sysctl ports">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.09</span>
+    <a href="c-06-tcp-udp.html#q-tcp-time-wait">TIME-WAIT : pourquoi cet état existe-t-il, et faut-il le « régler » ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Mid-level confirmé</span>
+  </li>
+  <li data-qid="dns-delegation" data-level="3" data-chapter="c-07-dns" data-text="comment délègue-t-on une sous-zone, et à quoi sert un enregistrement glue ? dns delegation glue zone">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.07</span>
+    <a href="c-07-dns.html#q-dns-delegation">Comment délègue-t-on une sous-zone, et à quoi sert un enregistrement glue ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Mid-level confirmé</span>
+  </li>
+  <li data-qid="dns-servfail" data-level="3" data-chapter="c-07-dns" data-text="nxdomain, servfail, délai dépassé : trois pannes dns, trois causes. comment les distingues-tu ? dns depannage servfail nxdomain">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.08</span>
+    <a href="c-07-dns.html#q-dns-servfail">NXDOMAIN, SERVFAIL, délai dépassé : trois pannes DNS, trois causes. Comment les distingues-tu ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Mid-level confirmé</span>
+  </li>
+  <li data-qid="dns-split-horizon" data-level="3" data-chapter="c-07-dns" data-text="le même nom doit répondre une adresse privée à l&#39;intérieur et une adresse publique dehors : comment fais-tu, et quels sont les pièges ? dns split-horizon vpc route53">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.09</span>
+    <a href="c-07-dns.html#q-dns-split-horizon">Le même nom doit répondre une adresse privée à l'intérieur et une adresse publique dehors : comment fais-tu, et quels sont les pièges ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Mid-level confirmé</span>
+  </li>
+  <li data-qid="dns-udp-tcp" data-level="3" data-chapter="c-07-dns" data-text="le dns passe-t-il par udp ou par tcp, et que se passe-t-il quand la réponse est trop grosse ? dns udp tcp edns">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">7.10</span>
+    <a href="c-07-dns.html#q-dns-udp-tcp">Le DNS passe-t-il par UDP ou par TCP, et que se passe-t-il quand la réponse est trop grosse ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Mid-level confirmé</span>
+  </li>
+  <li data-qid="tls-expiration" data-level="3" data-chapter="c-08-tls-http" data-text="un certificat expire en production : comment l&#39;éviter et le détecter à temps ? tls certificat acme supervision">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.07</span>
+    <a href="c-08-tls-http.html#q-tls-expiration">Un certificat expire en production : comment l'éviter et le détecter à temps ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Mid-level confirmé</span>
+  </li>
+  <li data-qid="tls-mtls" data-level="3" data-chapter="c-08-tls-http" data-text="qu&#39;est-ce que le mtls, et qui l&#39;utilise ? tls mtls certificat-client">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.08</span>
+    <a href="c-08-tls-http.html#q-tls-mtls">Qu'est-ce que le mTLS, et qui l'utilise ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Mid-level confirmé</span>
+  </li>
+  <li data-qid="tls-proxy-direct" data-level="3" data-chapter="c-08-tls-http" data-text="proxy direct, proxy inverse, méthode connect : qui voit quoi ? proxy http connect tls">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.09</span>
+    <a href="c-08-tls-http.html#q-tls-proxy-direct">Proxy direct, proxy inverse, méthode CONNECT : qui voit quoi ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Mid-level confirmé</span>
+  </li>
+  <li data-qid="tls-terminaison" data-level="3" data-chapter="c-08-tls-http" data-text="où termines-tu tls : au répartiteur, au service, ou aux deux ? tls repartiteur haproxy nginx">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">8.10</span>
+    <a href="c-08-tls-http.html#q-tls-terminaison">Où termines-tu TLS : au répartiteur, au service, ou aux deux ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Mid-level confirmé</span>
+  </li>
+  <li data-qid="vpn-allowedips" data-level="3" data-chapter="c-09-tunnels-vpn" data-text="le tunnel wireguard est monté mais rien ne passe : par où commences-tu ? wireguard allowedips routage depannage">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.05</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-allowedips">Le tunnel WireGuard est monté mais rien ne passe : par où commences-tu ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Mid-level confirmé</span>
+  </li>
+  <li data-qid="vpn-ipsec" data-level="3" data-chapter="c-09-tunnels-vpn" data-text="ipsec : que font ike et esp, et quelle différence entre mode tunnel et mode transport ? ipsec ike esp xfrm">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.06</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-ipsec">IPsec : que font IKE et ESP, et quelle différence entre mode tunnel et mode transport ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Mid-level confirmé</span>
+  </li>
+  <li data-qid="vpn-mtu" data-level="3" data-chapter="c-09-tunnels-vpn" data-text="pourquoi un tunnel casse-t-il les gros paquets, et comment régler la mtu ? mtu mss wireguard pmtud">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.07</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-mtu">Pourquoi un tunnel casse-t-il les gros paquets, et comment régler la MTU ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Mid-level confirmé</span>
+  </li>
+  <li data-qid="vpn-nat-traversal" data-level="3" data-chapter="c-09-tunnels-vpn" data-text="un vpn derrière un nat : qu&#39;est-ce qui casse, et quelles sont les parades ? nat wireguard ipsec conntrack">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">9.08</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-nat-traversal">Un VPN derrière un NAT : qu'est-ce qui casse, et quelles sont les parades ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Mid-level confirmé</span>
+  </li>
+  <li data-qid="cld-dns-vpc" data-level="3" data-chapter="c-10-reseau-cloud-conteneurs" data-text="comment fonctionne le dns dans un vpc, et comment le relier au dns de l&#39;entreprise ? dns vpc route53 hybride">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.06</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-dns-vpc">Comment fonctionne le DNS dans un VPC, et comment le relier au DNS de l'entreprise ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Mid-level confirmé</span>
+  </li>
+  <li data-qid="cld-endpoints-privatelink" data-level="3" data-chapter="c-10-reseau-cloud-conteneurs" data-text="comment joindre s3 ou une api sans passer par internet ? vpc endpoints privatelink dns">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.07</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-endpoints-privatelink">Comment joindre S3 ou une API sans passer par Internet ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Mid-level confirmé</span>
+  </li>
+  <li data-qid="cld-flow-logs" data-level="3" data-chapter="c-10-reseau-cloud-conteneurs" data-text="comment prouver qu&#39;un groupe de sécurité ou une nacl bloque, avec les flow logs ? vpc flow-logs diagnostic pare-feu">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.08</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-flow-logs">Comment prouver qu'un groupe de sécurité ou une NACL bloque, avec les flow logs ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Mid-level confirmé</span>
+  </li>
+  <li data-qid="cld-peering-transit" data-level="3" data-chapter="c-10-reseau-cloud-conteneurs" data-text="peering de vpc ou transit gateway : quand passer de l&#39;un à l&#39;autre ? vpc peering transit routage">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">10.09</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-peering-transit">Peering de VPC ou Transit Gateway : quand passer de l'un à l'autre ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Mid-level confirmé</span>
+  </li>
+  <li data-qid="lb-anycast" data-level="3" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="qu&#39;est-ce que l&#39;anycast, et pourquoi convient-il mieux à dns qu&#39;à une longue connexion tcp ? anycast bgp routage haute-disponibilite">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.05</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-anycast">Qu'est-ce que l'anycast, et pourquoi convient-il mieux à DNS qu'à une longue connexion TCP ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Mid-level confirmé</span>
+  </li>
+  <li data-qid="lb-drain" data-level="3" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="comment retires-tu un serveur de la rotation sans couper une seule requête ? repartiteur drainage deploiement haproxy">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.06</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-drain">Comment retires-tu un serveur de la rotation sans couper une seule requête ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Mid-level confirmé</span>
+  </li>
+  <li data-qid="lb-timeouts" data-level="3" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="client, répartiteur, serveur : comment alignes-tu les timeouts de la chaîne ? repartiteur timeout keep-alive http">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.07</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-timeouts">Client, répartiteur, serveur : comment alignes-tu les timeouts de la chaîne ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Mid-level confirmé</span>
+  </li>
+  <li data-qid="lb-vip-vrrp" data-level="3" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="comment une adresse virtuelle passe-t-elle d&#39;un répartiteur à l&#39;autre avec vrrp et keepalived ? vrrp keepalived haute-disponibilite arp">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">11.08</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-vip-vrrp">Comment une adresse virtuelle passe-t-elle d'un répartiteur à l'autre avec VRRP et keepalived ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Mid-level confirmé</span>
+  </li>
+  <li data-qid="dep-drops-noyau" data-level="3" data-chapter="c-12-depannage-reseau" data-text="le paquet arrive à la carte mais pas à l&#39;application : où le noyau l&#39;a-t-il jeté ? depannage noyau nftables compteurs">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.06</span>
+    <a href="c-12-depannage-reseau.html#q-dep-drops-noyau">Le paquet arrive à la carte mais pas à l'application : où le noyau l'a-t-il jeté ?</a>
+    <span class="where">Dépannage réseau en production · Mid-level confirmé</span>
+  </li>
+  <li data-qid="dep-mtr" data-level="3" data-chapter="c-12-depannage-reseau" data-text="comment lis-tu un rapport mtr sans te tromper ? depannage mtr icmp perte">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.07</span>
+    <a href="c-12-depannage-reseau.html#q-dep-mtr">Comment lis-tu un rapport mtr sans te tromper ?</a>
+    <span class="where">Dépannage réseau en production · Mid-level confirmé</span>
+  </li>
+  <li data-qid="dep-intermittent" data-level="3" data-chapter="c-12-depannage-reseau" data-text="une panne réseau intermittente : comment la rends-tu observable ? depannage perte mesure capture">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.08</span>
+    <a href="c-12-depannage-reseau.html#q-dep-intermittent">Une panne réseau intermittente : comment la rends-tu observable ?</a>
+    <span class="where">Dépannage réseau en production · Mid-level confirmé</span>
+  </li>
+  <li data-qid="dep-latence" data-level="3" data-chapter="c-12-depannage-reseau" data-text="une requête est lente : comment trouves-tu qui mange le temps ? depannage latence curl dns">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">12.09</span>
+    <a href="c-12-depannage-reseau.html#q-dep-latence">Une requête est lente : comment trouves-tu qui mange le temps ?</a>
+    <span class="where">Dépannage réseau en production · Mid-level confirmé</span>
+  </li>
+  <li data-qid="cou-chemin-paquet-noyau" data-level="4" data-chapter="c-01-couches-encapsulation" data-text="par où passe un paquet entrant dans le noyau linux, de la carte jusqu&#39;au socket ? noyau netfilter napi tcpdump">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">1.10</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-chemin-paquet-noyau">Par où passe un paquet entrant dans le noyau Linux, de la carte jusqu'au socket ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Senior</span>
+  </li>
+  <li data-qid="cou-vlan-et-qinq-en-tete" data-level="4" data-chapter="c-01-couches-encapsulation" data-text="comment une étiquette 802.1q change-t-elle la trame, et quel effet sur la mtu ? vlan 802-1q qinq mtu">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">1.11</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-vlan-et-qinq-en-tete">Comment une étiquette 802.1Q change-t-elle la trame, et quel effet sur la MTU ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Senior</span>
+  </li>
+  <li data-qid="adr-double-pile" data-level="4" data-chapter="c-02-adressage-ipv4-ipv6" data-text="double pile ipv4 et ipv6 : quels pièges en production ? ipv6 double-pile rfc6724 pare-feu">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">2.10</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-double-pile">Double pile IPv4 et IPv6 : quels pièges en production ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Senior</span>
+  </li>
+  <li data-qid="adr-plan-adressage-cloud" data-level="4" data-chapter="c-02-adressage-ipv4-ipv6" data-text="comment choisis-tu le plan d&#39;adressage de vpc qui devront être reliés ? cloud vpc cidr kubernetes">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">2.11</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-plan-adressage-cloud">Comment choisis-tu le plan d'adressage de VPC qui devront être reliés ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Senior</span>
+  </li>
+  <li data-qid="eth-arp-flux" data-level="4" data-chapter="c-03-ethernet-arp-commutation" data-text="un hôte à deux interfaces répond à l&#39;arp sur la mauvaise : pourquoi ? arp sysctl multihoming linux">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">3.10</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-arp-flux">Un hôte à deux interfaces répond à l'ARP sur la mauvaise : pourquoi ?</a>
+    <span class="where">Ethernet, ARP et commutation · Senior</span>
+  </li>
+  <li data-qid="eth-proxy-arp" data-level="4" data-chapter="c-03-ethernet-arp-commutation" data-text="qu&#39;est-ce que le proxy arp, et où le croises-tu dans le cloud ? arp proxy-arp cloud vpc">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">3.11</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-proxy-arp">Qu'est-ce que le proxy ARP, et où le croises-tu dans le cloud ?</a>
+    <span class="where">Ethernet, ARP et commutation · Senior</span>
+  </li>
+  <li data-qid="rte-ecmp" data-level="4" data-chapter="c-04-routage" data-text="plusieurs chemins de même coût : comment linux répartit-il le trafic ? routage ecmp hachage multipath">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">4.11</span>
+    <a href="c-04-routage.html#q-rte-ecmp">Plusieurs chemins de même coût : comment Linux répartit-il le trafic ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Senior</span>
+  </li>
+  <li data-qid="rte-ospf-bgp" data-level="4" data-chapter="c-04-routage" data-text="routage dynamique : à quoi servent ospf et bgp, et lequel choisis-tu dans un datacenter ? routage ospf bgp datacenter">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">4.12</span>
+    <a href="c-04-routage.html#q-rte-ospf-bgp">Routage dynamique : à quoi servent OSPF et BGP, et lequel choisis-tu dans un datacenter ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Senior</span>
+  </li>
+  <li data-qid="nat-groupes-securite" data-level="4" data-chapter="c-05-nat-pare-feu" data-text="groupe de sécurité et acl réseau d&#39;un vpc : avec ou sans état, et où s&#39;appliquent-ils ? cloud aws groupe-de-securite acl">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">5.10</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-groupes-securite">Groupe de sécurité et ACL réseau d'un VPC : avec ou sans état, et où s'appliquent-ils ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Senior</span>
+  </li>
+  <li data-qid="nat-traversee" data-level="4" data-chapter="c-05-nat-pare-feu" data-text="comment deux pairs placés chacun derrière un nat arrivent-ils à se joindre ? nat stun turn udp">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">5.11</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-traversee">Comment deux pairs placés chacun derrière un NAT arrivent-ils à se joindre ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Senior</span>
+  </li>
+  <li data-qid="tcp-congestion" data-level="4" data-chapter="c-06-tcp-udp" data-text="contrôle de congestion : que font cubic et bbr, et qu&#39;observes-tu sur une connexion ? tcp congestion cubic bbr">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">6.10</span>
+    <a href="c-06-tcp-udp.html#q-tcp-congestion">Contrôle de congestion : que font CUBIC et BBR, et qu'observes-tu sur une connexion ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Senior</span>
+  </li>
+  <li data-qid="tcp-quic" data-level="4" data-chapter="c-06-tcp-udp" data-text="qu&#39;apporte quic par rapport à tcp et tls ? quic http3 udp tls">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">6.11</span>
+    <a href="c-06-tcp-udp.html#q-tcp-quic">Qu'apporte QUIC par rapport à TCP et TLS ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Senior</span>
+  </li>
+  <li data-qid="tcp-retransmissions" data-level="4" data-chapter="c-06-tcp-udp" data-text="comment repères-tu des pertes et des retransmissions avec ss et nstat ? tcp retransmission nstat ss">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">6.12</span>
+    <a href="c-06-tcp-udp.html#q-tcp-retransmissions">Comment repères-tu des pertes et des retransmissions avec ss et nstat ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Senior</span>
+  </li>
+  <li data-qid="dns-anycast-geodns" data-level="4" data-chapter="c-07-dns" data-text="comment un même nom peut-il renvoyer chaque utilisateur vers un serveur proche de lui ? dns anycast geodns bgp">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">7.11</span>
+    <a href="c-07-dns.html#q-dns-anycast-geodns">Comment un même nom peut-il renvoyer chaque utilisateur vers un serveur proche de lui ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Senior</span>
+  </li>
+  <li data-qid="dns-dnssec" data-level="4" data-chapter="c-07-dns" data-text="que prouve dnssec, et contre quoi ne te protège-t-il pas ? dns dnssec securite signature">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">7.12</span>
+    <a href="c-07-dns.html#q-dns-dnssec">Que prouve DNSSEC, et contre quoi ne te protège-t-il pas ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Senior</span>
+  </li>
+  <li data-qid="dns-doh-dot" data-level="4" data-chapter="c-07-dns" data-text="dot et doh chiffrent le dns : pourquoi une entreprise s&#39;en méfie-t-elle, et comment les encadre-t-elle ? dns doh dot securite">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">7.13</span>
+    <a href="c-07-dns.html#q-dns-doh-dot">DoT et DoH chiffrent le DNS : pourquoi une entreprise s'en méfie-t-elle, et comment les encadre-t-elle ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Senior</span>
+  </li>
+  <li data-qid="tls-revocation" data-level="4" data-chapter="c-08-tls-http" data-text="révocation des certificats : crl, ocsp, stapling, et pourquoi cela marche mal ? tls revocation ocsp crl">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">8.11</span>
+    <a href="c-08-tls-http.html#q-tls-revocation">Révocation des certificats : CRL, OCSP, stapling, et pourquoi cela marche mal ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Senior</span>
+  </li>
+  <li data-qid="tls-pfs-suites" data-level="4" data-chapter="c-08-tls-http" data-text="suites de chiffrement, échange de clés éphémère, confidentialité persistante : qu&#39;a changé tls 1.3 ? tls chiffrement pfs 0-rtt">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">8.12</span>
+    <a href="c-08-tls-http.html#q-tls-pfs-suites">Suites de chiffrement, échange de clés éphémère, confidentialité persistante : qu'a changé TLS 1.3 ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Senior</span>
+  </li>
+  <li data-qid="vpn-routage-dynamique-tunnels" data-level="4" data-chapter="c-09-tunnels-vpn" data-text="pourquoi fait-on tourner bgp dans les tunnels d&#39;un vpn géré dans le cloud ? bgp vpn aws haute-disponibilite">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">9.09</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-routage-dynamique-tunnels">Pourquoi fait-on tourner BGP dans les tunnels d'un VPN géré dans le cloud ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Senior</span>
+  </li>
+  <li data-qid="vpn-cloud-hybride" data-level="4" data-chapter="c-09-tunnels-vpn" data-text="vpn, interconnexion dédiée ou peering : comment relier un datacenter au cloud ? hybride direct-connect interconnect macsec">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">9.10</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-cloud-hybride">VPN, interconnexion dédiée ou peering : comment relier un datacenter au cloud ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Senior</span>
+  </li>
+  <li data-qid="vpn-vxlan" data-level="4" data-chapter="c-09-tunnels-vpn" data-text="vxlan : à quoi sert un overlay de niveau 2 sur un réseau de niveau 3 ? vxlan overlay vtep evpn">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">9.11</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-vxlan">VXLAN : à quoi sert un overlay de niveau 2 sur un réseau de niveau 3 ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Senior</span>
+  </li>
+  <li data-qid="cld-ebpf-datapath" data-level="4" data-chapter="c-10-reseau-cloud-conteneurs" data-text="qu&#39;est-ce qui change quand le plan de données passe à ebpf ? ebpf cilium xdp kube-proxy">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">10.10</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-ebpf-datapath">Qu'est-ce qui change quand le plan de données passe à eBPF ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Senior</span>
+  </li>
+  <li data-qid="cld-ipv6-cloud" data-level="4" data-chapter="c-10-reseau-cloud-conteneurs" data-text="ipv6 dans le cloud : pourquoi une egress-only gateway, et comment joindre l&#39;ipv4 ? ipv6 vpc nat64 dns64">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">10.11</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-ipv6-cloud">IPv6 dans le cloud : pourquoi une egress-only gateway, et comment joindre l'IPv4 ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Senior</span>
+  </li>
+  <li data-qid="cld-overlay-vs-routage-natif" data-level="4" data-chapter="c-10-reseau-cloud-conteneurs" data-text="réseau de conteneurs : overlay ou routage natif ? overlay vxlan mtu cni">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">10.12</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-overlay-vs-routage-natif">Réseau de conteneurs : overlay ou routage natif ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Senior</span>
+  </li>
+  <li data-qid="lb-ecmp-maglev" data-level="4" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="comment un fournisseur de nuage répartit-il la charge à très grande échelle, avec ecmp et un hachage cohérent ? ecmp hachage maglev routage">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">11.09</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-ecmp-maglev">Comment un fournisseur de nuage répartit-il la charge à très grande échelle, avec ECMP et un hachage cohérent ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Senior</span>
+  </li>
+  <li data-qid="lb-gslb" data-level="4" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="répartir le trafic entre régions par le dns : quelles sont les forces et les limites de cette approche ? dns gslb route53 multi-region">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">11.10</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-gslb">Répartir le trafic entre régions par le DNS : quelles sont les forces et les limites de cette approche ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Senior</span>
+  </li>
+  <li data-qid="lb-rate-limit" data-level="4" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="comment limites-tu le débit des requêtes et protèges-tu les serveurs d&#39;une surcharge, au bord du réseau ? limitation nginx haproxy surcharge">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">11.11</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-rate-limit">Comment limites-tu le débit des requêtes et protèges-tu les serveurs d'une surcharge, au bord du réseau ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Senior</span>
+  </li>
+  <li data-qid="dep-perf-reseau" data-level="4" data-chapter="c-12-depannage-reseau" data-text="comment mesures-tu un débit réseau sans te mentir ? depannage iperf3 debit tcp">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">12.10</span>
+    <a href="c-12-depannage-reseau.html#q-dep-perf-reseau">Comment mesures-tu un débit réseau sans te mentir ?</a>
+    <span class="where">Dépannage réseau en production · Senior</span>
+  </li>
+  <li data-qid="dep-asymetrie" data-level="4" data-chapter="c-12-depannage-reseau" data-text="pourquoi le routage asymétrique et un pare-feu avec état font-ils si mauvais ménage ? depannage routage conntrack rp-filter">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">12.11</span>
+    <a href="c-12-depannage-reseau.html#q-dep-asymetrie">Pourquoi le routage asymétrique et un pare-feu avec état font-ils si mauvais ménage ?</a>
+    <span class="where">Dépannage réseau en production · Senior</span>
+  </li>
+  <li data-qid="cou-ou-casse-t-on" data-level="5" data-chapter="c-01-couches-encapsulation" data-text="un service est injoignable : comment utilises-tu les couches pour réduire la recherche en cinq commandes ? depannage methode couches outils">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">1.12</span>
+    <a href="c-01-couches-encapsulation.html#q-cou-ou-casse-t-on">Un service est injoignable : comment utilises-tu les couches pour réduire la recherche en cinq commandes ?</a>
+    <span class="where">Les couches et l&#39;encapsulation · Expert</span>
+  </li>
+  <li data-qid="adr-epuisement-ipv4" data-level="5" data-chapter="c-02-adressage-ipv4-ipv6" data-text="plus d&#39;adresses ipv4 dans un sous-réseau cloud : quelles causes, et quelles sorties ? cloud eks ipv4 vpc-cni">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">2.12</span>
+    <a href="c-02-adressage-ipv4-ipv6.html#q-adr-epuisement-ipv4">Plus d'adresses IPv4 dans un sous-réseau cloud : quelles causes, et quelles sorties ?</a>
+    <span class="where">Adressage IPv4 et IPv6, masques et sous-réseaux · Expert</span>
+  </li>
+  <li data-qid="eth-mac-flapping" data-level="5" data-chapter="c-03-ethernet-arp-commutation" data-text="les mac « sautent » d&#39;un port à l&#39;autre et le trafic se perd : comment le diagnostiques-tu ? commutateur fdb diagnostic mac">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">3.12</span>
+    <a href="c-03-ethernet-arp-commutation.html#q-eth-mac-flapping">Les MAC « sautent » d'un port à l'autre et le trafic se perd : comment le diagnostiques-tu ?</a>
+    <span class="where">Ethernet, ARP et commutation · Expert</span>
+  </li>
+  <li data-qid="rte-bgp-attributs" data-level="5" data-chapter="c-04-routage" data-text="comment bgp choisit-il une route, et comment influences-tu le trafic qui entre chez toi ? routage bgp local-pref ingenierie-de-trafic">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">4.13</span>
+    <a href="c-04-routage.html#q-rte-bgp-attributs">Comment BGP choisit-il une route, et comment influences-tu le trafic qui entre chez toi ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Expert</span>
+  </li>
+  <li data-qid="rte-bgp-incident" data-level="5" data-chapter="c-04-routage" data-text="fuite ou détournement de route : qu&#39;est-ce qui protège, rpki et filtres ? routage bgp rpki securite">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">4.14</span>
+    <a href="c-04-routage.html#q-rte-bgp-incident">Fuite ou détournement de route : qu'est-ce qui protège, RPKI et filtres ?</a>
+    <span class="where">Routage : tables, passerelles, routage dynamique · Expert</span>
+  </li>
+  <li data-qid="nat-conception-filtrage" data-level="5" data-chapter="c-05-nat-pare-feu" data-text="comment conçois-tu le filtrage d&#39;une application à trois niveaux, et comment prouves-tu qu&#39;il est juste ? pare-feu conception nftables tests">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">5.12</span>
+    <a href="c-05-nat-pare-feu.html#q-nat-conception-filtrage">Comment conçois-tu le filtrage d'une application à trois niveaux, et comment prouves-tu qu'il est juste ?</a>
+    <span class="where">NAT et pare-feu (netfilter, nftables, groupes de sécurité) · Expert</span>
+  </li>
+  <li data-qid="tcp-reset-intermittent" data-level="5" data-chapter="c-06-tcp-udp" data-text="des « connection reset by peer » intermittents en production : comment mènes-tu l&#39;enquête ? tcp rst conntrack depannage">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">6.13</span>
+    <a href="c-06-tcp-udp.html#q-tcp-reset-intermittent">Des « connection reset by peer » intermittents en production : comment mènes-tu l'enquête ?</a>
+    <span class="where">TCP et UDP : ports, poignée de main, états, débit · Expert</span>
+  </li>
+  <li data-qid="dns-migration" data-level="5" data-chapter="c-07-dns" data-text="tu dois faire passer un domaine en production chez un nouvel hébergeur dns sans coupure : quel est ton plan ? dns migration ttl dnssec">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">7.14</span>
+    <a href="c-07-dns.html#q-dns-migration">Tu dois faire passer un domaine en production chez un nouvel hébergeur DNS sans coupure : quel est ton plan ?</a>
+    <span class="where">DNS : résolution récursive, zones, cache · Expert</span>
+  </li>
+  <li data-qid="tls-debug-handshake" data-level="5" data-chapter="c-08-tls-http" data-text="une poignée de main tls échoue chez un seul client : quelle est ta démarche ? tls depannage openssl curl">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">8.13</span>
+    <a href="c-08-tls-http.html#q-tls-debug-handshake">Une poignée de main TLS échoue chez un seul client : quelle est ta démarche ?</a>
+    <span class="where">TLS et HTTP : certificats, SNI, proxys · Expert</span>
+  </li>
+  <li data-qid="vpn-panne-intermittente" data-level="5" data-chapter="c-09-tunnels-vpn" data-text="un tunnel tombe toutes les quelques heures : comment mènes-tu le diagnostic ? depannage wireguard ipsec rekey">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">9.12</span>
+    <a href="c-09-tunnels-vpn.html#q-vpn-panne-intermittente">Un tunnel tombe toutes les quelques heures : comment mènes-tu le diagnostic ?</a>
+    <span class="where">Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec · Expert</span>
+  </li>
+  <li data-qid="cld-architecture-multi-vpc" data-level="5" data-chapter="c-10-reseau-cloud-conteneurs" data-text="comment concevrais-tu le réseau de trente comptes répartis sur trois régions ? architecture transit adressage inspection">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">10.13</span>
+    <a href="c-10-reseau-cloud-conteneurs.html#q-cld-architecture-multi-vpc">Comment concevrais-tu le réseau de trente comptes répartis sur trois régions ?</a>
+    <span class="where">Réseau cloud et conteneurs : VPC, namespaces, veth, overlay · Expert</span>
+  </li>
+  <li data-qid="lb-panne-partielle" data-level="5" data-chapter="c-11-equilibrage-haute-disponibilite" data-text="2 % de réponses 502 derrière le répartiteur, sans motif apparent : quelle est ta démarche ? repartiteur 502 keep-alive depannage">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">11.12</span>
+    <a href="c-11-equilibrage-haute-disponibilite.html#q-lb-panne-partielle">2 % de réponses 502 derrière le répartiteur, sans motif apparent : quelle est ta démarche ?</a>
+    <span class="where">Équilibrage de charge et haute disponibilité · Expert</span>
+  </li>
+  <li data-qid="dep-incident-reel" data-level="5" data-chapter="c-12-depannage-reseau" data-text="peux-tu raconter un incident réseau et sa post-mortem : chronologie, cause, prévention ? depannage incident post-mortem">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">12.12</span>
+    <a href="c-12-depannage-reseau.html#q-dep-incident-reel">Peux-tu raconter un incident réseau et sa post-mortem : chronologie, cause, prévention ?</a>
+    <span class="where">Dépannage réseau en production · Expert</span>
+  </li>
+  <li data-qid="dep-entretien-scenario" data-level="5" data-chapter="c-12-depannage-reseau" data-text="les pods d&#39;un seul nœud ne joignent plus la base de données d&#39;un autre vpc : comment mènes-tu l&#39;enquête ? depannage cloud kubernetes vpc">
+    <span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+    <span class="num">12.13</span>
+    <a href="c-12-depannage-reseau.html#q-dep-entretien-scenario">Les Pods d'un seul nœud ne joignent plus la base de données d'un autre VPC : comment mènes-tu l'enquête ?</a>
+    <span class="where">Dépannage réseau en production · Expert</span>
+  </li>
+</ol>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <span>sysbank · Réseau · 152 questions</span>
+    <span>mis à jour le 2026-12-04</span>
+    <a href="https://github.com/Grinbel/sysbank">source sur GitHub</a>
+  </div>
+</footer><script type="application/json" id="kb-index">[{"id": "cou-adresses-par-couche", "d": "reseau", "t": "MAC, IP, port : qui sert à quoi, et lesquelles changent en route ?", "n": 1, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.01", "tags": ["mac", "ipv4", "ports", "routage"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-adresses-par-couche"}, {"id": "cou-encapsulation", "d": "reseau", "t": "Que devient une requête HTTP quand elle descend la pile ?", "n": 1, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.02", "tags": ["encapsulation", "ethernet", "ipv4", "tcp"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-encapsulation"}, {"id": "cou-modeles-osi-tcpip", "d": "reseau", "t": "À quoi servent les modèles OSI et TCP/IP, et lequel utilises-tu vraiment ?", "n": 1, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.03", "tags": ["couches", "osi", "tcp-ip", "methode"], "v": "docs", "h": "c-01-couches-encapsulation.html#q-cou-modeles-osi-tcpip"}, {"id": "cou-en-tete-ipv4", "d": "reseau", "t": "Lis-moi un en-tête IPv4 : quels champs comptent en dépannage ?", "n": 2, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.04", "tags": ["ipv4", "en-tete", "ttl", "tcpdump"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-en-tete-ipv4"}, {"id": "cou-mtu-mss", "d": "reseau", "t": "Qu'est-ce que la MTU, et quelle différence avec le MSS ?", "n": 2, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.05", "tags": ["mtu", "mss", "tcp", "ethernet"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-mtu-mss"}, {"id": "cou-ou-vit-chaque-couche", "d": "reseau", "t": "Où vit chaque couche dans Linux ?", "n": 2, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.06", "tags": ["linux", "noyau", "socket", "outils"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-ou-vit-chaque-couche"}, {"id": "cou-fragmentation", "d": "reseau", "t": "Quand un paquet est-il fragmenté, et pourquoi faut-il l'éviter ?", "n": 3, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.07", "tags": ["fragmentation", "mtu", "icmp", "ipv6"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-fragmentation"}, {"id": "cou-offloads", "d": "reseau", "t": "Pourquoi tcpdump montre-t-il des paquets de plusieurs dizaines de kilo-octets alors que la MTU est 1 500 ?", "n": 3, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.08", "tags": ["offload", "tso", "gso", "tcpdump"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-offloads"}, {"id": "cou-pmtud-trou-noir", "d": "reseau", "t": "Qu'est-ce qu'un trou noir PMTUD, et comment le reconnaître ?", "n": 3, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.09", "tags": ["pmtud", "mtu", "icmp", "mss"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-pmtud-trou-noir"}, {"id": "cou-chemin-paquet-noyau", "d": "reseau", "t": "Par où passe un paquet entrant dans le noyau Linux, de la carte jusqu'au socket ?", "n": 4, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.10", "tags": ["noyau", "netfilter", "napi", "tcpdump"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-chemin-paquet-noyau"}, {"id": "cou-vlan-et-qinq-en-tete", "d": "reseau", "t": "Comment une étiquette 802.1Q change-t-elle la trame, et quel effet sur la MTU ?", "n": 4, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.11", "tags": ["vlan", "802-1q", "qinq", "mtu"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-vlan-et-qinq-en-tete"}, {"id": "cou-ou-casse-t-on", "d": "reseau", "t": "Un service est injoignable : comment utilises-tu les couches pour réduire la recherche en cinq commandes ?", "n": 5, "c": "c-01-couches-encapsulation", "ct": "Les couches et l'encapsulation", "num": "1.12", "tags": ["depannage", "methode", "couches", "outils"], "v": "labo", "h": "c-01-couches-encapsulation.html#q-cou-ou-casse-t-on"}, {"id": "adr-ip-et-masque", "d": "reseau", "t": "Que signifie 10.1.0.10/24, et à quoi sert le masque ?", "n": 1, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.01", "tags": ["ipv4", "masque", "cidr"], "v": "labo", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-ip-et-masque"}, {"id": "adr-privees-publiques", "d": "reseau", "t": "Adresses privées, publiques, réservées : lesquelles connais-tu par cœur ?", "n": 1, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.02", "tags": ["ipv4", "rfc1918", "cgnat", "iana"], "v": "docs", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-privees-publiques"}, {"id": "adr-agregation", "d": "reseau", "t": "Qu'est-ce qu'agréger des routes, et quand est-ce que ça casse ?", "n": 2, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.03", "tags": ["ipv4", "agregation", "routage", "cidr"], "v": "labo", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-agregation"}, {"id": "adr-calcul-sous-reseau", "d": "reseau", "t": "Combien d'hôtes dans un /27, et quelles adresses sont utilisables ?", "n": 2, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.04", "tags": ["ipv4", "sous-reseau", "cidr", "rfc3021"], "v": "labo", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-calcul-sous-reseau"}, {"id": "adr-meme-reseau", "d": "reseau", "t": "Comment un hôte décide-t-il qu'une destination est sur son lien ?", "n": 2, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.05", "tags": ["ipv4", "masque", "arp", "routage"], "v": "labo", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-meme-reseau"}, {"id": "adr-vlsm", "d": "reseau", "t": "Comment découpes-tu un /22 pour quatre réseaux de tailles différentes ?", "n": 2, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.06", "tags": ["ipv4", "vlsm", "cidr", "sous-reseau"], "v": "labo", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-vlsm"}, {"id": "adr-dhcp", "d": "reseau", "t": "Comment se déroule un échange DHCP, et que casse un changement de sous-réseau ?", "n": 3, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.07", "tags": ["dhcp", "ipv4", "relais", "bail"], "v": "labo", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-dhcp"}, {"id": "adr-ipv6-autoconfig", "d": "reseau", "t": "Comment un hôte IPv6 obtient-il son adresse sans DHCP ?", "n": 3, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.08", "tags": ["ipv6", "slaac", "ndp", "dad"], "v": "labo", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-ipv6-autoconfig"}, {"id": "adr-ipv6-format", "d": "reseau", "t": "Comment lis-tu une adresse IPv6 : abréviation, préfixe et portée ?", "n": 3, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.09", "tags": ["ipv6", "link-local", "ula", "rfc5952"], "v": "labo", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-ipv6-format"}, {"id": "adr-double-pile", "d": "reseau", "t": "Double pile IPv4 et IPv6 : quels pièges en production ?", "n": 4, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.10", "tags": ["ipv6", "double-pile", "rfc6724", "pare-feu"], "v": "labo", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-double-pile"}, {"id": "adr-plan-adressage-cloud", "d": "reseau", "t": "Comment choisis-tu le plan d'adressage de VPC qui devront être reliés ?", "n": 4, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.11", "tags": ["cloud", "vpc", "cidr", "kubernetes"], "v": "docs", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-plan-adressage-cloud"}, {"id": "adr-epuisement-ipv4", "d": "reseau", "t": "Plus d'adresses IPv4 dans un sous-réseau cloud : quelles causes, et quelles sorties ?", "n": 5, "c": "c-02-adressage-ipv4-ipv6", "ct": "Adressage IPv4 et IPv6, masques et sous-réseaux", "num": "2.12", "tags": ["cloud", "eks", "ipv4", "vpc-cni"], "v": "docs", "h": "c-02-adressage-ipv4-ipv6.html#q-adr-epuisement-ipv4"}, {"id": "eth-arp", "d": "reseau", "t": "Comment un hôte trouve-t-il l'adresse MAC de sa passerelle ?", "n": 1, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.01", "tags": ["arp", "cache", "ethernet"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-arp"}, {"id": "eth-trame", "d": "reseau", "t": "Que contient une trame Ethernet, et que fait un commutateur avec ?", "n": 1, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.02", "tags": ["ethernet", "trame", "commutateur", "mac"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-trame"}, {"id": "eth-arp-hors-reseau", "d": "reseau", "t": "Pourquoi un hôte ne fait-il jamais d'ARP pour une adresse hors de son réseau ?", "n": 2, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.03", "tags": ["arp", "passerelle", "masque", "routage"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-arp-hors-reseau"}, {"id": "eth-gratuitous-arp", "d": "reseau", "t": "À quoi sert un ARP gratuit, et quel lien avec la bascule d'une adresse virtuelle ?", "n": 2, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.04", "tags": ["arp", "vrrp", "haute-disponibilite", "vip"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-gratuitous-arp"}, {"id": "eth-hub-switch-routeur", "d": "reseau", "t": "Domaine de collision, domaine de diffusion : qu'est-ce qui coupe l'un et l'autre ?", "n": 2, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.05", "tags": ["diffusion", "commutateur", "routeur", "vlan"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-hub-switch-routeur"}, {"id": "eth-vlan", "d": "reseau", "t": "Qu'est-ce qu'un VLAN, un port d'accès et un port trunk ?", "n": 2, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.06", "tags": ["vlan", "802.1q", "trunk", "bridge"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-vlan"}, {"id": "eth-boucle-stp", "d": "reseau", "t": "Que se passe-t-il quand on boucle deux commutateurs, et que fait STP ?", "n": 3, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.07", "tags": ["stp", "boucle", "diffusion", "bridge"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-boucle-stp"}, {"id": "eth-routage-inter-vlan", "d": "reseau", "t": "Comment deux VLAN communiquent-ils ?", "n": 3, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.08", "tags": ["vlan", "routage", "trunk", "svi"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-routage-inter-vlan"}, {"id": "eth-veth-bridge", "d": "reseau", "t": "veth, bridge, macvlan, ipvlan : quand utilises-tu chacun ?", "n": 3, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.09", "tags": ["veth", "bridge", "macvlan", "ipvlan"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-veth-bridge"}, {"id": "eth-arp-flux", "d": "reseau", "t": "Un hôte à deux interfaces répond à l'ARP sur la mauvaise : pourquoi ?", "n": 4, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.10", "tags": ["arp", "sysctl", "multihoming", "linux"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-arp-flux"}, {"id": "eth-proxy-arp", "d": "reseau", "t": "Qu'est-ce que le proxy ARP, et où le croises-tu dans le cloud ?", "n": 4, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.11", "tags": ["arp", "proxy-arp", "cloud", "vpc"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-proxy-arp"}, {"id": "eth-mac-flapping", "d": "reseau", "t": "Les MAC « sautent » d'un port à l'autre et le trafic se perd : comment le diagnostiques-tu ?", "n": 5, "c": "c-03-ethernet-arp-commutation", "ct": "Ethernet, ARP et commutation", "num": "3.12", "tags": ["commutateur", "fdb", "diagnostic", "mac"], "v": "labo", "h": "c-03-ethernet-arp-commutation.html#q-eth-mac-flapping"}, {"id": "rte-passerelle", "d": "reseau", "t": "Qu'est-ce qu'une passerelle par défaut, et que se passe-t-il sans elle ?", "n": 1, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.01", "tags": ["routage", "passerelle", "ip-route"], "v": "labo", "h": "c-04-routage.html#q-rte-passerelle"}, {"id": "rte-table", "d": "reseau", "t": "Que lis-tu dans la sortie de ip route de ce routeur ?", "n": 1, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.02", "tags": ["routage", "ip-route", "table"], "v": "labo", "h": "c-04-routage.html#q-rte-table"}, {"id": "rte-ip-forward", "d": "reseau", "t": "Qu'est-ce qui transforme une machine Linux en routeur ?", "n": 2, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.03", "tags": ["routage", "sysctl", "ip-forward", "netns"], "v": "labo", "h": "c-04-routage.html#q-rte-ip-forward"}, {"id": "rte-plus-long-prefixe", "d": "reseau", "t": "Deux routes couvrent la destination : laquelle gagne ?", "n": 2, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.04", "tags": ["routage", "prefixe", "metrique", "ip-route"], "v": "labo", "h": "c-04-routage.html#q-rte-plus-long-prefixe"}, {"id": "rte-retour", "d": "reseau", "t": "Le ping part mais ne revient pas : pourquoi le chemin retour compte-t-il autant que l'aller ?", "n": 2, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.05", "tags": ["routage", "retour", "asymetrie", "tcpdump"], "v": "labo", "h": "c-04-routage.html#q-rte-retour"}, {"id": "rte-ttl-traceroute", "d": "reseau", "t": "Comment fonctionne traceroute, et que veulent dire les étoiles ?", "n": 2, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.06", "tags": ["routage", "traceroute", "ttl", "icmp"], "v": "labo", "h": "c-04-routage.html#q-rte-ttl-traceroute"}, {"id": "rte-boucle", "d": "reseau", "t": "Comment naît une boucle de routage, et comment la vois-tu ?", "n": 3, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.07", "tags": ["routage", "boucle", "ttl", "traceroute"], "v": "labo", "h": "c-04-routage.html#q-rte-boucle"}, {"id": "rte-icmp-redirect-unreachable", "d": "reseau", "t": "Quels messages ICMP le routage produit-il, et pourquoi ne faut-il pas tout filtrer ?", "n": 3, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.08", "tags": ["routage", "icmp", "redirect", "pare-feu"], "v": "labo", "h": "c-04-routage.html#q-rte-icmp-redirect-unreachable"}, {"id": "rte-routage-politique", "d": "reseau", "t": "Comment routes-tu selon la source du paquet, avec ip rule et plusieurs tables ?", "n": 3, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.09", "tags": ["routage", "ip-rule", "politique", "fwmark"], "v": "labo", "h": "c-04-routage.html#q-rte-routage-politique"}, {"id": "rte-rp-filter", "d": "reseau", "t": "Qu'est-ce que le filtrage de chemin inverse, et quand casse-t-il un routage asymétrique ?", "n": 3, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.10", "tags": ["routage", "rp-filter", "asymetrie", "sysctl"], "v": "labo", "h": "c-04-routage.html#q-rte-rp-filter"}, {"id": "rte-ecmp", "d": "reseau", "t": "Plusieurs chemins de même coût : comment Linux répartit-il le trafic ?", "n": 4, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.11", "tags": ["routage", "ecmp", "hachage", "multipath"], "v": "labo", "h": "c-04-routage.html#q-rte-ecmp"}, {"id": "rte-ospf-bgp", "d": "reseau", "t": "Routage dynamique : à quoi servent OSPF et BGP, et lequel choisis-tu dans un datacenter ?", "n": 4, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.12", "tags": ["routage", "ospf", "bgp", "datacenter"], "v": "docs", "h": "c-04-routage.html#q-rte-ospf-bgp"}, {"id": "rte-bgp-attributs", "d": "reseau", "t": "Comment BGP choisit-il une route, et comment influences-tu le trafic qui entre chez toi ?", "n": 5, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.13", "tags": ["routage", "bgp", "local-pref", "ingenierie-de-trafic"], "v": "docs", "h": "c-04-routage.html#q-rte-bgp-attributs"}, {"id": "rte-bgp-incident", "d": "reseau", "t": "Fuite ou détournement de route : qu'est-ce qui protège, RPKI et filtres ?", "n": 5, "c": "c-04-routage", "ct": "Routage : tables, passerelles, routage dynamique", "num": "4.14", "tags": ["routage", "bgp", "rpki", "securite"], "v": "docs", "h": "c-04-routage.html#q-rte-bgp-incident"}, {"id": "nat-pourquoi", "d": "reseau", "t": "Qu'est-ce que le NAT, et pourquoi tout le monde en a ?", "n": 1, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.01", "tags": ["nat", "masquerade", "conntrack", "pat"], "v": "labo", "h": "c-05-nat-pare-feu.html#q-nat-pourquoi"}, {"id": "nat-stateful", "d": "reseau", "t": "Pare-feu sans état contre pare-feu avec état : quelle différence, avec un exemple ?", "n": 1, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.02", "tags": ["pare-feu", "conntrack", "nftables", "etat"], "v": "labo", "h": "c-05-nat-pare-feu.html#q-nat-stateful"}, {"id": "nat-chaines-netfilter", "d": "reseau", "t": "Prerouting, input, forward, output, postrouting : quel paquet passe par où ?", "n": 2, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.03", "tags": ["netfilter", "nftables", "crochets", "nat"], "v": "labo", "h": "c-05-nat-pare-feu.html#q-nat-chaines-netfilter"}, {"id": "nat-dnat-port", "d": "reseau", "t": "Comment publies-tu le port 80 d'un serveur interne sur l'adresse publique de la passerelle ?", "n": 2, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.04", "tags": ["nat", "dnat", "nftables", "publication"], "v": "labo", "h": "c-05-nat-pare-feu.html#q-nat-dnat-port"}, {"id": "nat-ordre-regles", "d": "reseau", "t": "Pourquoi l'ordre des règles compte-t-il, et que fait la politique par défaut ?", "n": 2, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.05", "tags": ["pare-feu", "nftables", "ordre", "politique"], "v": "labo", "h": "c-05-nat-pare-feu.html#q-nat-ordre-regles"}, {"id": "nat-conntrack-table", "d": "reseau", "t": "Que contient la table conntrack, et que se passe-t-il quand elle est pleine ?", "n": 3, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.06", "tags": ["conntrack", "nat", "sysctl", "capacite"], "v": "labo", "h": "c-05-nat-pare-feu.html#q-nat-conntrack-table"}, {"id": "nat-hairpin", "d": "reseau", "t": "Pourquoi un client du réseau interne n'arrive-t-il pas à joindre le service publié sur l'adresse publique ?", "n": 3, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.07", "tags": ["nat", "dnat", "hairpin", "conntrack"], "v": "labo", "h": "c-05-nat-pare-feu.html#q-nat-hairpin"}, {"id": "nat-iptables-nftables", "d": "reseau", "t": "iptables, iptables-nft, nftables : qui fait quoi aujourd'hui ?", "n": 3, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.08", "tags": ["iptables", "nftables", "netfilter", "migration"], "v": "labo", "h": "c-05-nat-pare-feu.html#q-nat-iptables-nftables"}, {"id": "nat-ports-epuises", "d": "reseau", "t": "Épuisement des ports source derrière un NAT : quels symptômes, et quels remèdes ?", "n": 3, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.09", "tags": ["nat", "ports", "conntrack", "cloud"], "v": "labo", "h": "c-05-nat-pare-feu.html#q-nat-ports-epuises"}, {"id": "nat-groupes-securite", "d": "reseau", "t": "Groupe de sécurité et ACL réseau d'un VPC : avec ou sans état, et où s'appliquent-ils ?", "n": 4, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.10", "tags": ["cloud", "aws", "groupe-de-securite", "acl"], "v": "docs", "h": "c-05-nat-pare-feu.html#q-nat-groupes-securite"}, {"id": "nat-traversee", "d": "reseau", "t": "Comment deux pairs placés chacun derrière un NAT arrivent-ils à se joindre ?", "n": 4, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.11", "tags": ["nat", "stun", "turn", "udp"], "v": "docs", "h": "c-05-nat-pare-feu.html#q-nat-traversee"}, {"id": "nat-conception-filtrage", "d": "reseau", "t": "Comment conçois-tu le filtrage d'une application à trois niveaux, et comment prouves-tu qu'il est juste ?", "n": 5, "c": "c-05-nat-pare-feu", "ct": "NAT et pare-feu (netfilter, nftables, groupes de sécurité)", "num": "5.12", "tags": ["pare-feu", "conception", "nftables", "tests"], "v": "labo", "h": "c-05-nat-pare-feu.html#q-nat-conception-filtrage"}, {"id": "tcp-ports", "d": "reseau", "t": "Qu'est-ce qu'un port, et que veut dire « écouter sur 0.0.0.0:80 » ?", "n": 1, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.01", "tags": ["tcp", "ports", "socket", "ss"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-ports"}, {"id": "tcp-vs-udp", "d": "reseau", "t": "TCP ou UDP : que garantit chacun, et qui choisit UDP ?", "n": 1, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.02", "tags": ["tcp", "udp", "transport"], "v": "docs", "h": "c-06-tcp-udp.html#q-tcp-vs-udp"}, {"id": "tcp-etats", "d": "reseau", "t": "Comment lis-tu les états TCP de ss : LISTEN, ESTAB, TIME-WAIT, CLOSE-WAIT ?", "n": 2, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.03", "tags": ["tcp", "ss", "etats", "depannage"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-etats"}, {"id": "tcp-poignee-main", "d": "reseau", "t": "Peux-tu dérouler la poignée de main TCP, puis la fermeture de la connexion ?", "n": 2, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.04", "tags": ["tcp", "handshake", "tcpdump", "sequence"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-poignee-main"}, {"id": "tcp-refused-timeout", "d": "reseau", "t": "« Connection refused » ou « timed out » : qu'est-ce que chacun te dit ?", "n": 2, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.05", "tags": ["tcp", "udp", "depannage", "pare-feu"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-refused-timeout"}, {"id": "tcp-backlog", "d": "reseau", "t": "File SYN et file d'acceptation : que se passe-t-il quand l'application n'accepte pas assez vite ?", "n": 3, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.06", "tags": ["tcp", "backlog", "somaxconn", "ss"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-backlog"}, {"id": "tcp-fenetre-debit", "d": "reseau", "t": "Pourquoi un transfert entre deux régions plafonne-t-il bien en dessous du débit du lien ?", "n": 3, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.07", "tags": ["tcp", "fenetre", "debit", "latence"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-fenetre-debit"}, {"id": "tcp-keepalive", "d": "reseau", "t": "Une connexion inactive meurt après 350 secondes derrière une passerelle NAT : pourquoi, et quelle parade ?", "n": 3, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.08", "tags": ["tcp", "keepalive", "nat", "cloud"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-keepalive"}, {"id": "tcp-time-wait", "d": "reseau", "t": "TIME-WAIT : pourquoi cet état existe-t-il, et faut-il le « régler » ?", "n": 3, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.09", "tags": ["tcp", "time-wait", "sysctl", "ports"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-time-wait"}, {"id": "tcp-congestion", "d": "reseau", "t": "Contrôle de congestion : que font CUBIC et BBR, et qu'observes-tu sur une connexion ?", "n": 4, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.10", "tags": ["tcp", "congestion", "cubic", "bbr"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-congestion"}, {"id": "tcp-quic", "d": "reseau", "t": "Qu'apporte QUIC par rapport à TCP et TLS ?", "n": 4, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.11", "tags": ["quic", "http3", "udp", "tls"], "v": "docs", "h": "c-06-tcp-udp.html#q-tcp-quic"}, {"id": "tcp-retransmissions", "d": "reseau", "t": "Comment repères-tu des pertes et des retransmissions avec ss et nstat ?", "n": 4, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.12", "tags": ["tcp", "retransmission", "nstat", "ss"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-retransmissions"}, {"id": "tcp-reset-intermittent", "d": "reseau", "t": "Des « connection reset by peer » intermittents en production : comment mènes-tu l'enquête ?", "n": 5, "c": "c-06-tcp-udp", "ct": "TCP et UDP : ports, poignée de main, états, débit", "num": "6.13", "tags": ["tcp", "rst", "conntrack", "depannage"], "v": "labo", "h": "c-06-tcp-udp.html#q-tcp-reset-intermittent"}, {"id": "dns-enregistrements", "d": "reseau", "t": "A, AAAA, CNAME, MX, TXT, NS, SOA, PTR : à quoi sert chacun ?", "n": 1, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.01", "tags": ["dns", "enregistrements", "zone"], "v": "labo", "h": "c-07-dns.html#q-dns-enregistrements"}, {"id": "dns-resolution", "d": "reseau", "t": "Que se passe-t-il, côté DNS, quand tu tapes un nom dans un navigateur ?", "n": 1, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.02", "tags": ["dns", "resolution", "recursif", "cache"], "v": "labo", "h": "c-07-dns.html#q-dns-resolution"}, {"id": "dns-cname-apex", "d": "reseau", "t": "Pourquoi ne peux-tu pas mettre un CNAME sur example.com lui-même, et comment les fournisseurs contournent-ils la règle ?", "n": 2, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.03", "tags": ["dns", "cname", "apex", "alias"], "v": "labo", "h": "c-07-dns.html#q-dns-cname-apex"}, {"id": "dns-dig", "d": "reseau", "t": "Comment lis-tu une réponse dig : drapeaux, sections, TTL et statut ?", "n": 2, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.04", "tags": ["dns", "dig", "depannage"], "v": "labo", "h": "c-07-dns.html#q-dns-dig"}, {"id": "dns-resolv-conf", "d": "reseau", "t": "Comment Linux choisit-il son serveur DNS, et pourquoi dig et ping ne voient-ils pas la même adresse ?", "n": 2, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.05", "tags": ["dns", "nsswitch", "resolv-conf", "systemd-resolved"], "v": "labo", "h": "c-07-dns.html#q-dns-resolv-conf"}, {"id": "dns-ttl-cache", "d": "reseau", "t": "Tu as changé un enregistrement DNS il y a dix minutes et certains clients voient encore l'ancienne valeur : pourquoi ?", "n": 2, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.06", "tags": ["dns", "ttl", "cache", "migration"], "v": "labo", "h": "c-07-dns.html#q-dns-ttl-cache"}, {"id": "dns-delegation", "d": "reseau", "t": "Comment délègue-t-on une sous-zone, et à quoi sert un enregistrement glue ?", "n": 3, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.07", "tags": ["dns", "delegation", "glue", "zone"], "v": "labo", "h": "c-07-dns.html#q-dns-delegation"}, {"id": "dns-servfail", "d": "reseau", "t": "NXDOMAIN, SERVFAIL, délai dépassé : trois pannes DNS, trois causes. Comment les distingues-tu ?", "n": 3, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.08", "tags": ["dns", "depannage", "servfail", "nxdomain"], "v": "labo", "h": "c-07-dns.html#q-dns-servfail"}, {"id": "dns-split-horizon", "d": "reseau", "t": "Le même nom doit répondre une adresse privée à l'intérieur et une adresse publique dehors : comment fais-tu, et quels sont les pièges ?", "n": 3, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.09", "tags": ["dns", "split-horizon", "vpc", "route53"], "v": "labo", "h": "c-07-dns.html#q-dns-split-horizon"}, {"id": "dns-udp-tcp", "d": "reseau", "t": "Le DNS passe-t-il par UDP ou par TCP, et que se passe-t-il quand la réponse est trop grosse ?", "n": 3, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.10", "tags": ["dns", "udp", "tcp", "edns"], "v": "labo", "h": "c-07-dns.html#q-dns-udp-tcp"}, {"id": "dns-anycast-geodns", "d": "reseau", "t": "Comment un même nom peut-il renvoyer chaque utilisateur vers un serveur proche de lui ?", "n": 4, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.11", "tags": ["dns", "anycast", "geodns", "bgp"], "v": "docs", "h": "c-07-dns.html#q-dns-anycast-geodns"}, {"id": "dns-dnssec", "d": "reseau", "t": "Que prouve DNSSEC, et contre quoi ne te protège-t-il pas ?", "n": 4, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.12", "tags": ["dns", "dnssec", "securite", "signature"], "v": "labo", "h": "c-07-dns.html#q-dns-dnssec"}, {"id": "dns-doh-dot", "d": "reseau", "t": "DoT et DoH chiffrent le DNS : pourquoi une entreprise s'en méfie-t-elle, et comment les encadre-t-elle ?", "n": 4, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.13", "tags": ["dns", "doh", "dot", "securite"], "v": "docs", "h": "c-07-dns.html#q-dns-doh-dot"}, {"id": "dns-migration", "d": "reseau", "t": "Tu dois faire passer un domaine en production chez un nouvel hébergeur DNS sans coupure : quel est ton plan ?", "n": 5, "c": "c-07-dns", "ct": "DNS : résolution récursive, zones, cache", "num": "7.14", "tags": ["dns", "migration", "ttl", "dnssec"], "v": "docs", "h": "c-07-dns.html#q-dns-migration"}, {"id": "tls-http-requete", "d": "reseau", "t": "Que contient une requête HTTP/1.1, et que contient la réponse ?", "n": 1, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.01", "tags": ["http", "curl", "codes-etat"], "v": "labo", "h": "c-08-tls-http.html#q-tls-http-requete"}, {"id": "tls-a-quoi-sert", "d": "reseau", "t": "Qu'apporte TLS, et qu'est-ce qu'un certificat ?", "n": 1, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.02", "tags": ["tls", "certificat", "pki"], "v": "docs", "h": "c-08-tls-http.html#q-tls-a-quoi-sert"}, {"id": "tls-chaine-confiance", "d": "reseau", "t": "Pourquoi curl répond-il « unable to get local issuer certificate » ?", "n": 2, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.03", "tags": ["tls", "certificat", "chaine", "curl"], "v": "labo", "h": "c-08-tls-http.html#q-tls-chaine-confiance"}, {"id": "tls-poignee-main-13", "d": "reseau", "t": "Comment se déroule une poignée de main TLS 1.3 ?", "n": 2, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.04", "tags": ["tls", "handshake", "openssl"], "v": "labo", "h": "c-08-tls-http.html#q-tls-poignee-main-13"}, {"id": "tls-sni-san", "d": "reseau", "t": "SNI et SAN : comment un serveur sert-il plusieurs domaines HTTPS sur une seule adresse IP ?", "n": 2, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.05", "tags": ["tls", "sni", "san", "certificat"], "v": "labo", "h": "c-08-tls-http.html#q-tls-sni-san"}, {"id": "tls-http-versions", "d": "reseau", "t": "HTTP/1.1, HTTP/2, HTTP/3 : quelles différences comptent en production ?", "n": 2, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.06", "tags": ["http", "http2", "http3", "alpn"], "v": "labo", "h": "c-08-tls-http.html#q-tls-http-versions"}, {"id": "tls-expiration", "d": "reseau", "t": "Un certificat expire en production : comment l'éviter et le détecter à temps ?", "n": 3, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.07", "tags": ["tls", "certificat", "acme", "supervision"], "v": "labo", "h": "c-08-tls-http.html#q-tls-expiration"}, {"id": "tls-mtls", "d": "reseau", "t": "Qu'est-ce que le mTLS, et qui l'utilise ?", "n": 3, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.08", "tags": ["tls", "mtls", "certificat-client"], "v": "labo", "h": "c-08-tls-http.html#q-tls-mtls"}, {"id": "tls-proxy-direct", "d": "reseau", "t": "Proxy direct, proxy inverse, méthode CONNECT : qui voit quoi ?", "n": 3, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.09", "tags": ["proxy", "http", "connect", "tls"], "v": "labo", "h": "c-08-tls-http.html#q-tls-proxy-direct"}, {"id": "tls-terminaison", "d": "reseau", "t": "Où termines-tu TLS : au répartiteur, au service, ou aux deux ?", "n": 3, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.10", "tags": ["tls", "repartiteur", "haproxy", "nginx"], "v": "docs", "h": "c-08-tls-http.html#q-tls-terminaison"}, {"id": "tls-revocation", "d": "reseau", "t": "Révocation des certificats : CRL, OCSP, stapling, et pourquoi cela marche mal ?", "n": 4, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.11", "tags": ["tls", "revocation", "ocsp", "crl"], "v": "docs", "h": "c-08-tls-http.html#q-tls-revocation"}, {"id": "tls-pfs-suites", "d": "reseau", "t": "Suites de chiffrement, échange de clés éphémère, confidentialité persistante : qu'a changé TLS 1.3 ?", "n": 4, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.12", "tags": ["tls", "chiffrement", "pfs", "0-rtt"], "v": "docs", "h": "c-08-tls-http.html#q-tls-pfs-suites"}, {"id": "tls-debug-handshake", "d": "reseau", "t": "Une poignée de main TLS échoue chez un seul client : quelle est ta démarche ?", "n": 5, "c": "c-08-tls-http", "ct": "TLS et HTTP : certificats, SNI, proxys", "num": "8.13", "tags": ["tls", "depannage", "openssl", "curl"], "v": "labo", "h": "c-08-tls-http.html#q-tls-debug-handshake"}, {"id": "vpn-quoi", "d": "reseau", "t": "Qu'est-ce qu'un tunnel, et qu'est-ce qui en fait un VPN ?", "n": 1, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.01", "tags": ["tunnel", "vpn", "encapsulation", "wireguard"], "v": "labo", "h": "c-09-tunnels-vpn.html#q-vpn-quoi"}, {"id": "vpn-gre-ipip", "d": "reseau", "t": "GRE et IPIP : comment ça marche, et pourquoi sans chiffrement ?", "n": 2, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.02", "tags": ["gre", "ipip", "tunnel", "mtu"], "v": "labo", "h": "c-09-tunnels-vpn.html#q-vpn-gre-ipip"}, {"id": "vpn-site-a-site-vs-nomade", "d": "reseau", "t": "VPN site à site contre accès distant : quelles différences de conception ?", "n": 2, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.03", "tags": ["vpn", "site-a-site", "nomade", "split-tunnel"], "v": "docs", "h": "c-09-tunnels-vpn.html#q-vpn-site-a-site-vs-nomade"}, {"id": "vpn-wireguard", "d": "reseau", "t": "Comment fonctionne WireGuard ?", "n": 2, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.04", "tags": ["wireguard", "vpn", "cryptokey-routing", "udp"], "v": "labo", "h": "c-09-tunnels-vpn.html#q-vpn-wireguard"}, {"id": "vpn-allowedips", "d": "reseau", "t": "Le tunnel WireGuard est monté mais rien ne passe : par où commences-tu ?", "n": 3, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.05", "tags": ["wireguard", "allowedips", "routage", "depannage"], "v": "labo", "h": "c-09-tunnels-vpn.html#q-vpn-allowedips"}, {"id": "vpn-ipsec", "d": "reseau", "t": "IPsec : que font IKE et ESP, et quelle différence entre mode tunnel et mode transport ?", "n": 3, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.06", "tags": ["ipsec", "ike", "esp", "xfrm"], "v": "labo", "h": "c-09-tunnels-vpn.html#q-vpn-ipsec"}, {"id": "vpn-mtu", "d": "reseau", "t": "Pourquoi un tunnel casse-t-il les gros paquets, et comment régler la MTU ?", "n": 3, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.07", "tags": ["mtu", "mss", "wireguard", "pmtud"], "v": "labo", "h": "c-09-tunnels-vpn.html#q-vpn-mtu"}, {"id": "vpn-nat-traversal", "d": "reseau", "t": "Un VPN derrière un NAT : qu'est-ce qui casse, et quelles sont les parades ?", "n": 3, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.08", "tags": ["nat", "wireguard", "ipsec", "conntrack"], "v": "labo", "h": "c-09-tunnels-vpn.html#q-vpn-nat-traversal"}, {"id": "vpn-routage-dynamique-tunnels", "d": "reseau", "t": "Pourquoi fait-on tourner BGP dans les tunnels d'un VPN géré dans le cloud ?", "n": 4, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.09", "tags": ["bgp", "vpn", "aws", "haute-disponibilite"], "v": "docs", "h": "c-09-tunnels-vpn.html#q-vpn-routage-dynamique-tunnels"}, {"id": "vpn-cloud-hybride", "d": "reseau", "t": "VPN, interconnexion dédiée ou peering : comment relier un datacenter au cloud ?", "n": 4, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.10", "tags": ["hybride", "direct-connect", "interconnect", "macsec"], "v": "docs", "h": "c-09-tunnels-vpn.html#q-vpn-cloud-hybride"}, {"id": "vpn-vxlan", "d": "reseau", "t": "VXLAN : à quoi sert un overlay de niveau 2 sur un réseau de niveau 3 ?", "n": 4, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.11", "tags": ["vxlan", "overlay", "vtep", "evpn"], "v": "labo", "h": "c-09-tunnels-vpn.html#q-vpn-vxlan"}, {"id": "vpn-panne-intermittente", "d": "reseau", "t": "Un tunnel tombe toutes les quelques heures : comment mènes-tu le diagnostic ?", "n": 5, "c": "c-09-tunnels-vpn", "ct": "Tunnels et VPN : GRE, VXLAN, WireGuard, IPsec", "num": "9.12", "tags": ["depannage", "wireguard", "ipsec", "rekey"], "v": "labo", "h": "c-09-tunnels-vpn.html#q-vpn-panne-intermittente"}, {"id": "cld-public-prive", "d": "reseau", "t": "Sous-réseau public contre privé : qu'est-ce qui fait la différence ?", "n": 1, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.01", "tags": ["vpc", "sous-reseau", "routage", "nat"], "v": "labo", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-public-prive"}, {"id": "cld-vpc", "d": "reseau", "t": "Qu'est-ce qu'un VPC, et que contient-il ?", "n": 1, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.02", "tags": ["vpc", "cloud", "sous-reseau", "routage"], "v": "docs", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-vpc"}, {"id": "cld-namespaces-linux", "d": "reseau", "t": "Comment un conteneur a-t-il son propre réseau ?", "n": 2, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.03", "tags": ["conteneurs", "netns", "veth", "nat"], "v": "labo", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-namespaces-linux"}, {"id": "cld-nat-gateway", "d": "reseau", "t": "Comment une instance privée sort-elle sur Internet ?", "n": 2, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.04", "tags": ["vpc", "nat", "passerelle", "cout"], "v": "labo", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-nat-gateway"}, {"id": "cld-sg-nacl", "d": "reseau", "t": "Groupes de sécurité et NACL : quelles règles écris-tu pour un serveur web ?", "n": 2, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.05", "tags": ["vpc", "pare-feu", "conntrack", "ports"], "v": "labo", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-sg-nacl"}, {"id": "cld-dns-vpc", "d": "reseau", "t": "Comment fonctionne le DNS dans un VPC, et comment le relier au DNS de l'entreprise ?", "n": 3, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.06", "tags": ["dns", "vpc", "route53", "hybride"], "v": "docs", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-dns-vpc"}, {"id": "cld-endpoints-privatelink", "d": "reseau", "t": "Comment joindre S3 ou une API sans passer par Internet ?", "n": 3, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.07", "tags": ["vpc", "endpoints", "privatelink", "dns"], "v": "docs", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-endpoints-privatelink"}, {"id": "cld-flow-logs", "d": "reseau", "t": "Comment prouver qu'un groupe de sécurité ou une NACL bloque, avec les flow logs ?", "n": 3, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.08", "tags": ["vpc", "flow-logs", "diagnostic", "pare-feu"], "v": "docs", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-flow-logs"}, {"id": "cld-peering-transit", "d": "reseau", "t": "Peering de VPC ou Transit Gateway : quand passer de l'un à l'autre ?", "n": 3, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.09", "tags": ["vpc", "peering", "transit", "routage"], "v": "docs", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-peering-transit"}, {"id": "cld-ebpf-datapath", "d": "reseau", "t": "Qu'est-ce qui change quand le plan de données passe à eBPF ?", "n": 4, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.10", "tags": ["ebpf", "cilium", "xdp", "kube-proxy"], "v": "docs", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-ebpf-datapath"}, {"id": "cld-ipv6-cloud", "d": "reseau", "t": "IPv6 dans le cloud : pourquoi une egress-only gateway, et comment joindre l'IPv4 ?", "n": 4, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.11", "tags": ["ipv6", "vpc", "nat64", "dns64"], "v": "labo", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-ipv6-cloud"}, {"id": "cld-overlay-vs-routage-natif", "d": "reseau", "t": "Réseau de conteneurs : overlay ou routage natif ?", "n": 4, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.12", "tags": ["overlay", "vxlan", "mtu", "cni"], "v": "labo", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-overlay-vs-routage-natif"}, {"id": "cld-architecture-multi-vpc", "d": "reseau", "t": "Comment concevrais-tu le réseau de trente comptes répartis sur trois régions ?", "n": 5, "c": "c-10-reseau-cloud-conteneurs", "ct": "Réseau cloud et conteneurs : VPC, namespaces, veth, overlay", "num": "10.13", "tags": ["architecture", "transit", "adressage", "inspection"], "v": "docs", "h": "c-10-reseau-cloud-conteneurs.html#q-cld-architecture-multi-vpc"}, {"id": "lb-l4-l7", "d": "reseau", "t": "Répartiteur L4 contre répartiteur L7 : que voit chacun ?", "n": 1, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.01", "tags": ["repartiteur", "haproxy", "l4", "l7"], "v": "labo", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-l4-l7"}, {"id": "lb-algorithmes", "d": "reseau", "t": "Tourniquet, moindres connexions, hachage cohérent : lequel choisis-tu, et pourquoi ?", "n": 2, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.02", "tags": ["repartiteur", "haproxy", "hachage", "algorithme"], "v": "labo", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-algorithmes"}, {"id": "lb-health-checks", "d": "reseau", "t": "Sondes de santé actives et passives : comment les régler, et quel est le piège du « tout est sain » ?", "n": 2, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.03", "tags": ["repartiteur", "haproxy", "sonde", "disponibilite"], "v": "labo", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-health-checks"}, {"id": "lb-ip-source", "d": "reseau", "t": "Le serveur voit l'adresse du répartiteur, pas celle du client : comment la retrouver ?", "n": 2, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.04", "tags": ["repartiteur", "x-forwarded-for", "proxy-protocol", "haproxy"], "v": "labo", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-ip-source"}, {"id": "lb-anycast", "d": "reseau", "t": "Qu'est-ce que l'anycast, et pourquoi convient-il mieux à DNS qu'à une longue connexion TCP ?", "n": 3, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.05", "tags": ["anycast", "bgp", "routage", "haute-disponibilite"], "v": "docs", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-anycast"}, {"id": "lb-drain", "d": "reseau", "t": "Comment retires-tu un serveur de la rotation sans couper une seule requête ?", "n": 3, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.06", "tags": ["repartiteur", "drainage", "deploiement", "haproxy"], "v": "labo", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-drain"}, {"id": "lb-timeouts", "d": "reseau", "t": "Client, répartiteur, serveur : comment alignes-tu les timeouts de la chaîne ?", "n": 3, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.07", "tags": ["repartiteur", "timeout", "keep-alive", "http"], "v": "labo", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-timeouts"}, {"id": "lb-vip-vrrp", "d": "reseau", "t": "Comment une adresse virtuelle passe-t-elle d'un répartiteur à l'autre avec VRRP et keepalived ?", "n": 3, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.08", "tags": ["vrrp", "keepalived", "haute-disponibilite", "arp"], "v": "labo", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-vip-vrrp"}, {"id": "lb-ecmp-maglev", "d": "reseau", "t": "Comment un fournisseur de nuage répartit-il la charge à très grande échelle, avec ECMP et un hachage cohérent ?", "n": 4, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.09", "tags": ["ecmp", "hachage", "maglev", "routage"], "v": "labo", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-ecmp-maglev"}, {"id": "lb-gslb", "d": "reseau", "t": "Répartir le trafic entre régions par le DNS : quelles sont les forces et les limites de cette approche ?", "n": 4, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.10", "tags": ["dns", "gslb", "route53", "multi-region"], "v": "docs", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-gslb"}, {"id": "lb-rate-limit", "d": "reseau", "t": "Comment limites-tu le débit des requêtes et protèges-tu les serveurs d'une surcharge, au bord du réseau ?", "n": 4, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.11", "tags": ["limitation", "nginx", "haproxy", "surcharge"], "v": "docs", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-rate-limit"}, {"id": "lb-panne-partielle", "d": "reseau", "t": "2 % de réponses 502 derrière le répartiteur, sans motif apparent : quelle est ta démarche ?", "n": 5, "c": "c-11-equilibrage-haute-disponibilite", "ct": "Équilibrage de charge et haute disponibilité", "num": "11.12", "tags": ["repartiteur", "502", "keep-alive", "depannage"], "v": "labo", "h": "c-11-equilibrage-haute-disponibilite.html#q-lb-panne-partielle"}, {"id": "dep-methode", "d": "reseau", "t": "Quelle est ta méthode quand « le réseau ne marche pas » ?", "n": 1, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.01", "tags": ["depannage", "methode", "routage"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-methode"}, {"id": "dep-ping-limites", "d": "reseau", "t": "Que prouve un ping, et que ne prouve-t-il pas ?", "n": 1, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.02", "tags": ["depannage", "icmp", "ping"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-ping-limites"}, {"id": "dep-ss-ip", "d": "reseau", "t": "Quelles sont les cinq commandes iproute2 à connaître pour un diagnostic ?", "n": 2, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.03", "tags": ["depannage", "iproute2", "ss"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-ss-ip"}, {"id": "dep-dig-curl", "d": "reseau", "t": "Comment sépares-tu DNS, TCP, TLS et HTTP avec curl ?", "n": 2, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.04", "tags": ["depannage", "curl", "dns", "tls"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-dig-curl"}, {"id": "dep-tcpdump", "d": "reseau", "t": "Comment fais-tu une capture ciblée avec tcpdump, et comment la lis-tu ?", "n": 2, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.05", "tags": ["depannage", "tcpdump", "capture"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-tcpdump"}, {"id": "dep-drops-noyau", "d": "reseau", "t": "Le paquet arrive à la carte mais pas à l'application : où le noyau l'a-t-il jeté ?", "n": 3, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.06", "tags": ["depannage", "noyau", "nftables", "compteurs"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-drops-noyau"}, {"id": "dep-mtr", "d": "reseau", "t": "Comment lis-tu un rapport mtr sans te tromper ?", "n": 3, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.07", "tags": ["depannage", "mtr", "icmp", "perte"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-mtr"}, {"id": "dep-intermittent", "d": "reseau", "t": "Une panne réseau intermittente : comment la rends-tu observable ?", "n": 3, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.08", "tags": ["depannage", "perte", "mesure", "capture"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-intermittent"}, {"id": "dep-latence", "d": "reseau", "t": "Une requête est lente : comment trouves-tu qui mange le temps ?", "n": 3, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.09", "tags": ["depannage", "latence", "curl", "dns"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-latence"}, {"id": "dep-perf-reseau", "d": "reseau", "t": "Comment mesures-tu un débit réseau sans te mentir ?", "n": 4, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.10", "tags": ["depannage", "iperf3", "debit", "tcp"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-perf-reseau"}, {"id": "dep-asymetrie", "d": "reseau", "t": "Pourquoi le routage asymétrique et un pare-feu avec état font-ils si mauvais ménage ?", "n": 4, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.11", "tags": ["depannage", "routage", "conntrack", "rp-filter"], "v": "labo", "h": "c-12-depannage-reseau.html#q-dep-asymetrie"}, {"id": "dep-incident-reel", "d": "reseau", "t": "Peux-tu raconter un incident réseau et sa post-mortem : chronologie, cause, prévention ?", "n": 5, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.12", "tags": ["depannage", "incident", "post-mortem"], "v": "docs", "h": "c-12-depannage-reseau.html#q-dep-incident-reel"}, {"id": "dep-entretien-scenario", "d": "reseau", "t": "Les Pods d'un seul nœud ne joignent plus la base de données d'un autre VPC : comment mènes-tu l'enquête ?", "n": 5, "c": "c-12-depannage-reseau", "ct": "Dépannage réseau en production", "num": "12.13", "tags": ["depannage", "cloud", "kubernetes", "vpc"], "v": "docs", "h": "c-12-depannage-reseau.html#q-dep-entretien-scenario"}]</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

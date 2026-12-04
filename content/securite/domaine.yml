@@ -1,0 +1,18 @@
+# Domaine annoncé : une seule page qui présente son programme.
+id: securite
+onglet: Sécurité
+etat: a-venir
+accent: '#be123c'
+accent_sombre: '#fb7185'
+icone: "◈"
+titre: Sécurité
+description: 'Protéger une plateforme cloud : identités, secrets, chiffrement, durcissement, détection
+  et réponse aux incidents.'
+programme:
+- 'Identité et accès : IAM, moindre privilège, fédération OIDC'
+- 'Secrets : stockage, rotation, coffres-forts'
+- 'Chiffrement : TLS, PKI, chiffrement au repos, gestion des clés'
+- 'Durcissement : SSH, surface d''attaque, mises à jour'
+- 'Chaîne d''approvisionnement logicielle : images, signatures, SBOM'
+- Journalisation, détection et réponse aux incidents
+- 'Menaces courantes du cloud : mauvaise configuration, exposition, élévation'
