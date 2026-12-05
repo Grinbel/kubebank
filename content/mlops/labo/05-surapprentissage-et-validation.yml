@@ -1,0 +1,399 @@
+# Module L05 du Labo ML (mlops-labo-programme.md, « L05 — Surapprentissage, régularisation,
+# validation croisée », épisode M3). Format : theme/sim/ml/MODULES.md ; moteur :
+# theme/sim/ml/engine.js (ENGINE.md §4). La solution et les erreurs typiques ne sont jamais
+# publiées (build.py les retire).
+#
+# Cadre commun des exercices de réglage : semaine 1, test caché de 30 % stratifié, graine 42
+# (le découpage de l'épisode : 2100 sessions dont 85 bots pour apprendre, 900 dont 36 bots au
+# test), validation croisée stratifiée à 5 plis, mélange, graine 0. Chiffres relevés par le
+# moteur ; la validation croisée, les plis et le test caché sont rejoués par
+# tools/oracle_ml.py (0 divergence sur L05, 2026-12-05), et les chiffres d'appui par
+# .cache/work/lab45/verif_sk.py (scikit-learn 1.9.1 dans le conteneur), sans écart.
+# L'ex. 4 (protocole sans calcul) n'a rien à rejouer et ne porte pas oracle.
+#
+#   ex. 1 : arbre, F1 apprentissage / validation (moyenne des 5 plis) selon max_depth et
+#           min_samples_leaf (feuille) :
+#             sans limite, feuille 1 : 1,000 / 0,916 (écart 0,084)    profondeur 1 : 0,840 / 0,831
+#             profondeur 3, feuille 1 : 0,959 / 0,920                 profondeur 4, feuille 1 : 0,962 / 0,927
+#             profondeur 5, feuille 1 : 0,976 / 0,915 (écart 0,061)   profondeur 6, feuille 1 : 0,980 / 0,909
+#             toute profondeur ≥ 3, feuille 5 : 0,947 / 0,915        feuille 20 : 0,828 / 0,807
+#             profondeur 3 à 6, feuille 3 : 0,949 à 0,950 / 0,915    profondeur 8 ou libre, feuille 3 : 0,952 / 0,906
+#           Objectifs : écart ≤ 0,05 et validation ≥ 0,91. L'optimum (profondeur 4) fait 0,927 ;
+#           la marge de 0,017 est de l'ordre de l'écart-type entre plis (0,015 dans l'épisode),
+#           et elle ouvre deux leviers : profondeur 3 ou 4 seule, ou une feuille de 3 à 5
+#           sessions quelle que soit la profondeur (sauf feuille 3 avec profondeur 8 ou libre).
+#   ex. 2 : régression logistique, StandardScaler, cinq mesures plus `heure` en one-hot
+#           (24 colonnes), jours 2 à 5 de la semaine 1 (1628 sessions ; 1139 dont 46 bots pour
+#           apprendre). F1 apprentissage / validation selon C :
+#             100000 : 0,910 / 0,699   10000 : 0,910 / 0,730   1000 : 0,907 / 0,730   100 : 0,912 / 0,782
+#             10 : 0,909 / 0,796       1 : 0,900 / 0,800       0,1 : 0,894 / 0,800    0,01 : 0,612 / 0,589
+#             0,001 : 0 / 0
+#           Objectifs : écart ≤ 0,12 et validation ≥ 0,78 : tenus pour C = 10, 1 et 0,1. L'heure
+#           n'est pas du bruit pur (la nuit, la part de bots monte), mais 24 colonnes dont
+#           certaines ne touchent qu'une dizaine de sessions laissent au modèle libre de quoi
+#           mémoriser ; sur 2100 sessions et cinq mesures seules, aucun C ne fait surapprendre
+#           la logistique (écart ≤ 0,01), d'où les quatre jours et les colonnes d'heure.
+#           C = 100000 aggrave le surapprentissage du départ : ML_SENS_DE_C ; C = 0,001 va
+#           dans le bon sens mais trop loin : ML_SOUSAPPRENTISSAGE (moteur corrigé le
+#           2026-12-05 sur signalement de lab45).
+#   ex. 3 : échantillon fixé de 200 sessions de la semaine 1 (stratifié, graine 0), 8 bots.
+#           Bots par pli : au hasard (KFold mélangé, graine 9) k = 5 : 2/4/2/0/0 ; k = 2 : 8/0 ;
+#           k = 3 : 5/3/0 ; k = 10 : cinq plis vides. Stratifié : k = 5 : 1/1/2/2/2 ; k = 2 :
+#           4/4 ; k = 3 : 3/3/2 ; k = 10 : deux plis vides (8 bots pour 10 plis). La graine 9 est
+#           choisie pour que le découpage au hasard laisse un pli vide pour k = 2, 3 et 5 : on ne
+#           s'en sort pas en réduisant k sans stratifier.
+#   ex. 5 : F1 sur le test caché (au seuil 0,5 de predict) : arbre de profondeur 3 ou 4,
+#           feuille 1, 3 ou 5 : 0,921 ; arbre sans limite : 0,909 ; profondeur 5 : 0,895 ;
+#           profondeur 8 : 0,883 ; forêts de 20 à 100 arbres qui tiennent la validation : 0,933.
+#           Objectif test ≥ 0,90 : tout réglage qui tient la validation croisée le tient aussi ;
+#           le test confirme, il ne départage pas (c'est la leçon de l'épisode).
+#           Rendu deux fois (consultations_test = 2) avec tous les autres objectifs tenus :
+#           test-min échoue avec ML_TEST_REUTILISE (moteur corrigé le 2026-12-05).
+#   ex. 1 et 5 : feuille de 10 sessions : 0,899 en apprentissage, 0,844 en validation (écart
+#           0,055). L'apprentissage est lui-même sous l'objectif : le moteur (corrigé le
+#           2026-12-05, sous-apprentissage avant surapprentissage) rend ML_SOUSAPPRENTISSAGE,
+#           min_samples_leaf trop contraint.
+#   ex. 6 : forêt de 50 arbres, feuille 3, graine 0. Rappel / précision de validation selon le
+#           seuil (convention stricte) :
+#             sans poids : 0,5 : 0,918 / 0,976 ; 0,4 : 0,929 / 0,976 ; 0,35 : 0,941 / 0,976 ;
+#                          0,3 : 0,941 / 0,934 ; 0,25 : 0,941 / 0,923 ; 0,22 : 0,941 / 0,9004 ;
+#                          0,2 : 0,941 / 0,891 ; 0,15 : 0,941 / 0,840
+#             « balanced » : 0,5 : 0,906 / 0,921 ; 0,4 : 0,906 / 0,839 ; 0,3 : 0,941 / 0,701
+#           Objectifs : rappel ≥ 0,93 et précision ≥ 0,90 : tenus sans poids pour un seuil de
+#           0,21 à 0,36 (moteur) ; jamais avec « balanced ». Le rappel plafonne à 0,941 parce que
+#           cinq bots sur 85 sont des étiquettes que la forêt ne peut pas suivre. Le moteur
+#           distingue un seuil mal placé d'un modèle trop contraint : il cherche un seuil sur les
+#           probabilités hors pli de la validation croisée (moteur corrigé le 2026-12-05). Sans
+#           poids : 0,38 à 0,5 rendent ML_SEUIL_COMPROMIS côté trop haut (départ compris), 0,1 à
+#           0,2 côté trop bas. Avec « balanced », aucun seuil ne tient : ML_OBJECTIF_NON_ATTEINT
+#           sur la métrique qui échoue.
+#           L'oracle rejoue la validation croisée au seuil de l'exercice (harnais corrigé le
+#           2026-12-05) : 0 divergence, comme verif_sk.py.
+id: surapprentissage-et-validation
+numero: 5
+titre: "Surapprentissage, régularisation, validation croisée"
+resume: "Contraindre un arbre qui apprend par cœur, trouver dans quel sens tourner le bouton C, construire des plis qui contiennent tous des bots, garder le test intact, rendre un modèle en ne regardant le test qu'une fois, et choisir entre pondérer les classes et déplacer le seuil."
+episode: m3-performance
+exercices:
+  - id: par-coeur
+    titre: "Par cœur"
+    type: reglage
+    oracle: true
+    types_erreur: [surapprentissage, sousapprentissage]
+    concept: |
+      Un arbre sans limite pose des questions jusqu'à ce que chaque feuille ne contienne qu'une seule classe. Sur les sessions qu'il a apprises, il ne se trompe jamais ; sur celles qu'il n'a pas vues, il fait moins bien. Cet écart entre le score d'apprentissage et le score de validation mesure le surapprentissage, comme dans [[m3-performance]].
+
+      Deux hyperparamètres, des réglages fixés avant l'entraînement, contraignent l'arbre. `max_depth` limite le nombre de questions successives. `min_samples_leaf` impose un nombre minimal de sessions dans chaque feuille, ce qui interdit les cases taillées pour une seule session.
+
+      Le score de validation est la moyenne du F1 sur cinq plis : l'arbre apprend sur quatre cinquièmes de l'apprentissage et il est jugé sur le cinquième restant, cinq fois de suite. Trop contraint, l'arbre devient médiocre partout : c'est le sous-apprentissage.
+    consigne: "L'arbre sans limite apprend tout par cœur. Règle-le pour que l'écart entre le F1 d'apprentissage et le F1 de validation croisée ne dépasse pas 0,05, avec un F1 de validation d'au moins 0,91."
+    donnees: {jeu: botgen, semaines: [1]}
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+      modele: {type: arbre, max_depth: null, min_samples_leaf: 1}
+    modifiable: [modele.max_depth, modele.min_samples_leaf]
+    palette:
+      modeles: [arbre]
+      hyper: {max_depth: [null, 1, 2, 3, 4, 5, 6, 8], min_samples_leaf: [1, 3, 5, 10, 20]}
+    objectifs:
+      - {id: ecart, type: ecart-max, metrique: f1, valeur: 0.05, libelle: "écart d'au plus 0,05 entre le F1 d'apprentissage et le F1 de validation croisée"}
+      - {id: vc, type: vc-min, metrique: f1, valeur: 0.91, libelle: "F1 de validation croisée d'au moins 0,91"}
+    indices:
+      ML_SURAPPRENTISSAGE:
+        - "Le modèle est encore bien meilleur sur ce qu'il a appris que sur les plis qu'il n'a pas vus."
+        - "Un arbre trop libre taille des feuilles pour quelques sessions isolées, et il recopie leurs étiquettes, même fausses."
+        - "Lequel des deux réglages limite ce que l'arbre peut mémoriser, et dans quel sens faut-il le pousser ?"
+      ML_SOUSAPPRENTISSAGE:
+        - "Le modèle est médiocre même sur les sessions qu'il a apprises."
+        - "Un arbre trop contraint ne peut plus suivre la forme générale qui sépare les bots des humains."
+        - "Lequel de tes réglages as-tu serré trop fort, et que se passe-t-il si tu lui rends un peu de liberté ?"
+      ML_OBJECTIF_NON_ATTEINT:
+        - "L'écart tient ; c'est le score de validation qui reste un peu court."
+        - "Les deux réglages ne contraignent pas l'arbre de la même façon : l'un limite le nombre de questions, l'autre grossit les feuilles."
+        - "Avec le réglage que tu as touché, une valeur voisine, ou l'autre réglage, fait-elle remonter la validation sans rouvrir l'écart ?"
+    solution:
+      modifications: {modele: {max_depth: 4}}
+    erreurs_typiques:
+      - nom: "arbre laissé libre"
+        reponse: {modifications: {}}
+        code: ML_SURAPPRENTISSAGE
+        ou: {sens: trop-libre}
+      - nom: "arbre réduit à une question"
+        reponse: {modifications: {modele: {max_depth: 1}}}
+        code: ML_SOUSAPPRENTISSAGE
+        ou: {sens: trop-contraint}
+      - nom: "profondeur limitée, mais pas assez"
+        reponse: {modifications: {modele: {max_depth: 5}}}
+        code: ML_SURAPPRENTISSAGE
+        ou: {sens: trop-libre}
+      - nom: "feuilles de dix sessions : déjà trop grosses"
+        reponse: {modifications: {modele: {min_samples_leaf: 10}}}
+        code: ML_SOUSAPPRENTISSAGE
+        ou: {nom: min_samples_leaf, sens: trop-contraint}
+      - nom: "feuilles beaucoup trop grosses"
+        reponse: {modifications: {modele: {min_samples_leaf: 20}}}
+        code: ML_SOUSAPPRENTISSAGE
+        ou: {sens: trop-contraint}
+    conclusion: "La profondeur 4 garde 0,927 en validation pour 0,962 en apprentissage : l'écart tombe de 0,084 à 0,035. Une feuille de 5 sessions au moins, sans limite de profondeur, donne presque le même résultat par un autre chemin. Les deux réglages ne font pas mieux en validation que l'arbre libre de plus d'un ou deux centièmes, l'ordre de la dispersion entre plis : ce qu'ils achètent, c'est un modèle qui ne recopie plus ses exemples."
+
+  - id: le-sens-de-c
+    titre: "Le sens de C"
+    type: reglage
+    oracle: true
+    types_erreur: [sens-de-c, surapprentissage, sousapprentissage]
+    concept: |
+      La régression logistique, le modèle de [[m2a-supervise]], se règle avec un seul bouton, `C`. Son nom trompe : la documentation de scikit-learn le définit comme l'inverse de la force de régularisation. Un `C` petit contraint fortement les coefficients ; un `C` grand laisse le modèle libre de leur donner n'importe quelle valeur.
+
+      Ici, le modèle reçoit les cinq mesures et l'heure de début de la session, découpée en 24 colonnes qui valent 1 ou 0 (une par heure, on parle d'encodage one-hot). Les données se limitent aux quatre premiers jours de la semaine 1, soit 1139 sessions pour apprendre. Peu d'exemples et beaucoup de colonnes, dont certaines ne concernent qu'une dizaine de sessions : un modèle libre y trouve de quoi apprendre par cœur.
+
+      Toutes les colonnes sont centrées et réduites avant l'entraînement, comme dans [[m2a-supervise]], pour que `C` pèse pareil sur chacune.
+    consigne: "Avec `C` = 10000, la régression logistique surapprend. Règle `C` pour que l'écart entre le F1 d'apprentissage et le F1 de validation croisée ne dépasse pas 0,12, avec un F1 de validation d'au moins 0,78."
+    donnees: {jeu: botgen, semaines: [1], jours: [2, 5]}
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+      transformations: [{type: one-hot, colonne: heure}]
+      preparation: [standard]
+      modele: {type: logistique, C: 10000}
+    modifiable: [modele.C]
+    palette:
+      modeles: [logistique]
+      hyper: {C: [0.001, 0.01, 0.1, 1, 10, 100, 1000, 10000, 100000]}
+    objectifs:
+      - {id: ecart, type: ecart-max, metrique: f1, valeur: 0.12, libelle: "écart d'au plus 0,12 entre le F1 d'apprentissage et le F1 de validation croisée"}
+      - {id: vc, type: vc-min, metrique: f1, valeur: 0.78, libelle: "F1 de validation croisée d'au moins 0,78"}
+    indices:
+      ML_SURAPPRENTISSAGE:
+        - "Le modèle reste bien meilleur sur ce qu'il a appris que sur les plis qu'il n'a pas vus."
+        - "Plus la régularisation est faible, plus la régression logistique peut s'appuyer sur des colonnes qui ne concernent que quelques sessions."
+        - "Pour contraindre davantage les coefficients, `C` doit-il monter ou descendre, et de combien de crans environ ?"
+      ML_SENS_DE_C:
+        - "Ton changement de `C` a aggravé l'apprentissage par cœur au lieu de le réduire."
+        - "Dans scikit-learn, `C` est l'inverse de la force de régularisation : petit, il contraint fort ; grand, il laisse libre."
+        - "Pour contraindre davantage les coefficients, faut-il monter `C` ou le descendre ?"
+      ML_SOUSAPPRENTISSAGE:
+        - "Le modèle est médiocre même sur les sessions qu'il a apprises."
+        - "Une régularisation trop forte écrase tous les coefficients, et le modèle finit par répondre humain presque partout."
+        - "Dans quel sens faut-il déplacer `C` pour rendre un peu de liberté au modèle ?"
+    solution:
+      modifications: {modele: {C: 1}}
+    erreurs_typiques:
+      - nom: "C monté, dans le mauvais sens"
+        reponse: {modifications: {modele: {C: 100000}}}
+        code: ML_SENS_DE_C
+        ou: {nom: C}
+      - nom: "C à peine baissé"
+        reponse: {modifications: {modele: {C: 1000}}}
+        code: ML_SURAPPRENTISSAGE
+        ou: {nom: C, sens: trop-libre}
+      - nom: "C baissé beaucoup trop : le modèle ne bloque plus personne"
+        reponse: {modifications: {modele: {C: 0.001}}}
+        code: ML_SOUSAPPRENTISSAGE
+        ou: {nom: C, sens: trop-contraint}
+    conclusion: "De `C` = 10000 à `C` = 1, l'écart passe de 0,180 à 0,100 et la validation monte de 0,730 à 0,800 : contraindre les coefficients a rendu le modèle meilleur sur les sessions qu'il n'a pas vues. Trop loin, à 0,01, la régularisation écrase tout et la validation retombe à 0,589. Retiens le sens : un `C` petit veut dire beaucoup de régularisation."
+
+  - id: cinq-plis
+    titre: "Cinq plis, et des bots dans chacun"
+    type: protocole
+    oracle: true
+    types_erreur: [sans-stratification]
+    concept: |
+      La validation croisée coupe le jeu d'apprentissage en k parts appelées plis. Le modèle apprend sur tous les plis sauf un, il est jugé sur celui qui reste, et l'on recommence jusqu'à ce que chaque pli ait été jugé une fois.
+
+      Avec 4 % de bots, un découpage au hasard peut répartir très inégalement la classe rare. Un pli sans aucun bot donne un rappel impossible à calculer et un F1 qui ne veut rien dire. La validation croisée stratifiée (`StratifiedKFold` dans scikit-learn, vue dans [[m3-performance]]) garde dans chaque pli à peu près la même part de bots que dans l'ensemble.
+
+      Pour un premier essai rapide, ton collègue travaille sur un échantillon fixé de 200 sessions de la semaine 1, qui contient 8 bots.
+    consigne: "Le découpage de départ laisse des plis sans aucun bot. Change le protocole pour que chaque pli de validation contienne au moins un bot."
+    donnees: {jeu: botgen, semaines: [1], echantillon: {taille: 200, graine: 0, stratifie: true}}
+    depart:
+      modele: {type: arbre, max_depth: 4}
+      protocole: {decoupage: hasard, k: 5, graine: 9}
+    modifiable: [protocole.decoupage, protocole.k]
+    objectifs:
+      - {id: plis, type: plis-avec-bots, libelle: "chaque pli de validation contient au moins un bot"}
+    indices:
+      ML_SANS_STRATIFICATION:
+        - "Regarde combien de bots chaque pli a reçus."
+        - "Avec une classe rare, un tirage au hasard peut laisser des parts entières sans aucun représentant."
+        - "Quel découpage garantit à chaque pli la même proportion de bots que l'échantillon ?"
+      ML_OBJECTIF_NON_ATTEINT:
+        - "Le découpage répartit bien les bots ; c'est leur nombre qui ne suffit pas pour tous les plis."
+        - "Chaque pli a besoin d'au moins un bot, et l'échantillon n'en contient qu'une poignée."
+        - "Combien de plis peut-on faire au plus quand on n'a que quelques bots à distribuer ?"
+    solution:
+      modifications: {protocole: {decoupage: stratifie}}
+    erreurs_typiques:
+      - nom: "moins de plis, toujours au hasard"
+        reponse: {modifications: {protocole: {k: 3}}}
+        code: ML_SANS_STRATIFICATION
+        ou: {etape: stratification}
+      - nom: "stratifié, mais dix plis pour huit bots"
+        reponse: {modifications: {protocole: {decoupage: stratifie, k: 10}}}
+        code: ML_OBJECTIF_NON_ATTEINT
+      - nom: "plus de plis, toujours au hasard"
+        reponse: {modifications: {protocole: {k: 10}}}
+        code: ML_SANS_STRATIFICATION
+        ou: {etape: stratification}
+    conclusion: "Stratifiés, les cinq plis reçoivent 1, 1, 2, 2 et 2 bots ; au hasard, deux plis n'en recevaient aucun. Réduire le nombre de plis sans stratifier ne suffit pas : avec ce tirage, deux plis au hasard mettent les 8 bots du même côté. Et stratifier ne fait pas de miracle : dix plis pour huit bots en laissent forcément deux vides."
+
+  - id: le-test-qui-a-servi-deux-fois
+    titre: "Le test qui a servi deux fois"
+    type: protocole
+    types_erreur: [test-reutilise, evalue-sur-entrainement]
+    concept: |
+      Un protocole d'évaluation répond à deux questions distinctes. Sur quelles sessions choisit-on les réglages, ici la profondeur de l'arbre ? Sur quelles sessions mesure-t-on le score final qu'on annoncera ?
+
+      Le jeu de test est mis de côté au début (30 % de la semaine 1) pour donner le score final, une seule fois. Si l'on choisit la profondeur qui donne le meilleur score sur ce test, le test a servi à choisir : le score qu'il donne ensuite est celui d'un réglage taillé pour lui, donc optimiste. La validation croisée sur les 70 % d'apprentissage existe précisément pour choisir sans toucher au test, comme dans [[m3-performance]].
+    consigne: "Le protocole de départ choisit la profondeur de l'arbre en regardant le test, puis annonce son score sur ce même test. Corrige-le pour qu'aucune session de jugement n'ait servi à choisir ou à apprendre."
+    donnees: {jeu: botgen, semaines: [1]}
+    depart:
+      modele: {type: arbre}
+      protocole: {decoupage: stratifie, k: 5, reglage_sur: test, evaluation_sur: test}
+    modifiable: [protocole.reglage_sur, protocole.evaluation_sur]
+    objectifs:
+      - {id: propre, type: sans-contamination, libelle: "aucune session de jugement n'a servi à choisir un réglage ni à apprendre"}
+    indices:
+      ML_TEST_REUTILISE:
+        - "Un même jeu a servi à choisir le réglage, puis à annoncer le score final."
+        - "Chaque choix fait en regardant un jeu le contamine : son score devient celui d'un réglage taillé pour lui."
+        - "Quel jeu sert à comparer les profondeurs, et quel autre jeu, jamais regardé avant la fin, donne le score annoncé ?"
+      ML_EVALUE_SUR_ENTRAINEMENT:
+        - "Un jugement est rendu sur des sessions que le modèle a apprises."
+        - "Juger un modèle sur ce qu'il a appris revient à corriger sa propre copie : l'arbre le plus profond gagnerait toujours."
+        - "Quelles sessions le modèle n'a-t-il jamais vues au moment où on le juge ?"
+    solution:
+      modifications: {protocole: {reglage_sur: validation}}
+    erreurs_typiques:
+      - nom: "seul le jeu du score final a changé"
+        reponse: {modifications: {protocole: {evaluation_sur: validation}}}
+        code: ML_TEST_REUTILISE
+        ou: {etape: reglage, jeu: test}
+      - nom: "réglage déplacé, score final mesuré sur l'apprentissage"
+        reponse: {modifications: {protocole: {reglage_sur: validation, evaluation_sur: entrainement}}}
+        code: ML_EVALUE_SUR_ENTRAINEMENT
+        ou: {etape: evaluation-finale, jeu: entrainement}
+      - nom: "profondeur choisie sur les sessions apprises"
+        reponse: {modifications: {protocole: {reglage_sur: entrainement}}}
+        code: ML_EVALUE_SUR_ENTRAINEMENT
+        ou: {etape: reglage, jeu: entrainement}
+      - nom: "tout sur la validation : réglage et score final"
+        reponse: {modifications: {protocole: {reglage_sur: validation, evaluation_sur: validation}}}
+        code: ML_TEST_REUTILISE
+        ou: {etape: evaluation-finale, jeu: validation}
+    conclusion: "La profondeur se choisit sur la validation croisée, à l'intérieur de l'apprentissage ; le test ne sert qu'à la fin, pour un seul score. Cawley et Talbot, cités dans l'épisode, l'ont mesuré : même la validation croisée devient optimiste quand on y choisit beaucoup de réglages. Le test resté intact est le seul chiffre qu'on puisse annoncer."
+
+  - id: rendre
+    titre: "Rendre"
+    type: reglage
+    oracle: true
+    types_erreur: [surapprentissage, test-reutilise, accuracy-desequilibre]
+    concept: |
+      Dans le labo, une partie de la semaine 1 est cachée : 900 sessions de test que tu ne vois pas. Tu peux essayer autant de réglages que tu veux, l'arbre ou la forêt aléatoire, et lire leur validation croisée. Le bouton « Rendre » consulte le test caché et en affiche le score.
+
+      Une fois rendu, le test a été regardé. Si tu changes encore un réglage et que tu rends à nouveau, tu choisis en regardant le test, exactement ce que l'exercice précédent interdisait. Le labo compte donc les consultations, et une seule est permise.
+
+      Le menu « choisi sur » dit avec quelle métrique tu compares tes réglages. Le modèle qui répond toujours humain fait déjà 96 % d'exactitude sur ce jeu.
+    consigne: "Choisis un modèle et ses réglages pour un F1 de validation croisée d'au moins 0,91 et un écart d'apprentissage d'au plus 0,05, puis rends-le une seule fois : son F1 sur le test caché doit atteindre 0,90."
+    donnees: {jeu: botgen, semaines: [1]}
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+      modele: {type: arbre, max_depth: null, min_samples_leaf: 1}
+      scoring: f1
+    modifiable: [modele.type, modele.max_depth, modele.min_samples_leaf, modele.n_estimators, scoring, rendu, consultations_test]
+    palette:
+      modeles: [arbre, foret]
+      hyper: {max_depth: [null, 1, 2, 3, 4, 5, 6, 8], min_samples_leaf: [1, 3, 5, 10, 20], n_estimators: [20, 50, 100]}
+    objectifs:
+      - {id: vc, type: vc-min, metrique: f1, valeur: 0.91, libelle: "F1 de validation croisée d'au moins 0,91"}
+      - {id: ecart, type: ecart-max, metrique: f1, valeur: 0.05, libelle: "écart d'au plus 0,05 entre le F1 d'apprentissage et le F1 de validation croisée"}
+      - {id: test, type: test-min, metrique: f1, valeur: 0.9, libelle: "F1 d'au moins 0,90 sur le test caché, consulté une seule fois"}
+    indices:
+      ML_SURAPPRENTISSAGE:
+        - "Le modèle que tu as rendu est encore bien meilleur sur ce qu'il a appris que sur les plis de validation."
+        - "Un modèle trop libre apprend aussi le bruit de ses exemples."
+        - "Quel réglage limite ce que ton modèle peut mémoriser ?"
+      ML_TEST_REUTILISE:
+        - "Le test caché a été consulté plus d'une fois."
+        - "Rendre à nouveau après avoir vu le score du test, c'est choisir en regardant le test."
+        - "Qu'aurais-tu dû vérifier sur la validation croisée avant d'appuyer sur « Rendre » la première fois ?"
+      ML_ACCURACY_DESEQUILIBRE:
+        - "La métrique qui sert à choisir est flatteuse pour un mauvais modèle."
+        - "Quand les bots sont rares, l'exactitude récompense le modèle qui répond humain presque partout."
+        - "Quelle métrique compte à la fois les bots attrapés et les humains bloqués ?"
+      ML_OBJECTIF_NON_ATTEINT:
+        - "Les réglages tiennent ; il reste une étape du protocole."
+        - "Le score final se lit une seule fois, sur le test caché, quand les réglages sont définitifs."
+        - "Quel bouton consulte le test caché ?"
+    solution:
+      modifications: {modele: {max_depth: 4}, rendu: true, consultations_test: 1}
+    erreurs_typiques:
+      - nom: "arbre libre rendu tel quel"
+        reponse: {modifications: {rendu: true, consultations_test: 1}}
+        code: ML_SURAPPRENTISSAGE
+        ou: {sens: trop-libre}
+      - nom: "bon réglage, jamais rendu"
+        reponse: {modifications: {modele: {max_depth: 4}}}
+        code: ML_OBJECTIF_NON_ATTEINT
+        ou: {etape: evaluation-finale}
+      - nom: "réglages comparés sur l'exactitude"
+        reponse: {modifications: {scoring: accuracy, rendu: true, consultations_test: 1}}
+        code: ML_ACCURACY_DESEQUILIBRE
+        ou: {nom: accuracy}
+      - nom: "bon réglage, rendu deux fois"
+        reponse: {modifications: {modele: {max_depth: 4}, rendu: true, consultations_test: 2}}
+        code: ML_TEST_REUTILISE
+        ou: {etape: reglage, jeu: test}
+    conclusion: "Tout réglage qui tient la validation croisée tient aussi le test : arbre de profondeur 3 ou 4 à 0,921, forêt à 0,933. Le test ne t'a pas aidé à choisir, et ce n'était pas son rôle : il confirme, une fois, ce que la validation croisée annonçait. Un test de 900 sessions et 36 bots ne départage pas deux bons modèles, comme dans l'épisode."
+
+  - id: ponderer-ou-deplacer-le-seuil
+    titre: "Pondérer ou déplacer le seuil"
+    type: reglage
+    oracle: true
+    types_erreur: [seuil-compromis]
+    concept: |
+      Pour attraper plus de bots, deux leviers existent. Le premier, `class_weight="balanced"`, donne à chaque bot le poids d'environ 24 humains pendant l'apprentissage : la forêt apprend autrement. Le second laisse la forêt telle quelle et baisse le seuil de décision : une session est bloquée dès que sa probabilité de bot dépasse ce seuil, au lieu de 0,5.
+
+      Les deux font monter le rappel, mais pas au même prix en humains bloqués. Ici, la précision mesure ce prix : une précision de 0,90 veut dire au plus un humain bloqué pour neuf bots attrapés. Les deux mesures sont lues en validation croisée, sur l'apprentissage seul.
+
+      Dans [[m3-performance]], la pondération n'arrivait qu'au treizième rang de la recherche de réglages. Vérifie par toi-même ce que vaut chaque levier sur une forêt de 50 arbres.
+    consigne: "La forêt laisse filer trop de bots au seuil de 0,5. Avec la pondération des classes, le seuil, ou les deux, atteins un rappel de validation croisée d'au moins 0,93 en gardant une précision d'au moins 0,90."
+    donnees: {jeu: botgen, semaines: [1]}
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+      modele: {type: foret, n_estimators: 50, min_samples_leaf: 3, class_weight: null}
+      seuil: 0.5
+    modifiable: [modele.class_weight, seuil]
+    palette:
+      modeles: [foret]
+      hyper: {n_estimators: [50], min_samples_leaf: [3], class_weight: [null, balanced]}
+    objectifs:
+      - {id: rappel, type: vc-min, metrique: rappel, valeur: 0.93, libelle: "rappel de validation croisée d'au moins 0,93"}
+      - {id: precision, type: vc-min, metrique: precision, valeur: 0.9, libelle: "précision de validation croisée d'au moins 0,90"}
+    indices:
+      ML_SEUIL_COMPROMIS:
+        - "Le seuil de décision est du côté où l'une des deux contraintes casse."
+        - "Baisser le seuil rattrape des bots et bloque aussi des humains ; le monter fait l'inverse."
+        - "Laquelle des deux métriques est sous son objectif, et dans quel sens faut-il déplacer le seuil pour la relever sans faire tomber l'autre ?"
+      ML_OBJECTIF_NON_ATTEINT:
+        - "Regarde lequel des deux objectifs échoue : le rappel, ou la précision."
+        - "Baisser le seuil rattrape des bots et bloque aussi des humains ; pondérer les classes change la forêt elle-même, et son prix en humains peut être bien plus lourd."
+        - "Avec le levier que tu as touché, as-tu poussé trop loin, ou faudrait-il essayer l'autre levier ?"
+    solution:
+      modifications: {seuil: 0.3}
+    erreurs_typiques:
+      - nom: "pondération seule"
+        reponse: {modifications: {modele: {class_weight: balanced}}}
+        code: ML_OBJECTIF_NON_ATTEINT
+        ou: {nom: rappel}
+      - nom: "seuil à peine baissé : des bots filent encore"
+        reponse: {modifications: {seuil: 0.4}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {curseur: seuil, cote: trop-haut}
+      - nom: "pondération et seuil baissé"
+        reponse: {modifications: {modele: {class_weight: balanced}, seuil: 0.3}}
+        code: ML_OBJECTIF_NON_ATTEINT
+        ou: {nom: precision}
+      - nom: "seuil baissé trop loin"
+        reponse: {modifications: {seuil: 0.15}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {curseur: seuil, cote: trop-bas}
+    conclusion: "Au seuil de 0,3, la forêt sans poids attrape 94 % des bots en validation avec une précision de 0,93. Pondérée, elle n'atteint ce rappel qu'en tombant à 0,70 de précision, trois fois plus d'humains bloqués par bot. Ce n'est pas une loi : c'est ce que disent ces données, et la validation croisée tranche à ta place. Le seuil choisi ici devra encore passer une fois le test, qui peut le démentir."

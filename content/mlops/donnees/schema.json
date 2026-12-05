@@ -1,0 +1,107 @@
+{
+ "jeu": "Bot Hunter (synthétique, généré par lab/mlops/botgen.py, graine 20261205)",
+ "lignes": "une ligne = une session de navigation observée sur la plateforme",
+ "colonnes": [
+  {
+   "nom": "session_id",
+   "type": "entier",
+   "unite": null,
+   "sens": "identifiant de session. Piège du module 4 : en semaine 1, les bots confirmés ont été réimportés depuis l'outil de modération avec un identifiant d'un bloc à part (4 870 000 et plus) ; ne jamais s'en servir comme variable"
+  },
+  {
+   "nom": "semaine",
+   "type": "entier",
+   "unite": null,
+   "sens": "1 = semaine du 2 au 8 novembre 2026 (entraînement), 2 = du 9 au 15 (production)"
+  },
+  {
+   "nom": "debut",
+   "type": "texte ISO 8601",
+   "unite": "UTC",
+   "sens": "début de la session"
+  },
+  {
+   "nom": "heure",
+   "type": "entier",
+   "unite": "heure (0-23, UTC)",
+   "sens": "heure de début de la session"
+  },
+  {
+   "nom": "pays",
+   "type": "texte",
+   "unite": "code ISO 3166-1 alpha-2",
+   "sens": "pays de l'adresse IP (géolocalisation)"
+  },
+  {
+   "nom": "clics_par_min",
+   "type": "réel",
+   "unite": "clics par minute",
+   "sens": "vitesse de clic moyenne sur la session"
+  },
+  {
+   "nom": "intervalle_moyen_ms",
+   "type": "entier",
+   "unite": "milliseconde",
+   "sens": "temps moyen entre deux requêtes successives de la session"
+  },
+  {
+   "nom": "intervalle_ecart_type_ms",
+   "type": "entier",
+   "unite": "milliseconde",
+   "sens": "écart-type des temps entre requêtes : petit = rythme régulier, d'horloge"
+  },
+  {
+   "nom": "linearite_souris",
+   "type": "réel",
+   "unite": "sans unité, 0 à 1",
+   "sens": "distance en ligne droite divisée par la longueur du chemin parcouru par le pointeur, moyennée sur les déplacements : 1 = lignes parfaitement droites"
+  },
+  {
+   "nom": "nb_requetes",
+   "type": "entier",
+   "unite": "requêtes",
+   "sens": "nombre de requêtes HTTP de la session"
+  },
+  {
+   "nom": "profil",
+   "type": "texte",
+   "unite": null,
+   "sens": "vérité du générateur, jamais une variable : bureau, gros_cliqueur, tactile (humains), bot_rapide, bot_lent, bot_furtif (bots)"
+  },
+  {
+   "nom": "est_bot",
+   "type": "entier 0/1",
+   "unite": null,
+   "sens": "étiquette : 1 = bot, 0 = humain, posée par l'équipe de modération. Elle contient des erreurs voulues : environ 0,2 % des humains signalés à tort et 4 % des bots non repérés (la vérité du générateur est dans profil)"
+  }
+ ],
+ "profils": {
+  "bureau": "humain à la souris : clics lents, trajectoires courbes, rythme irrégulier",
+  "gros_cliqueur": "humain très actif (jeu, saisie en masse) : clics rapides, trajectoires très courbes",
+  "tactile": "humain au doigt : le pointeur saute en ligne droite (linéarité proche de 1), clics lents",
+  "bot_rapide": "script naïf hébergé dans le cloud : clics très rapides, lignes droites, rythme d'horloge",
+  "bot_lent": "le script ralenti de la semaine 2 : vitesse humaine, lignes droites, rythme d'horloge, proxys résidentiels",
+  "bot_furtif": "rejoue une session humaine enregistrée avec 1 % de bruit : mesures humaines, presque identiques entre elles"
+ },
+ "composition": {
+  "1": {
+   "bureau": 2160,
+   "gros_cliqueur": 300,
+   "tactile": 420,
+   "bot_rapide": 120,
+   "bot_lent": 0,
+   "bot_furtif": 0
+  },
+  "2": {
+   "bureau": 1530,
+   "gros_cliqueur": 240,
+   "tactile": 1050,
+   "bot_rapide": 15,
+   "bot_lent": 120,
+   "bot_furtif": 45
+  }
+ },
+ "features_construites": {
+  "regularite": "intervalle_ecart_type_ms / intervalle_moyen_ms (coefficient de variation, sans unité), arrondi à 3 décimales ; calculée par les scénarios (module 4), absente des fichiers"
+ }
+}

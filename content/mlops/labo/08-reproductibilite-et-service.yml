@@ -1,0 +1,287 @@
+# Module L08 du Labo ML (mlops-labo-programme.md, « L08 — Reproductibilité et service », épisode M5).
+# Format : theme/sim/ml/MODULES.md ; moteur : theme/sim/ml/engine.js (ENGINE.md §4, type deploiement).
+# La solution et les erreurs typiques ne sont jamais publiées (build.py les retire).
+#
+# Issues de déploiement : seules celles relevées dans le labo réel apparaissent, recopiées telles
+# quelles (programme §7.3). Elles viennent de la table du moteur (exercise.compatibilite), elle-même
+# recopiée de 08-charge.py dans les images proche, ancien et ancien-np126 (mlops-donnees.md §4.9,
+# chaîne vérifiée content/mlops/chaines/marche-sur-mon-pc.yml), et de 11-api-versions.sh
+# (mlops-donnees.md §4.9 bis). Relancés le 2026-12-05 par lab89 : 11-api-versions.sh (sortie
+# identique au caractère près) et SB_INSTANCE=lab89 09-api.sh (lignes identiques, durée 22,8 s ;
+# « 422 Field required (champ nb_requetes) »). Les quatre fichiers de lab/mlops/modeles/ ont
+# gardé leur sha256. Revérifié par vlab89 le 2026-12-05 : 11-api-versions.sh identique,
+# SB_INSTANCE=vlab89 09-api.sh identique hors durée, 08-charge.py dans proche, ancien et
+# ancien-np126 identique aux lignes du journal (les avertissements sont coupés après « Use at
+# your own risk. », la suite étant un lien), table relancée par l'oracle : 0 ligne divergente.
+# Exercice 4 contre scikit-learn (LogisticRegression C=1, tol 1e-10, StandardScaler, semaine 1) :
+# 2 prédictions différentes sur les 300 requêtes de contrôle, comme le moteur.
+# Exercice 5, service sans schéma, relevé par vlab89 (.cache/work/vlab89/api_sans_schema/, copies
+# de api/app.py lancées dans le conteneur, réseau coupé) : `predire(s: dict)` → 500 Internal Server
+# Error, journal « KeyError: 'nb_requetes' » ; nb_requetes facultatif → le modèle calcule (forêt
+# 1.9.1, valeur manquante acceptée) puis 500 « TypeError: float() argument … 'NoneType' » ;
+# valeur manquante remplacée par 0 → 200 {"proba_bot":0.0262,"est_bot":false,"regularite":0.828}.
+#
+# Exercice 1 : la table de l'exercice ne garde que les quatre lignes relevées pour le modèle
+# sérialisé en 1.9.1. Python et numpy du service ne proposent que la valeur du manifeste
+# d'entraînement : toute combinaison proposée figure ainsi dans la table (§7.3), et les trois
+# lignes de versions restent modifiables, pour que l'interface ne désigne pas la ligne à changer.
+#
+# Aucun exercice de ce module ne porte « oracle: true » : tools/oracle_ml.py compte les exercices
+# deploiement et ordre comme non rejouables (le déploiement repose sur la table relevée). Le
+# programme marquait les exercices 3 et 4 [oracle] ; l'écart est signalé dans le compte rendu.
+# Chiffres du moteur (node, engine.js) : exercice 3, deux forêts de 20 arbres aux graines 1 et 2
+# donnent des prédictions différentes sur la semaine 2 (constat du diagnostic) ; exercice 4,
+# régression logistique après StandardScaler, le service sans préparation diffère sur les
+# requêtes de contrôle (nombre affiché par le journal).
+id: reproductibilite-et-service
+numero: 8
+titre: "Reproductibilité et service"
+resume: "Faire charger le modèle par le serveur sans un avertissement, épingler l'image, fixer la graine, embarquer la préparation dans l'artefact, faire refuser une requête incomplète, puis ranger les gestes de l'entraînement au service."
+episode: m5-usine
+exercices:
+  - id: ca-marche-sur-mon-pc
+    titre: "Ça marche sur mon PC"
+    type: deploiement
+    types_erreur: [versions-differentes]
+    concept: |
+      Un artefact est le fichier qui contient le modèle entraîné, écrit avec `joblib.dump`. Ce fichier ne contient pas le code des bibliothèques : il nomme les classes et les modules à importer, et c'est l'environnement qui le charge qui les fournit. Le **manifeste** liste ce qui définit un environnement : la version de Python, celles de scikit-learn et de numpy, l'image, la graine.
+
+      Le tableau montre deux manifestes côte à côte, celui du poste où le modèle a été entraîné et celui du serveur qui va le servir. Le journal, sous le tableau, recopie ce que le labo a réellement affiché quand ce serveur a chargé ce fichier dans un conteneur Docker. Tu as vu ces lignes dans [[m5-usine]].
+    consigne: "Le serveur charge le modèle, mais son journal se remplit d'avertissements. Corrige le manifeste du service pour que le chargement se fasse sans un seul avertissement."
+    table:
+      - entrainement: "1.9.1"
+        service: {scikit-learn: "1.9.1", numpy: "2.5.5", python: "3.12.16"}
+        issue: ok
+        avertissements: 0
+        predictions: identiques
+        journal: ["sessions classées bot : 129 (référence : 129)"]
+      - entrainement: "1.9.1"
+        service: {scikit-learn: "1.6.1", numpy: "2.5.5", python: "3.12.16"}
+        issue: avertissement
+        avertissements: 202
+        predictions: identiques
+        journal:
+          - "avertissement InconsistentVersionWarning (émis 201 fois) :"
+          - "  Trying to unpickle estimator DecisionTreeClassifier from version 1.9.1 when using version 1.6.1. This might lead to breaking code or invalid results. Use at your own risk."
+          - "avertissement InconsistentVersionWarning (émis 1 fois) :"
+          - "  Trying to unpickle estimator RandomForestClassifier from version 1.9.1 when using version 1.6.1. This might lead to breaking code or invalid results. Use at your own risk."
+          - "sessions classées bot : 129 (référence : 129)"
+          - "décisions différentes : 0 sur 3000"
+      - entrainement: "1.9.1"
+        service: {scikit-learn: "1.2.2", numpy: "1.24.4", python: "3.11.18"}
+        issue: erreur
+        avertissements: 0
+        predictions: aucune
+        journal: ["ÉCHEC : ModuleNotFoundError: No module named 'numpy._core'"]
+      - entrainement: "1.9.1"
+        service: {scikit-learn: "1.2.2", numpy: "1.26.4", python: "3.11.18"}
+        issue: erreur
+        avertissements: 0
+        predictions: aucune
+        journal: ["ÉCHEC : ValueError: node array from the pickle has an incompatible dtype:"]
+    depart:
+      entrainement: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5", graine: 0}
+      service: {python: "3.12.16", scikit-learn: "1.6.1", numpy: "2.5.5"}
+      artefact: pipeline
+    modifiable: [service.python, service.scikit-learn, service.numpy]
+    palette:
+      service:
+        python: ["3.12.16"]
+        numpy: ["2.5.5"]
+        scikit-learn: ["1.6.1", "1.9.1"]
+    objectifs:
+      - {id: charge, type: charge-sans-avertissement, libelle: "le service charge le modèle sans erreur ni avertissement"}
+    indices:
+      ML_VERSIONS_DIFFERENTES:
+        - "Le problème n'est pas dans le modèle : il est dans l'environnement du serveur."
+        - "Un fichier de modèle n'est garanti qu'avec les versions exactes des bibliothèques qui l'ont écrit ; ailleurs, scikit-learn prévient qu'il ne promet plus rien."
+        - "Compare les deux colonnes du tableau ligne à ligne : laquelle n'a pas la même valeur des deux côtés ?"
+    solution:
+      modifications: {service: {scikit-learn: "1.9.1"}}
+    erreurs_typiques:
+      - nom: "versions laissées différentes, puisque les prédictions sont les mêmes"
+        reponse: {modifications: {}}
+        code: ML_VERSIONS_DIFFERENTES
+        ou: {genre: artefact, champ: versions}
+    conclusion: |
+      Les prédictions étaient pourtant les mêmes, 0 décision différente sur 3000 : pourquoi corriger quand même ? Parce que la documentation de scikit-learn dit qu'aucune façon de charger un modèle d'une autre version n'est prise en charge. Ce chargement a marché par chance, sur ce modèle et ces deux versions ; la prochaine mise à jour du serveur peut casser sans prévenir, comme sur la pile de 2023, où le même fichier ne s'ouvre même pas.
+
+      Dans [[m5-usine]], l'API du labo compare la fiche du modèle à ses propres versions et refuse de démarrer si une seule diffère. Lancée dans le même serveur, elle s'arrête sur `RuntimeError: versions incompatibles, l'API refuse de servir ce modèle : sklearn : modèle 1.9.1, serveur 1.6.1`. Un service qui refuse de démarrer se voit dans la minute ; un avertissement perdu dans un journal peut rester des mois.
+
+  - id: image-mouvante
+    titre: "L'image mouvante"
+    type: deploiement
+    types_erreur: [base-non-epinglee]
+    concept: |
+      Une image Docker fige le système et Python, à condition de la désigner sans ambiguïté. Une **étiquette**, comme `python:3.12-slim`, est un nom que l'éditeur de l'image peut faire pointer vers une nouvelle image à tout moment : deux constructions à un mois d'écart peuvent partir de deux systèmes différents.
+
+      L'empreinte d'une image, son digest, est calculée à partir de son contenu, comme le sha256 d'un fichier : elle désigne toujours exactement les mêmes octets. Le `Dockerfile` du labo écrit l'étiquette suivie de l'empreinte, avec `@sha256:` entre les deux. Le prix de ce choix est expliqué dans [[usine-reproductibilite]] : une base épinglée ne reçoit plus seule ses correctifs de sécurité.
+    consigne: "Le service est construit sur une image de base désignée par un simple nom. Choisis une désignation qui garantit que la même image sera reconstruite à l'identique dans un mois."
+    depart:
+      entrainement: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5", graine: 0}
+      service: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5", image: "python:3.12-slim"}
+      artefact: pipeline
+    modifiable: [service.image]
+    palette:
+      service:
+        image:
+          - "python:3.12-slim"
+          - "python:3.12.16-slim"
+          - "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+    objectifs:
+      - {id: reconstructible, type: reconstructible, libelle: "l'image du service se reconstruit à l'identique"}
+    indices:
+      ML_BASE_NON_EPINGLEE:
+        - "Ta désignation de l'image peut encore pointer vers autre chose demain."
+        - "Un nom, même très précis, reste une étiquette que l'éditeur peut déplacer ; seule une désignation calculée à partir du contenu ne bouge jamais."
+        - "Laquelle des trois désignations change dès qu'un seul octet de l'image change ?"
+    solution:
+      modifications: {service: {image: "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"}}
+    erreurs_typiques:
+      - nom: "étiquette plus précise, mais toujours une étiquette"
+        reponse: {modifications: {service: {image: "python:3.12.16-slim"}}}
+        code: ML_BASE_NON_EPINGLEE
+        ou: {genre: artefact, champ: image}
+      - nom: "étiquette de départ gardée"
+        reponse: {modifications: {}}
+        code: ML_BASE_NON_EPINGLEE
+        ou: {champ: image}
+    conclusion: |
+      Une étiquette précise comme `python:3.12.16-slim` réduit la surprise, mais l'éditeur peut toujours la reconstruire, par exemple pour un correctif du système. Seule l'empreinte garantit les mêmes octets. Le labo garde les deux dans le même nom : l'étiquette pour le lecteur humain, l'empreinte pour la machine. En échange, c'est à toi de mettre la base à jour quand un correctif de sécurité sort.
+
+  - id: deux-entrainements
+    titre: "Deux entraînements, deux modèles"
+    type: deploiement
+    types_erreur: [graine-absente]
+    concept: |
+      Une forêt aléatoire tire au hasard les sessions que voit chaque arbre et les colonnes qu'il examine à chaque question. Ce hasard vient d'un générateur de nombres pseudo-aléatoires : une suite de nombres qui a l'air quelconque, mais qui est entièrement déterminée par son point de départ, la **graine**. Dans scikit-learn, c'est le paramètre `random_state`.
+
+      Sans graine fixée, chaque entraînement part d'un point différent et donne une autre forêt. Les deux se ressemblent, mais pas au point de prendre les mêmes décisions sur toutes les sessions. Tu ne peux alors ni reproduire le modèle déployé, ni savoir si un écart vient de tes données ou du hasard ([[usine-reproductibilite]]).
+    consigne: "L'image est épinglée, mais deux entraînements lancés avec le même code et les mêmes données ne donnent pas le même modèle. Corrige le manifeste pour que l'entraînement soit reconstructible."
+    depart:
+      entrainement: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5", graine: null}
+      service: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5", image: "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"}
+      artefact: pipeline
+    modifiable: [entrainement.graine, service.image]
+    palette:
+      service:
+        image:
+          - "python:3.12-slim"
+          - "python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+    objectifs:
+      - {id: reconstructible, type: reconstructible, libelle: "deux entraînements donnent le même modèle, sur une image qui ne bouge pas"}
+    indices:
+      ML_GRAINE_ABSENTE:
+        - "L'image n'est pas en cause : c'est l'entraînement lui-même qui varie d'un lancement à l'autre."
+        - "Les tirages au hasard d'un modèle ne se rejouent à l'identique que si leur point de départ est fixé."
+        - "Quel paramètre du manifeste d'entraînement décide du point de départ du hasard ?"
+    solution:
+      modifications: {entrainement: {graine: 0}}
+    erreurs_typiques:
+      - nom: "graine laissée libre"
+        reponse: {modifications: {}}
+        code: ML_GRAINE_ABSENTE
+        ou: {genre: artefact, champ: graine}
+      - nom: "image changée pour une étiquette, graine oubliée"
+        reponse: {modifications: {service: {image: "python:3.12-slim"}}}
+        code: ML_BASE_NON_EPINGLEE
+        ou: {champ: image}
+    conclusion: |
+      Pour reproduire le modèle, la valeur de la graine importe peu, 0 ou 42 : chacune donne sa propre forêt, toujours la même. Ce qui compte, c'est qu'elle soit écrite. Avec la même image, les mêmes données, le même code et la même graine, le labo produit dans [[m5-usine]] un fichier à l'empreinte identique d'un lancement à l'autre, au caractère près. Ce sont les quatre morceaux d'un modèle reproductible.
+
+  - id: service-sans-preparation
+    titre: "Le service qui oublie la préparation"
+    type: deploiement
+    types_erreur: [pipeline-incomplet]
+    concept: |
+      Ici, le modèle est une régression logistique entraînée sur des colonnes mises à l'échelle par un `StandardScaler`, la préparation du kNN de l'épisode 4 : chaque colonne est recentrée sur sa moyenne et divisée par son écart-type, tous deux appris sur la semaine 1. Le modèle n'a jamais vu de colonnes brutes.
+
+      Si l'artefact ne contient que le modèle, le service doit refaire la mise à l'échelle lui-même, avec les mêmes moyennes et les mêmes écarts-types. S'il l'oublie, ou s'il la refait autrement, le modèle reçoit des nombres qu'il ne sait pas lire et répond quand même. C'est le **décalage entraînement-service** de [[m5-usine]] et de [[usine-decalage-entrainement-service]]. Un `Pipeline` enchaîne la préparation et le modèle dans un seul objet, sérialisé d'un bloc.
+    consigne: "Les prédictions du service ne sont pas celles de l'entraînement pour les mêmes sessions. Corrige le déploiement pour que le service rende exactement les prédictions de l'entraînement sur les requêtes de contrôle."
+    depart:
+      entrainement: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5", graine: 0}
+      service: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5", schema: false}
+      preparation: [standard]
+      modele: {type: logistique}
+      artefact: modele
+    modifiable: [artefact, service.schema]
+    objectifs:
+      - {id: memes, type: memes-predictions, libelle: "le service rend les prédictions de l'entraînement sur toutes les requêtes de contrôle"}
+    indices:
+      ML_PIPELINE_INCOMPLET:
+        - "Le service reçoit des requêtes correctes, mais ne les transforme pas comme l'entraînement l'a fait."
+        - "Deux copies d'une même préparation, l'une à l'entraînement et l'autre dans le service, finissent par diverger ; une seule copie, livrée avec le modèle, ne peut pas diverger."
+        - "Qu'est-ce qui a été écrit dans le fichier livré au service : le modèle seul, ou tout le chemin depuis les colonnes brutes ?"
+    solution:
+      modifications: {artefact: pipeline}
+    erreurs_typiques:
+      - nom: "modèle seul gardé dans l'artefact"
+        reponse: {modifications: {}}
+        code: ML_PIPELINE_INCOMPLET
+        ou: {genre: artefact, champ: pipeline}
+      - nom: "schéma d'entrée ajouté à la place"
+        reponse: {modifications: {service: {schema: true}}}
+        code: ML_PIPELINE_INCOMPLET
+        ou: {champ: pipeline}
+    conclusion: |
+      Le schéma d'entrée garde la porte : il refuse une requête incomplète ou absurde. Il ne peut rien contre une préparation fausse derrière la porte, puisque la requête, elle, était correcte. Le remède est de livrer la préparation dans le même fichier que le modèle. Dans [[m5-usine]], le pipeline choisit même les colonnes par leur nom, si bien qu'un ordre différent ne change plus rien et qu'une colonne manquante provoque une erreur au lieu d'une réponse fausse.
+
+  - id: requete-incomplete
+    titre: "La requête incomplète"
+    type: deploiement
+    types_erreur: [schema-absent]
+    concept: |
+      Un **schéma d'entrée** décrit ce qu'une requête doit contenir : les noms des champs, leur type et leurs bornes. Dans l'API du labo, c'est la classe `Session` de [[m5-usine]] : FastAPI vérifie chaque requête contre elle avant même d'appeler la fonction qui prédit.
+
+      Dans le labo, le client a envoyé une requête sans le champ `nb_requetes` et a affiché `422 Field required (champ nb_requetes)` : le code HTTP de la réponse, puis le message et le nom du champ que FastAPI met dans son corps. Le code 422 est celui que FastAPI renvoie quand une requête ne respecte pas le schéma.
+
+      Sans schéma, rien ne vérifie la requête avant que la fonction qui prédit ne la lise. Le labo l'a essayé avec une copie de l'API où `predire` reçoit le corps de la requête comme un simple dictionnaire : la même requête sans `nb_requetes` reçoit `500 Internal Server Error`, et le journal du serveur affiche `KeyError: 'nb_requetes'` au milieu d'une trace d'erreur Python. Le service a planté sur la requête, et le client ne sait ni ce qui manque, ni que l'erreur vient de lui.
+    consigne: "Sans schéma, une requête à laquelle il manque une mesure fait planter le service. Corrige le service pour qu'elle soit refusée proprement, avant toute prédiction, sans changer les prédictions des requêtes complètes."
+    depart:
+      entrainement: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5", graine: 0}
+      service: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5", schema: false}
+      preparation: [standard]
+      modele: {type: logistique}
+      artefact: pipeline
+    modifiable: [artefact, service.schema]
+    objectifs:
+      - {id: refuse, type: refuse-mal-forme, requete: "sans le champ nb_requetes", libelle: "la requête incomplète est refusée (422)"}
+      - {id: memes, type: memes-predictions, libelle: "les requêtes complètes reçoivent les prédictions de l'entraînement"}
+    indices:
+      ML_SCHEMA_ABSENT:
+        - "Le modèle n'est pas en cause : la requête n'aurait jamais dû arriver jusqu'au calcul."
+        - "Une requête se vérifie à l'entrée du service, avant de calculer quoi que ce soit, contre une description écrite de ce qu'elle doit contenir."
+        - "Où, dans le service, décris-tu les champs qu'une requête doit porter ?"
+    solution:
+      modifications: {service: {schema: true}}
+    erreurs_typiques:
+      - nom: "service laissé sans schéma"
+        reponse: {modifications: {}}
+        code: ML_SCHEMA_ABSENT
+        ou: {genre: artefact, champ: schema}
+      - nom: "schéma ajouté, mais le modèle seul livré, puisque la requête est vérifiée"
+        reponse: {modifications: {service: {schema: true}, artefact: modele}}
+        code: ML_PIPELINE_INCOMPLET
+        ou: {champ: pipeline}
+    conclusion: |
+      Le refus est une bonne nouvelle : le programme qui appelle l'API reçoit un 422 qui nomme le champ manquant, et l'erreur se corrige chez lui. Sans schéma, le plantage avec une erreur 500 est presque le meilleur cas. Dans une autre copie de l'API, qui remplace la mesure manquante par 0, la même requête reçoit `200` et une probabilité de bot de 0,0262 : une prédiction sur une mesure inventée, que personne ne cherchera. Le schéma et le pipeline se complètent : le premier vérifie la forme de la requête, le second garantit le calcul qui suit.
+
+  - id: de-l-entrainement-au-service
+    titre: "De l'entraînement au service"
+    type: ordre
+    concept: |
+      Les cinq exercices précédents ont réparé un maillon chacun. Mis bout à bout, ils forment la chaîne du livrable de [[m5-usine]] : une seule image, épinglée, sert du poste de développement au serveur, et le service refuse de démarrer si le modèle ne correspond pas à son environnement.
+    consigne: "Range les étapes dans l'ordre où elles se font, de la construction de l'environnement jusqu'à l'ouverture du service au trafic."
+    elements:
+      - {id: trafic, libelle: "Ouvrir la route /predire au trafic"}
+      - {id: fiche, libelle: "Enregistrer l'artefact et sa fiche", detail: "versions, colonnes, empreinte du fichier"}
+      - {id: sante, libelle: "Interroger /sante", detail: "le service dit quelles versions et quel modèle il a chargés"}
+      - {id: image, libelle: "Construire l'image", detail: "base épinglée par empreinte, chaque paquet à sa version exacte"}
+      - {id: demarrer, libelle: "Démarrer l'API dans la même image", detail: "elle compare la fiche à ses versions et refuse de servir en cas d'écart"}
+      - {id: entrainer, libelle: "Entraîner le pipeline dans cette image", detail: "graine fixée, préparation comprise"}
+    solution: [image, entrainer, fiche, demarrer, sante, trafic]
+    erreurs_typiques:
+      - {nom: "l'image construite après l'entraînement", reponse: [entrainer, fiche, image, demarrer, sante, trafic], code: ML_ORDRE_FAUX}
+      - {nom: "trafic ouvert avant la vérification", reponse: [image, entrainer, fiche, demarrer, trafic, sante], code: ML_ORDRE_FAUX}
+    conclusion: |
+      L'image vient en premier parce que c'est dans elle qu'on entraîne : le modèle naît avec les versions qui le serviront. La fiche voyage avec l'artefact, et c'est elle que l'API compare à son environnement au démarrage. La route `/sante` se consulte avant d'envoyer du trafic, puis sert de sonde pour redémarrer un service qui ne répond plus ([[pod-probes]]).

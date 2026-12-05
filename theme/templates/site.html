@@ -15,6 +15,9 @@
 {% if page == 'labo' and labo_sim and labo_sim.css %}
 <link rel="stylesheet" href="{{ root }}assets/{{ labo_sim.dossier }}sim.css">
 {% endif %}
+{% if scenes and scenes.css %}
+<link rel="stylesheet" href="{{ root }}assets/{{ scenes.dossier }}scene.css">
+{% endif %}
 <script>try{var s=localStorage,t=s.getItem("sysbank:theme");if(t===null&&s.getItem("kubebank:theme")){t=s.getItem("kubebank:theme");s.setItem("sysbank:theme",t)}if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body{% if dom %} data-dom="{{ dom.id }}" style="--dom-l:{{ dom.accent }};--dom-d:{{ dom.accent_sombre }}"{% else %} data-portal{% endif %}>
@@ -24,6 +27,11 @@
 </main>
 {% include '_footer.html' %}
 <script type="application/json" id="kb-index">{{ index_json }}</script>
+{% if scenes %}
+{% for d in scenes.donnees %}
+<script type="application/json" class="ml-data" data-nom="{{ d.nom }}">{{ d.json }}</script>
+{% endfor %}
+{% endif %}
 <script src="{{ root }}assets/app.js"></script>
 {% if chain and assets.chain %}
 <script src="{{ root }}assets/chain.js"{% if assets.chain_module %} type="module"{% endif %}></script>
@@ -32,6 +40,17 @@
 <script src="{{ root }}assets/sim/core.js"></script>
 <script src="{{ root }}assets/{{ labo_sim.dossier }}engine.js"{% if labo_sim.module %} type="module"{% endif %}></script>
 <script src="{{ root }}assets/{{ labo_sim.dossier }}ui.js"{% if labo_sim.module %} type="module"{% endif %}></script>
+{% endif %}
+{% if scenes %}
+{% if scenes.core %}
+<script src="{{ root }}assets/sim/core.js"></script>
+{% endif %}
+{% if scenes.engine %}
+<script src="{{ root }}assets/{{ scenes.dossier }}engine.js"{% if scenes.module %} type="module"{% endif %}></script>
+{% endif %}
+{% if scenes.scene %}
+<script src="{{ root }}assets/{{ scenes.dossier }}scene.js"{% if scenes.module %} type="module"{% endif %}></script>
+{% endif %}
 {% endif %}
 </body>
 </html>

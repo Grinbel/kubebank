@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toutes les questions · MLOps · sysbank</title>
+<meta name="description" content="Le machine learning expliqué à un informaticien qui programme sans bagage statistique : on construit un détecteur de bots, on le voit échouer, on comprend pourquoi, puis on le répare et on le met en production.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=JetBrains+Mono:wght@400..700&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&amp;display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script>try{var s=localStorage,t=s.getItem("sysbank:theme");if(t===null&&s.getItem("kubebank:theme")){t=s.getItem("kubebank:theme");s.setItem("sysbank:theme",t)}if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-dom="mlops" style="--dom-l:#4d7c0f;--dom-d:#a3e635">
+<header class="top" data-mode="site">
+  <div class="top-in">
+    <a class="brand" href="../index.html" aria-label="sysbank, portail"><span class="brand-mark" aria-hidden="true"><i style="--c:#1d4ed8;--cd:#8aabff"></i><i style="--c:#0b7468;--cd:#4fd1c0"></i><i style="--c:#c2410c;--cd:#fb923c"></i><i style="--c:#7c3aed;--cd:#b794f6"></i><i style="--c:#be123c;--cd:#fb7185"></i><i style="--c:#4d7c0f;--cd:#a3e635"></i></span><span>sys<b>bank</b></span></a>
+    <nav class="tabs" aria-label="Domaines">
+      <a href="../kubernetes/index.html" data-tab="kubernetes" style="--c:#1d4ed8;--cd:#8aabff"><i aria-hidden="true"></i>Kubernetes</a>
+      <a href="../reseau/index.html" data-tab="reseau" style="--c:#0b7468;--cd:#4fd1c0"><i aria-hidden="true"></i>Réseau</a>
+      <a href="../linux/index.html" data-tab="linux" style="--c:#c2410c;--cd:#fb923c"><i aria-hidden="true"></i>Linux</a>
+      <a href="../stockage/index.html" data-tab="stockage" style="--c:#7c3aed;--cd:#b794f6"><i aria-hidden="true"></i>Stockage<small>bientôt</small></a>
+      <a href="../securite/index.html" data-tab="securite" style="--c:#be123c;--cd:#fb7185"><i aria-hidden="true"></i>Sécurité<small>bientôt</small></a>
+      <a href="index.html" data-tab="mlops" style="--c:#4d7c0f;--cd:#a3e635" aria-current="page"><i aria-hidden="true"></i>MLOps</a>
+    </nav>
+    <button type="button" class="theme" id="kb-theme" aria-label="Basculer entre thème clair et thème sombre"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+  </div>
+  <div class="subnav-row">
+    <nav class="nav" aria-label="Pages du domaine MLOps">
+      <a href="parcours.html" data-nav="parcours">Parcours</a>
+      <a href="index.html" data-nav="accueil">Chapitres</a>
+      <a href="questions.html" data-nav="questions">Toutes les questions</a>
+      <a href="labo.html" data-nav="labo">Labo ML</a>
+      <a href="chaines.html" data-nav="chaines">Chaînes</a>
+      <a href="simulateur.html" data-nav="simulateur">Entretien simulé</a>
+      <a href="glossaire.html" data-nav="glossaire">Glossaire</a>
+      <a href="sources.html" data-nav="sources">Sources</a>
+    </nav>
+  </div>
+</header><main class="page" data-page="questions" data-domain="mlops">
+<header class="ch-head">
+  <p class="eyebrow">Classement général</p>
+  <h1>Toutes les questions, par niveau</h1>
+  <p class="lead">Les 66 questions du domaine MLOps, de la plus simple à la plus dure, tous chapitres confondus.</p>
+  <div class="filters">
+    <input type="search" data-kb="search" placeholder="Chercher un mot : fuite de données, F1, dérive…" aria-label="Chercher dans les questions">
+    <div class="chips" role="group" aria-label="Filtrer par niveau">
+      <button type="button" class="chip" data-level-chip="1" aria-pressed="false"><span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span> 1</button>
+      <button type="button" class="chip" data-level-chip="2" aria-pressed="false"><span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span> 2</button>
+      <button type="button" class="chip" data-level-chip="3" aria-pressed="false"><span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span> 3</button>
+      <button type="button" class="chip" data-level-chip="4" aria-pressed="false"><span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span> 4</button>
+      <button type="button" class="chip" data-level-chip="5" aria-pressed="false"><span class="gauge lv5" role="img" aria-label="niveau 5 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span> 5</button>
+    </div>
+    <select data-kb="chapter" aria-label="Filtrer par chapitre">
+      <option value="">Tous les chapitres</option>
+      <option value="c-01-induction">1. Règles, données, apprentissage</option>
+      <option value="c-02-supervise">2. Prédire avec étiquettes : du modèle simple au modèle puissant</option>
+      <option value="c-03-non-supervise">3. Découvrir sans étiquettes</option>
+      <option value="c-04-evaluation">4. Mesurer honnêtement</option>
+      <option value="c-05-donnees">5. Préparer les données sans se tromper</option>
+      <option value="c-06-usine">6. Déployer, surveiller, réentraîner</option>
+    </select>
+    <select data-kb="status" aria-label="Filtrer par état">
+      <option value="">Tous les états</option>
+      <option value="new">Jamais notée</option>
+      <option value="due">À revoir</option>
+      <option value="ok">Acquise</option>
+    </select>
+  </div>
+  <p class="count" data-kb="count" aria-live="polite">66 questions</p>
+</header>
+<ol class="rank" data-kb="rank">
+  <li data-qid="ind-distribution" data-level="1" data-chapter="c-01-induction" data-text="pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ? statistiques distribution moyenne">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.01</span>
+    <a href="c-01-induction.html#q-ind-distribution">Pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ?</a>
+    <span class="where">Règles, données, apprentissage · Fondamentaux</span>
+  </li>
+  <li data-qid="ind-quand-pas-ml" data-level="1" data-chapter="c-01-induction" data-text="quand ne faut-il pas utiliser le machine learning ? fondamentaux decision heuristique">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.02</span>
+    <a href="c-01-induction.html#q-ind-quand-pas-ml">Quand ne faut-il pas utiliser le machine learning ?</a>
+    <span class="where">Règles, données, apprentissage · Fondamentaux</span>
+  </li>
+  <li data-qid="ind-regles-ou-modele" data-level="1" data-chapter="c-01-induction" data-text="quelle différence entre écrire des règles et entraîner un modèle ? fondamentaux regles induction">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.03</span>
+    <a href="c-01-induction.html#q-ind-regles-ou-modele">Quelle différence entre écrire des règles et entraîner un modèle ?</a>
+    <span class="where">Règles, données, apprentissage · Fondamentaux</span>
+  </li>
+  <li data-qid="ind-vocabulaire" data-level="1" data-chapter="c-01-induction" data-text="qu&#39;appelle-t-on exemple, feature et étiquette ? fondamentaux vocabulaire scikit-learn">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.04</span>
+    <a href="c-01-induction.html#q-ind-vocabulaire">Qu'appelle-t-on exemple, feature et étiquette ?</a>
+    <span class="where">Règles, données, apprentissage · Fondamentaux</span>
+  </li>
+  <li data-qid="sup-stratifier" data-level="1" data-chapter="c-02-supervise" data-text="qu&#39;est-ce qu&#39;un découpage stratifié, et pourquoi en a-t-on besoin ici ? decoupage desequilibre">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.01</span>
+    <a href="c-02-supervise.html#q-sup-stratifier">Qu'est-ce qu'un découpage stratifié, et pourquoi en a-t-on besoin ici ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Fondamentaux</span>
+  </li>
+  <li data-qid="sup-train-test" data-level="1" data-chapter="c-02-supervise" data-text="pourquoi découpe-t-on les données en entraînement et test ? evaluation decoupage">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.02</span>
+    <a href="c-02-supervise.html#q-sup-train-test">Pourquoi découpe-t-on les données en entraînement et test ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Fondamentaux</span>
+  </li>
+  <li data-qid="nsup-principe" data-level="1" data-chapter="c-03-non-supervise" data-text="que peut apprendre un modèle sans étiquettes, et que ne peut-il pas savoir ? clustering fondamentaux">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.01</span>
+    <a href="c-03-non-supervise.html#q-nsup-principe">Que peut apprendre un modèle sans étiquettes, et que ne peut-il pas savoir ?</a>
+    <span class="where">Découvrir sans étiquettes · Fondamentaux</span>
+  </li>
+  <li data-qid="eval-accuracy-ment" data-level="1" data-chapter="c-04-evaluation" data-text="pourquoi 99 % d&#39;accuracy peut-il être un échec ? accuracy desequilibre metriques">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.01</span>
+    <a href="c-04-evaluation.html#q-eval-accuracy-ment">Pourquoi 99 % d'accuracy peut-il être un échec ?</a>
+    <span class="where">Mesurer honnêtement · Fondamentaux</span>
+  </li>
+  <li data-qid="eval-matrice-confusion" data-level="1" data-chapter="c-04-evaluation" data-text="que contient une matrice de confusion, et comment la lit-on ? metriques confusion">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.02</span>
+    <a href="c-04-evaluation.html#q-eval-matrice-confusion">Que contient une matrice de confusion, et comment la lit-on ?</a>
+    <span class="where">Mesurer honnêtement · Fondamentaux</span>
+  </li>
+  <li data-qid="data-fuite" data-level="1" data-chapter="c-05-donnees" data-text="qu&#39;est-ce qu&#39;une fuite de données ? fuite donnees">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.01</span>
+    <a href="c-05-donnees.html#q-data-fuite">Qu'est-ce qu'une fuite de données ?</a>
+    <span class="where">Préparer les données sans se tromper · Fondamentaux</span>
+  </li>
+  <li data-qid="usine-api" data-level="1" data-chapter="c-06-usine" data-text="comment sert-on un modèle derrière une api ? api fastapi docker">
+    <span class="gauge lv1" role="img" aria-label="niveau 1 sur 5"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.01</span>
+    <a href="c-06-usine.html#q-usine-api">Comment sert-on un modèle derrière une API ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Fondamentaux</span>
+  </li>
+  <li data-qid="ind-adversaire" data-level="2" data-chapter="c-01-induction" data-text="pourquoi la détection de bots est-elle plus dure qu&#39;un problème où personne ne triche ? adversaire derive features">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.05</span>
+    <a href="c-01-induction.html#q-ind-adversaire">Pourquoi la détection de bots est-elle plus dure qu'un problème où personne ne triche ?</a>
+    <span class="where">Règles, données, apprentissage · Mid-level</span>
+  </li>
+  <li data-qid="ind-generaliser" data-level="2" data-chapter="c-01-induction" data-text="que veut dire généraliser, et pourquoi le score sur les données d&#39;entraînement ne prouve rien ? generalisation surapprentissage test">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.06</span>
+    <a href="c-01-induction.html#q-ind-generaliser">Que veut dire généraliser, et pourquoi le score sur les données d'entraînement ne prouve rien ?</a>
+    <span class="where">Règles, données, apprentissage · Mid-level</span>
+  </li>
+  <li data-qid="ind-seuil-appris" data-level="2" data-chapter="c-01-induction" data-text="comment une machine « apprend »-elle un seuil ? apprentissage arbre seuil">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.07</span>
+    <a href="c-01-induction.html#q-ind-seuil-appris">Comment une machine « apprend »-elle un seuil ?</a>
+    <span class="where">Règles, données, apprentissage · Mid-level</span>
+  </li>
+  <li data-qid="ind-supervise-non-supervise" data-level="2" data-chapter="c-01-induction" data-text="supervisé ou non supervisé : quelle différence, et à quoi sert chacun ? fondamentaux supervise clustering">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.08</span>
+    <a href="c-01-induction.html#q-ind-supervise-non-supervise">Supervisé ou non supervisé : quelle différence, et à quoi sert chacun ?</a>
+    <span class="where">Règles, données, apprentissage · Mid-level</span>
+  </li>
+  <li data-qid="sup-arbre" data-level="2" data-chapter="c-02-supervise" data-text="comment un arbre de décision choisit-il ses questions ? arbre cart">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.03</span>
+    <a href="c-02-supervise.html#q-sup-arbre">Comment un arbre de décision choisit-il ses questions ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Mid-level</span>
+  </li>
+  <li data-qid="sup-coefficients" data-level="2" data-chapter="c-02-supervise" data-text="comment lire les coefficients d&#39;une régression logistique, et quel piège faut-il éviter ? logistique interpretabilite">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.04</span>
+    <a href="c-02-supervise.html#q-sup-coefficients">Comment lire les coefficients d'une régression logistique, et quel piège faut-il éviter ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Mid-level</span>
+  </li>
+  <li data-qid="sup-foret" data-level="2" data-chapter="c-02-supervise" data-text="pourquoi une forêt aléatoire fait-elle mieux qu&#39;un arbre seul ? foret ensemble">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.05</span>
+    <a href="c-02-supervise.html#q-sup-foret">Pourquoi une forêt aléatoire fait-elle mieux qu'un arbre seul ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Mid-level</span>
+  </li>
+  <li data-qid="sup-frontiere" data-level="2" data-chapter="c-02-supervise" data-text="qu&#39;est-ce qu&#39;une frontière de décision, et que dit sa forme ? frontiere visualisation">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.06</span>
+    <a href="c-02-supervise.html#q-sup-frontiere">Qu'est-ce qu'une frontière de décision, et que dit sa forme ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Mid-level</span>
+  </li>
+  <li data-qid="sup-logistique" data-level="2" data-chapter="c-02-supervise" data-text="comment une régression logistique prend-elle sa décision ? logistique classification">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.07</span>
+    <a href="c-02-supervise.html#q-sup-logistique">Comment une régression logistique prend-elle sa décision ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Mid-level</span>
+  </li>
+  <li data-qid="nsup-choisir-k" data-level="2" data-chapter="c-03-non-supervise" data-text="comment choisit-on le nombre de groupes de k-means ? kmeans choix">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.02</span>
+    <a href="c-03-non-supervise.html#q-nsup-choisir-k">Comment choisit-on le nombre de groupes de k-means ?</a>
+    <span class="where">Découvrir sans étiquettes · Mid-level</span>
+  </li>
+  <li data-qid="nsup-dbscan" data-level="2" data-chapter="c-03-non-supervise" data-text="comment fonctionne dbscan, et que veut dire « bruit » ? dbscan densite">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.03</span>
+    <a href="c-03-non-supervise.html#q-nsup-dbscan">Comment fonctionne DBSCAN, et que veut dire « bruit » ?</a>
+    <span class="where">Découvrir sans étiquettes · Mid-level</span>
+  </li>
+  <li data-qid="nsup-echelle-distance" data-level="2" data-chapter="c-03-non-supervise" data-text="pourquoi faut-il mettre les colonnes à l&#39;échelle avant un clustering ? distance echelle">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.04</span>
+    <a href="c-03-non-supervise.html#q-nsup-echelle-distance">Pourquoi faut-il mettre les colonnes à l'échelle avant un clustering ?</a>
+    <span class="where">Découvrir sans étiquettes · Mid-level</span>
+  </li>
+  <li data-qid="nsup-kmeans" data-level="2" data-chapter="c-03-non-supervise" data-text="comment fonctionne k-means ? kmeans clustering">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.05</span>
+    <a href="c-03-non-supervise.html#q-nsup-kmeans">Comment fonctionne k-means ?</a>
+    <span class="where">Découvrir sans étiquettes · Mid-level</span>
+  </li>
+  <li data-qid="eval-f1" data-level="2" data-chapter="c-04-evaluation" data-text="pourquoi le f1 est-il une moyenne harmonique et pas une moyenne simple ? metriques f1">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.03</span>
+    <a href="c-04-evaluation.html#q-eval-f1">Pourquoi le F1 est-il une moyenne harmonique et pas une moyenne simple ?</a>
+    <span class="where">Mesurer honnêtement · Mid-level</span>
+  </li>
+  <li data-qid="eval-precision-rappel" data-level="2" data-chapter="c-04-evaluation" data-text="précision et rappel : quelle différence, et laquelle compte pour bot hunter ? metriques precision rappel">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.04</span>
+    <a href="c-04-evaluation.html#q-eval-precision-rappel">Précision et rappel : quelle différence, et laquelle compte pour Bot Hunter ?</a>
+    <span class="where">Mesurer honnêtement · Mid-level</span>
+  </li>
+  <li data-qid="eval-seuil" data-level="2" data-chapter="c-04-evaluation" data-text="pourquoi et comment régler le seuil de décision d&#39;un classifieur ? seuil precision rappel">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.05</span>
+    <a href="c-04-evaluation.html#q-eval-seuil">Pourquoi et comment régler le seuil de décision d'un classifieur ?</a>
+    <span class="where">Mesurer honnêtement · Mid-level</span>
+  </li>
+  <li data-qid="eval-sous-apprentissage" data-level="2" data-chapter="c-04-evaluation" data-text="et à quoi ressemble un modèle qui n&#39;a pas assez appris ? sousapprentissage courbe">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.06</span>
+    <a href="c-04-evaluation.html#q-eval-sous-apprentissage">Et à quoi ressemble un modèle qui n'a pas assez appris ?</a>
+    <span class="where">Mesurer honnêtement · Mid-level</span>
+  </li>
+  <li data-qid="eval-surapprentissage" data-level="2" data-chapter="c-04-evaluation" data-text="comment reconnaît-on qu&#39;un modèle a appris par cœur ? surapprentissage validation-croisee">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.07</span>
+    <a href="c-04-evaluation.html#q-eval-surapprentissage">Comment reconnaît-on qu'un modèle a appris par cœur ?</a>
+    <span class="where">Mesurer honnêtement · Mid-level</span>
+  </li>
+  <li data-qid="data-arbres-echelle" data-level="2" data-chapter="c-05-donnees" data-text="pourquoi les arbres et les forêts n&#39;ont-ils pas besoin de mise à l&#39;échelle ? arbre echelle">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.02</span>
+    <a href="c-05-donnees.html#q-data-arbres-echelle">Pourquoi les arbres et les forêts n'ont-ils pas besoin de mise à l'échelle ?</a>
+    <span class="where">Préparer les données sans se tromper · Mid-level</span>
+  </li>
+  <li data-qid="data-echelle" data-level="2" data-chapter="c-05-donnees" data-text="pourquoi l&#39;échelle des colonnes change-t-elle le résultat d&#39;une régression logistique ? echelle logistique">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.03</span>
+    <a href="c-05-donnees.html#q-data-echelle">Pourquoi l'échelle des colonnes change-t-elle le résultat d'une régression logistique ?</a>
+    <span class="where">Préparer les données sans se tromper · Mid-level</span>
+  </li>
+  <li data-qid="data-identifiant" data-level="2" data-chapter="c-05-donnees" data-text="pourquoi un identifiant ne doit-il presque jamais être une feature ? fuite features">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.04</span>
+    <a href="c-05-donnees.html#q-data-identifiant">Pourquoi un identifiant ne doit-il presque jamais être une feature ?</a>
+    <span class="where">Préparer les données sans se tromper · Mid-level</span>
+  </li>
+  <li data-qid="data-standard-ou-minmax" data-level="2" data-chapter="c-05-donnees" data-text="standardscaler ou minmaxscaler : lequel, et quand ? echelle preprocessing">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.05</span>
+    <a href="c-05-donnees.html#q-data-standard-ou-minmax">StandardScaler ou MinMaxScaler : lequel, et quand ?</a>
+    <span class="where">Préparer les données sans se tromper · Mid-level</span>
+  </li>
+  <li data-qid="data-trop-beau" data-level="2" data-chapter="c-05-donnees" data-text="ton modèle fait 100 % : que vérifies-tu en premier ? fuite diagnostic">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.06</span>
+    <a href="c-05-donnees.html#q-data-trop-beau">Ton modèle fait 100 % : que vérifies-tu en premier ?</a>
+    <span class="where">Préparer les données sans se tromper · Mid-level</span>
+  </li>
+  <li data-qid="usine-decalage-entrainement-service" data-level="2" data-chapter="c-06-usine" data-text="qu&#39;est-ce que le décalage entre entraînement et service ? production pipeline preparation">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.02</span>
+    <a href="c-06-usine.html#q-usine-decalage-entrainement-service">Qu'est-ce que le décalage entre entraînement et service ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Mid-level</span>
+  </li>
+  <li data-qid="usine-derive-donnees-ou-concept" data-level="2" data-chapter="c-06-usine" data-text="dérive des données ou dérive de concept : quelle différence ? derive production">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.03</span>
+    <a href="c-06-usine.html#q-usine-derive-donnees-ou-concept">Dérive des données ou dérive de concept : quelle différence ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Mid-level</span>
+  </li>
+  <li data-qid="usine-marche-sur-mon-pc" data-level="2" data-chapter="c-06-usine" data-text="pourquoi un modèle qui marche sur ton pc casse-t-il sur le serveur ? reproductibilite versions serialisation">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.04</span>
+    <a href="c-06-usine.html#q-usine-marche-sur-mon-pc">Pourquoi un modèle qui marche sur ton PC casse-t-il sur le serveur ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Mid-level</span>
+  </li>
+  <li data-qid="usine-reproductibilite" data-level="2" data-chapter="c-06-usine" data-text="que faut-il figer pour pouvoir refaire un entraînement à l&#39;identique ? reproductibilite docker versions">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.05</span>
+    <a href="c-06-usine.html#q-usine-reproductibilite">Que faut-il figer pour pouvoir refaire un entraînement à l'identique ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Mid-level</span>
+  </li>
+  <li data-qid="usine-serialisation" data-level="2" data-chapter="c-06-usine" data-text="que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ? serialisation securite joblib">
+    <span class="gauge lv2" role="img" aria-label="niveau 2 sur 5"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.06</span>
+    <a href="c-06-usine.html#q-usine-serialisation">Que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Mid-level</span>
+  </li>
+  <li data-qid="ind-donnees-verite" data-level="3" data-chapter="c-01-induction" data-text="en quoi les données sont-elles la source de vérité, et quand mentent-elles ? donnees etiquettes qualite">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.09</span>
+    <a href="c-01-induction.html#q-ind-donnees-verite">En quoi les données sont-elles la source de vérité, et quand mentent-elles ?</a>
+    <span class="where">Règles, données, apprentissage · Mid-level confirmé</span>
+  </li>
+  <li data-qid="ind-modele-objet" data-level="3" data-chapter="c-01-induction" data-text="concrètement, que contient un modèle une fois entraîné ? modele scikit-learn serialisation">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">1.10</span>
+    <a href="c-01-induction.html#q-ind-modele-objet">Concrètement, que contient un modèle une fois entraîné ?</a>
+    <span class="where">Règles, données, apprentissage · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sup-importance" data-level="3" data-chapter="c-02-supervise" data-text="comment savoir quelles features comptent pour une forêt ? interpretabilite foret">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.08</span>
+    <a href="c-02-supervise.html#q-sup-importance">Comment savoir quelles features comptent pour une forêt ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sup-interpretabilite" data-level="3" data-chapter="c-02-supervise" data-text="performance ou interprétabilité : comment trancher ? interpretabilite decision">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.09</span>
+    <a href="c-02-supervise.html#q-sup-interpretabilite">Performance ou interprétabilité : comment trancher ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sup-no-free-lunch" data-level="3" data-chapter="c-02-supervise" data-text="que dit le théorème no free lunch, et que ne dit-il pas ? theorie choix-modele">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">2.10</span>
+    <a href="c-02-supervise.html#q-sup-no-free-lunch">Que dit le théorème No Free Lunch, et que ne dit-il pas ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Mid-level confirmé</span>
+  </li>
+  <li data-qid="nsup-anomalie" data-level="3" data-chapter="c-03-non-supervise" data-text="qu&#39;est-ce qu&#39;une anomalie, et pourquoi un groupe trop dense peut-il en être une ? anomalie detection">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.06</span>
+    <a href="c-03-non-supervise.html#q-nsup-anomalie">Qu'est-ce qu'une anomalie, et pourquoi un groupe trop dense peut-il en être une ?</a>
+    <span class="where">Découvrir sans étiquettes · Mid-level confirmé</span>
+  </li>
+  <li data-qid="nsup-categorie-nouvelle" data-level="3" data-chapter="c-03-non-supervise" data-text="pourquoi un modèle supervisé rate-t-il une catégorie qu&#39;il n&#39;a jamais vue ? supervise nouveaute">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.07</span>
+    <a href="c-03-non-supervise.html#q-nsup-categorie-nouvelle">Pourquoi un modèle supervisé rate-t-il une catégorie qu'il n'a jamais vue ?</a>
+    <span class="where">Découvrir sans étiquettes · Mid-level confirmé</span>
+  </li>
+  <li data-qid="nsup-kmeans-ou-dbscan" data-level="3" data-chapter="c-03-non-supervise" data-text="k-means ou dbscan : lequel choisir, et quand ? clustering choix">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.08</span>
+    <a href="c-03-non-supervise.html#q-nsup-kmeans-ou-dbscan">k-means ou DBSCAN : lequel choisir, et quand ?</a>
+    <span class="where">Découvrir sans étiquettes · Mid-level confirmé</span>
+  </li>
+  <li data-qid="nsup-labellisation" data-level="3" data-chapter="c-03-non-supervise" data-text="comment transformer un cluster suspect en étiquettes sans se tromper ? labellisation boucle">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">3.09</span>
+    <a href="c-03-non-supervise.html#q-nsup-labellisation">Comment transformer un cluster suspect en étiquettes sans se tromper ?</a>
+    <span class="where">Découvrir sans étiquettes · Mid-level confirmé</span>
+  </li>
+  <li data-qid="eval-jeu-test" data-level="3" data-chapter="c-04-evaluation" data-text="pourquoi garder un jeu de test qu&#39;on ne regarde qu&#39;une seule fois ? evaluation methode validation-croisee">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.08</span>
+    <a href="c-04-evaluation.html#q-eval-jeu-test">Pourquoi garder un jeu de test qu'on ne regarde qu'une seule fois ?</a>
+    <span class="where">Mesurer honnêtement · Mid-level confirmé</span>
+  </li>
+  <li data-qid="eval-pr-ou-roc" data-level="3" data-chapter="c-04-evaluation" data-text="courbe précision-rappel ou courbe roc quand les bots sont rares ? courbes desequilibre metriques">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.09</span>
+    <a href="c-04-evaluation.html#q-eval-pr-ou-roc">Courbe précision-rappel ou courbe ROC quand les bots sont rares ?</a>
+    <span class="where">Mesurer honnêtement · Mid-level confirmé</span>
+  </li>
+  <li data-qid="eval-regularisation" data-level="3" data-chapter="c-04-evaluation" data-text="que veut dire régulariser un modèle, pour un arbre et pour une régression logistique ? regularisation surapprentissage hyperparametres">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.10</span>
+    <a href="c-04-evaluation.html#q-eval-regularisation">Que veut dire régulariser un modèle, pour un arbre et pour une régression logistique ?</a>
+    <span class="where">Mesurer honnêtement · Mid-level confirmé</span>
+  </li>
+  <li data-qid="eval-validation-croisee" data-level="3" data-chapter="c-04-evaluation" data-text="comment fonctionne la validation croisée, et pourquoi la stratifier ? validation-croisee stratification evaluation">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">4.11</span>
+    <a href="c-04-evaluation.html#q-eval-validation-croisee">Comment fonctionne la validation croisée, et pourquoi la stratifier ?</a>
+    <span class="where">Mesurer honnêtement · Mid-level confirmé</span>
+  </li>
+  <li data-qid="data-categorielles" data-level="3" data-chapter="c-05-donnees" data-text="comment donne-t-on une colonne comme le pays à un modèle ? encodage features">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.07</span>
+    <a href="c-05-donnees.html#q-data-categorielles">Comment donne-t-on une colonne comme le pays à un modèle ?</a>
+    <span class="where">Préparer les données sans se tromper · Mid-level confirmé</span>
+  </li>
+  <li data-qid="data-decoupage-temps-groupe" data-level="3" data-chapter="c-05-donnees" data-text="quand faut-il découper par le temps ou par groupe plutôt qu&#39;au hasard ? decoupage fuite">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.08</span>
+    <a href="c-05-donnees.html#q-data-decoupage-temps-groupe">Quand faut-il découper par le temps ou par groupe plutôt qu'au hasard ?</a>
+    <span class="where">Préparer les données sans se tromper · Mid-level confirmé</span>
+  </li>
+  <li data-qid="data-feature-engineering" data-level="3" data-chapter="c-05-donnees" data-text="qu&#39;est-ce qu&#39;une bonne feature construite ? features">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.09</span>
+    <a href="c-05-donnees.html#q-data-feature-engineering">Qu'est-ce qu'une bonne feature construite ?</a>
+    <span class="where">Préparer les données sans se tromper · Mid-level confirmé</span>
+  </li>
+  <li data-qid="data-pipeline" data-level="3" data-chapter="c-05-donnees" data-text="pourquoi ajuster le prétraitement sur l&#39;entraînement seulement, et comment le garantir ? pipeline fuite">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">5.10</span>
+    <a href="c-05-donnees.html#q-data-pipeline">Pourquoi ajuster le prétraitement sur l'entraînement seulement, et comment le garantir ?</a>
+    <span class="where">Préparer les données sans se tromper · Mid-level confirmé</span>
+  </li>
+  <li data-qid="usine-ks" data-level="3" data-chapter="c-06-usine" data-text="que mesure le test de kolmogorov-smirnov, et pourquoi sa valeur p trompe-t-elle sur de gros volumes ? derive ks statistiques">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.07</span>
+    <a href="c-06-usine.html#q-usine-ks">Que mesure le test de Kolmogorov-Smirnov, et pourquoi sa valeur p trompe-t-elle sur de gros volumes ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Mid-level confirmé</span>
+  </li>
+  <li data-qid="usine-psi" data-level="3" data-chapter="c-06-usine" data-text="comment calcule-t-on un indice de stabilité de population, et que valent ses seuils ? derive psi surveillance">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.08</span>
+    <a href="c-06-usine.html#q-usine-psi">Comment calcule-t-on un indice de stabilité de population, et que valent ses seuils ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Mid-level confirmé</span>
+  </li>
+  <li data-qid="usine-reentrainer" data-level="3" data-chapter="c-06-usine" data-text="quand et comment réentraîner un modèle, et comment revenir en arrière ? reentrainement cycle-de-vie promotion">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.09</span>
+    <a href="c-06-usine.html#q-usine-reentrainer">Quand et comment réentraîner un modèle, et comment revenir en arrière ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Mid-level confirmé</span>
+  </li>
+  <li data-qid="usine-surveiller" data-level="3" data-chapter="c-06-usine" data-text="que surveilles-tu sur un modèle en production quand les vraies étiquettes arrivent en retard ? surveillance alerte derive">
+    <span class="gauge lv3" role="img" aria-label="niveau 3 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span>
+    <span class="num">6.10</span>
+    <a href="c-06-usine.html#q-usine-surveiller">Que surveilles-tu sur un modèle en production quand les vraies étiquettes arrivent en retard ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Mid-level confirmé</span>
+  </li>
+  <li data-qid="sup-explication-locale" data-level="4" data-chapter="c-02-supervise" data-text="comment expliquer une décision individuelle d&#39;un modèle complexe ? interpretabilite entretien">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">2.11</span>
+    <a href="c-02-supervise.html#q-sup-explication-locale">Comment expliquer une décision individuelle d'un modèle complexe ?</a>
+    <span class="where">Prédire avec étiquettes : du modèle simple au modèle puissant · Senior</span>
+  </li>
+  <li data-qid="nsup-benchmark" data-level="4" data-chapter="c-03-non-supervise" data-text="comment comparer honnêtement une détection supervisée et une non supervisée sur des bots nouveaux ? benchmark entretien">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">3.10</span>
+    <a href="c-03-non-supervise.html#q-nsup-benchmark">Comment comparer honnêtement une détection supervisée et une non supervisée sur des bots nouveaux ?</a>
+    <span class="where">Découvrir sans étiquettes · Senior</span>
+  </li>
+  <li data-qid="eval-reequilibrer" data-level="4" data-chapter="c-04-evaluation" data-text="classes déséquilibrées : faut-il pondérer, rééchantillonner ou déplacer le seuil ? desequilibre seuil entretien">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">4.12</span>
+    <a href="c-04-evaluation.html#q-eval-reequilibrer">Classes déséquilibrées : faut-il pondérer, rééchantillonner ou déplacer le seuil ?</a>
+    <span class="where">Mesurer honnêtement · Senior</span>
+  </li>
+  <li data-qid="data-test-de-fuite" data-level="4" data-chapter="c-05-donnees" data-text="comment automatiser la détection de fuites et de dérive de schéma avant chaque entraînement ? tests ci entretien">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">5.11</span>
+    <a href="c-05-donnees.html#q-data-test-de-fuite">Comment automatiser la détection de fuites et de dérive de schéma avant chaque entraînement ?</a>
+    <span class="where">Préparer les données sans se tromper · Senior</span>
+  </li>
+  <li data-qid="usine-dette-technique" data-level="4" data-chapter="c-06-usine" data-text="qu&#39;est-ce que la dette technique propre aux systèmes de ml ? architecture dette entretien">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">6.11</span>
+    <a href="c-06-usine.html#q-usine-dette-technique">Qu'est-ce que la dette technique propre aux systèmes de ML ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Senior</span>
+  </li>
+  <li data-qid="usine-pret-pour-la-prod" data-level="4" data-chapter="c-06-usine" data-text="comment juges-tu qu&#39;un système de ml est prêt pour la production ? production tests entretien">
+    <span class="gauge lv4" role="img" aria-label="niveau 4 sur 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span>
+    <span class="num">6.12</span>
+    <a href="c-06-usine.html#q-usine-pret-pour-la-prod">Comment juges-tu qu'un système de ML est prêt pour la production ?</a>
+    <span class="where">Déployer, surveiller, réentraîner · Senior</span>
+  </li>
+</ol>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <span>sysbank · MLOps · 66 questions</span>
+    <span>mis à jour le 2026-12-05</span>
+    <a href="https://github.com/Grinbel/sysbank">source sur GitHub</a>
+  </div>
+</footer><script type="application/json" id="kb-index">[{"id": "ind-distribution", "d": "mlops", "t": "Pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.01", "tags": ["statistiques", "distribution", "moyenne"], "v": "labo", "h": "c-01-induction.html#q-ind-distribution"}, {"id": "ind-quand-pas-ml", "d": "mlops", "t": "Quand ne faut-il pas utiliser le machine learning ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.02", "tags": ["fondamentaux", "decision", "heuristique"], "v": "docs", "h": "c-01-induction.html#q-ind-quand-pas-ml"}, {"id": "ind-regles-ou-modele", "d": "mlops", "t": "Quelle différence entre écrire des règles et entraîner un modèle ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.03", "tags": ["fondamentaux", "regles", "induction"], "v": "labo", "h": "c-01-induction.html#q-ind-regles-ou-modele"}, {"id": "ind-vocabulaire", "d": "mlops", "t": "Qu'appelle-t-on exemple, feature et étiquette ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.04", "tags": ["fondamentaux", "vocabulaire", "scikit-learn"], "v": "labo", "h": "c-01-induction.html#q-ind-vocabulaire"}, {"id": "ind-adversaire", "d": "mlops", "t": "Pourquoi la détection de bots est-elle plus dure qu'un problème où personne ne triche ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.05", "tags": ["adversaire", "derive", "features"], "v": "labo", "h": "c-01-induction.html#q-ind-adversaire"}, {"id": "ind-generaliser", "d": "mlops", "t": "Que veut dire généraliser, et pourquoi le score sur les données d'entraînement ne prouve rien ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.06", "tags": ["generalisation", "surapprentissage", "test"], "v": "labo", "h": "c-01-induction.html#q-ind-generaliser"}, {"id": "ind-seuil-appris", "d": "mlops", "t": "Comment une machine « apprend »-elle un seuil ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.07", "tags": ["apprentissage", "arbre", "seuil"], "v": "labo", "h": "c-01-induction.html#q-ind-seuil-appris"}, {"id": "ind-supervise-non-supervise", "d": "mlops", "t": "Supervisé ou non supervisé : quelle différence, et à quoi sert chacun ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.08", "tags": ["fondamentaux", "supervise", "clustering"], "v": "labo", "h": "c-01-induction.html#q-ind-supervise-non-supervise"}, {"id": "ind-donnees-verite", "d": "mlops", "t": "En quoi les données sont-elles la source de vérité, et quand mentent-elles ?", "n": 3, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.09", "tags": ["donnees", "etiquettes", "qualite"], "v": "labo", "h": "c-01-induction.html#q-ind-donnees-verite"}, {"id": "ind-modele-objet", "d": "mlops", "t": "Concrètement, que contient un modèle une fois entraîné ?", "n": 3, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.10", "tags": ["modele", "scikit-learn", "serialisation"], "v": "labo", "h": "c-01-induction.html#q-ind-modele-objet"}, {"id": "sup-stratifier", "d": "mlops", "t": "Qu'est-ce qu'un découpage stratifié, et pourquoi en a-t-on besoin ici ?", "n": 1, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.01", "tags": ["decoupage", "desequilibre"], "v": "labo", "h": "c-02-supervise.html#q-sup-stratifier"}, {"id": "sup-train-test", "d": "mlops", "t": "Pourquoi découpe-t-on les données en entraînement et test ?", "n": 1, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.02", "tags": ["evaluation", "decoupage"], "v": "labo", "h": "c-02-supervise.html#q-sup-train-test"}, {"id": "sup-arbre", "d": "mlops", "t": "Comment un arbre de décision choisit-il ses questions ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.03", "tags": ["arbre", "cart"], "v": "labo", "h": "c-02-supervise.html#q-sup-arbre"}, {"id": "sup-coefficients", "d": "mlops", "t": "Comment lire les coefficients d'une régression logistique, et quel piège faut-il éviter ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.04", "tags": ["logistique", "interpretabilite"], "v": "labo", "h": "c-02-supervise.html#q-sup-coefficients"}, {"id": "sup-foret", "d": "mlops", "t": "Pourquoi une forêt aléatoire fait-elle mieux qu'un arbre seul ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.05", "tags": ["foret", "ensemble"], "v": "labo", "h": "c-02-supervise.html#q-sup-foret"}, {"id": "sup-frontiere", "d": "mlops", "t": "Qu'est-ce qu'une frontière de décision, et que dit sa forme ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.06", "tags": ["frontiere", "visualisation"], "v": "labo", "h": "c-02-supervise.html#q-sup-frontiere"}, {"id": "sup-logistique", "d": "mlops", "t": "Comment une régression logistique prend-elle sa décision ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.07", "tags": ["logistique", "classification"], "v": "labo", "h": "c-02-supervise.html#q-sup-logistique"}, {"id": "sup-importance", "d": "mlops", "t": "Comment savoir quelles features comptent pour une forêt ?", "n": 3, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.08", "tags": ["interpretabilite", "foret"], "v": "labo", "h": "c-02-supervise.html#q-sup-importance"}, {"id": "sup-interpretabilite", "d": "mlops", "t": "Performance ou interprétabilité : comment trancher ?", "n": 3, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.09", "tags": ["interpretabilite", "decision"], "v": "labo", "h": "c-02-supervise.html#q-sup-interpretabilite"}, {"id": "sup-no-free-lunch", "d": "mlops", "t": "Que dit le théorème No Free Lunch, et que ne dit-il pas ?", "n": 3, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.10", "tags": ["theorie", "choix-modele"], "v": "labo", "h": "c-02-supervise.html#q-sup-no-free-lunch"}, {"id": "sup-explication-locale", "d": "mlops", "t": "Comment expliquer une décision individuelle d'un modèle complexe ?", "n": 4, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.11", "tags": ["interpretabilite", "entretien"], "v": "labo", "h": "c-02-supervise.html#q-sup-explication-locale"}, {"id": "nsup-principe", "d": "mlops", "t": "Que peut apprendre un modèle sans étiquettes, et que ne peut-il pas savoir ?", "n": 1, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.01", "tags": ["clustering", "fondamentaux"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-principe"}, {"id": "nsup-choisir-k", "d": "mlops", "t": "Comment choisit-on le nombre de groupes de k-means ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.02", "tags": ["kmeans", "choix"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-choisir-k"}, {"id": "nsup-dbscan", "d": "mlops", "t": "Comment fonctionne DBSCAN, et que veut dire « bruit » ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.03", "tags": ["dbscan", "densite"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-dbscan"}, {"id": "nsup-echelle-distance", "d": "mlops", "t": "Pourquoi faut-il mettre les colonnes à l'échelle avant un clustering ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.04", "tags": ["distance", "echelle"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-echelle-distance"}, {"id": "nsup-kmeans", "d": "mlops", "t": "Comment fonctionne k-means ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.05", "tags": ["kmeans", "clustering"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-kmeans"}, {"id": "nsup-anomalie", "d": "mlops", "t": "Qu'est-ce qu'une anomalie, et pourquoi un groupe trop dense peut-il en être une ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.06", "tags": ["anomalie", "detection"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-anomalie"}, {"id": "nsup-categorie-nouvelle", "d": "mlops", "t": "Pourquoi un modèle supervisé rate-t-il une catégorie qu'il n'a jamais vue ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.07", "tags": ["supervise", "nouveaute"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-categorie-nouvelle"}, {"id": "nsup-kmeans-ou-dbscan", "d": "mlops", "t": "k-means ou DBSCAN : lequel choisir, et quand ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.08", "tags": ["clustering", "choix"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-kmeans-ou-dbscan"}, {"id": "nsup-labellisation", "d": "mlops", "t": "Comment transformer un cluster suspect en étiquettes sans se tromper ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.09", "tags": ["labellisation", "boucle"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-labellisation"}, {"id": "nsup-benchmark", "d": "mlops", "t": "Comment comparer honnêtement une détection supervisée et une non supervisée sur des bots nouveaux ?", "n": 4, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.10", "tags": ["benchmark", "entretien"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-benchmark"}, {"id": "eval-accuracy-ment", "d": "mlops", "t": "Pourquoi 99 % d'accuracy peut-il être un échec ?", "n": 1, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.01", "tags": ["accuracy", "desequilibre", "metriques"], "v": "labo", "h": "c-04-evaluation.html#q-eval-accuracy-ment"}, {"id": "eval-matrice-confusion", "d": "mlops", "t": "Que contient une matrice de confusion, et comment la lit-on ?", "n": 1, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.02", "tags": ["metriques", "confusion"], "v": "labo", "h": "c-04-evaluation.html#q-eval-matrice-confusion"}, {"id": "eval-f1", "d": "mlops", "t": "Pourquoi le F1 est-il une moyenne harmonique et pas une moyenne simple ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.03", "tags": ["metriques", "f1"], "v": "labo", "h": "c-04-evaluation.html#q-eval-f1"}, {"id": "eval-precision-rappel", "d": "mlops", "t": "Précision et rappel : quelle différence, et laquelle compte pour Bot Hunter ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.04", "tags": ["metriques", "precision", "rappel"], "v": "labo", "h": "c-04-evaluation.html#q-eval-precision-rappel"}, {"id": "eval-seuil", "d": "mlops", "t": "Pourquoi et comment régler le seuil de décision d'un classifieur ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.05", "tags": ["seuil", "precision", "rappel"], "v": "labo", "h": "c-04-evaluation.html#q-eval-seuil"}, {"id": "eval-sous-apprentissage", "d": "mlops", "t": "Et à quoi ressemble un modèle qui n'a pas assez appris ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.06", "tags": ["sousapprentissage", "courbe"], "v": "labo", "h": "c-04-evaluation.html#q-eval-sous-apprentissage"}, {"id": "eval-surapprentissage", "d": "mlops", "t": "Comment reconnaît-on qu'un modèle a appris par cœur ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.07", "tags": ["surapprentissage", "validation-croisee"], "v": "labo", "h": "c-04-evaluation.html#q-eval-surapprentissage"}, {"id": "eval-jeu-test", "d": "mlops", "t": "Pourquoi garder un jeu de test qu'on ne regarde qu'une seule fois ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.08", "tags": ["evaluation", "methode", "validation-croisee"], "v": "labo", "h": "c-04-evaluation.html#q-eval-jeu-test"}, {"id": "eval-pr-ou-roc", "d": "mlops", "t": "Courbe précision-rappel ou courbe ROC quand les bots sont rares ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.09", "tags": ["courbes", "desequilibre", "metriques"], "v": "labo", "h": "c-04-evaluation.html#q-eval-pr-ou-roc"}, {"id": "eval-regularisation", "d": "mlops", "t": "Que veut dire régulariser un modèle, pour un arbre et pour une régression logistique ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.10", "tags": ["regularisation", "surapprentissage", "hyperparametres"], "v": "labo", "h": "c-04-evaluation.html#q-eval-regularisation"}, {"id": "eval-validation-croisee", "d": "mlops", "t": "Comment fonctionne la validation croisée, et pourquoi la stratifier ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.11", "tags": ["validation-croisee", "stratification", "evaluation"], "v": "labo", "h": "c-04-evaluation.html#q-eval-validation-croisee"}, {"id": "eval-reequilibrer", "d": "mlops", "t": "Classes déséquilibrées : faut-il pondérer, rééchantillonner ou déplacer le seuil ?", "n": 4, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.12", "tags": ["desequilibre", "seuil", "entretien"], "v": "labo", "h": "c-04-evaluation.html#q-eval-reequilibrer"}, {"id": "data-fuite", "d": "mlops", "t": "Qu'est-ce qu'une fuite de données ?", "n": 1, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.01", "tags": ["fuite", "donnees"], "v": "labo", "h": "c-05-donnees.html#q-data-fuite"}, {"id": "data-arbres-echelle", "d": "mlops", "t": "Pourquoi les arbres et les forêts n'ont-ils pas besoin de mise à l'échelle ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.02", "tags": ["arbre", "echelle"], "v": "labo", "h": "c-05-donnees.html#q-data-arbres-echelle"}, {"id": "data-echelle", "d": "mlops", "t": "Pourquoi l'échelle des colonnes change-t-elle le résultat d'une régression logistique ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.03", "tags": ["echelle", "logistique"], "v": "labo", "h": "c-05-donnees.html#q-data-echelle"}, {"id": "data-identifiant", "d": "mlops", "t": "Pourquoi un identifiant ne doit-il presque jamais être une feature ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.04", "tags": ["fuite", "features"], "v": "labo", "h": "c-05-donnees.html#q-data-identifiant"}, {"id": "data-standard-ou-minmax", "d": "mlops", "t": "StandardScaler ou MinMaxScaler : lequel, et quand ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.05", "tags": ["echelle", "preprocessing"], "v": "labo", "h": "c-05-donnees.html#q-data-standard-ou-minmax"}, {"id": "data-trop-beau", "d": "mlops", "t": "Ton modèle fait 100 % : que vérifies-tu en premier ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.06", "tags": ["fuite", "diagnostic"], "v": "labo", "h": "c-05-donnees.html#q-data-trop-beau"}, {"id": "data-categorielles", "d": "mlops", "t": "Comment donne-t-on une colonne comme le pays à un modèle ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.07", "tags": ["encodage", "features"], "v": "labo", "h": "c-05-donnees.html#q-data-categorielles"}, {"id": "data-decoupage-temps-groupe", "d": "mlops", "t": "Quand faut-il découper par le temps ou par groupe plutôt qu'au hasard ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.08", "tags": ["decoupage", "fuite"], "v": "labo", "h": "c-05-donnees.html#q-data-decoupage-temps-groupe"}, {"id": "data-feature-engineering", "d": "mlops", "t": "Qu'est-ce qu'une bonne feature construite ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.09", "tags": ["features"], "v": "labo", "h": "c-05-donnees.html#q-data-feature-engineering"}, {"id": "data-pipeline", "d": "mlops", "t": "Pourquoi ajuster le prétraitement sur l'entraînement seulement, et comment le garantir ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.10", "tags": ["pipeline", "fuite"], "v": "labo", "h": "c-05-donnees.html#q-data-pipeline"}, {"id": "data-test-de-fuite", "d": "mlops", "t": "Comment automatiser la détection de fuites et de dérive de schéma avant chaque entraînement ?", "n": 4, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.11", "tags": ["tests", "ci", "entretien"], "v": "labo", "h": "c-05-donnees.html#q-data-test-de-fuite"}, {"id": "usine-api", "d": "mlops", "t": "Comment sert-on un modèle derrière une API ?", "n": 1, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.01", "tags": ["api", "fastapi", "docker"], "v": "labo", "h": "c-06-usine.html#q-usine-api"}, {"id": "usine-decalage-entrainement-service", "d": "mlops", "t": "Qu'est-ce que le décalage entre entraînement et service ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.02", "tags": ["production", "pipeline", "preparation"], "v": "labo", "h": "c-06-usine.html#q-usine-decalage-entrainement-service"}, {"id": "usine-derive-donnees-ou-concept", "d": "mlops", "t": "Dérive des données ou dérive de concept : quelle différence ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.03", "tags": ["derive", "production"], "v": "labo", "h": "c-06-usine.html#q-usine-derive-donnees-ou-concept"}, {"id": "usine-marche-sur-mon-pc", "d": "mlops", "t": "Pourquoi un modèle qui marche sur ton PC casse-t-il sur le serveur ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.04", "tags": ["reproductibilite", "versions", "serialisation"], "v": "labo", "h": "c-06-usine.html#q-usine-marche-sur-mon-pc"}, {"id": "usine-reproductibilite", "d": "mlops", "t": "Que faut-il figer pour pouvoir refaire un entraînement à l'identique ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.05", "tags": ["reproductibilite", "docker", "versions"], "v": "labo", "h": "c-06-usine.html#q-usine-reproductibilite"}, {"id": "usine-serialisation", "d": "mlops", "t": "Que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.06", "tags": ["serialisation", "securite", "joblib"], "v": "labo", "h": "c-06-usine.html#q-usine-serialisation"}, {"id": "usine-ks", "d": "mlops", "t": "Que mesure le test de Kolmogorov-Smirnov, et pourquoi sa valeur p trompe-t-elle sur de gros volumes ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.07", "tags": ["derive", "ks", "statistiques"], "v": "labo", "h": "c-06-usine.html#q-usine-ks"}, {"id": "usine-psi", "d": "mlops", "t": "Comment calcule-t-on un indice de stabilité de population, et que valent ses seuils ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.08", "tags": ["derive", "psi", "surveillance"], "v": "labo", "h": "c-06-usine.html#q-usine-psi"}, {"id": "usine-reentrainer", "d": "mlops", "t": "Quand et comment réentraîner un modèle, et comment revenir en arrière ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.09", "tags": ["reentrainement", "cycle-de-vie", "promotion"], "v": "labo", "h": "c-06-usine.html#q-usine-reentrainer"}, {"id": "usine-surveiller", "d": "mlops", "t": "Que surveilles-tu sur un modèle en production quand les vraies étiquettes arrivent en retard ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.10", "tags": ["surveillance", "alerte", "derive"], "v": "labo", "h": "c-06-usine.html#q-usine-surveiller"}, {"id": "usine-dette-technique", "d": "mlops", "t": "Qu'est-ce que la dette technique propre aux systèmes de ML ?", "n": 4, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.11", "tags": ["architecture", "dette", "entretien"], "v": "docs", "h": "c-06-usine.html#q-usine-dette-technique"}, {"id": "usine-pret-pour-la-prod", "d": "mlops", "t": "Comment juges-tu qu'un système de ML est prêt pour la production ?", "n": 4, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.12", "tags": ["production", "tests", "entretien"], "v": "docs", "h": "c-06-usine.html#q-usine-pret-pour-la-prod"}]</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

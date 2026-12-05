@@ -14,7 +14,8 @@
  *   2. le contrôle RÉSEAU : moteur theme/sim/engine.js et noyau de theme/sim/ui.js
  *      (topologies, calculs, ordre des couches, preuve_moteur) ;
  *   3. le contrôle LINUX : moteur theme/sim/linux/engine.js, par le contrat
- *      LinuxSim.exercise.evaluate et LinuxSim.lint (MODULES.md, « Autres moteurs »).
+ *      LinuxSim.exercise.evaluate et LinuxSim.lint (MODULES.md, « Autres moteurs ») ; le
+ *      contrôle ML (--domaine mlops, theme/sim/ml/engine.js, global MLSim) suit le même contrat.
  * Un nouveau moteur ajoute sa fonction controle<Moteur>() et son entrée dans CONTROLES.
  *
  * Usage : node tools/check_labo.mjs [--domaine reseau] [--moteur m] [--dossier chemin] [--verbeux]
@@ -52,7 +53,7 @@ const LDIR = args.includes('--dossier') ? path.resolve(args[args.indexOf('--doss
  * qui porte le nom du domaine (reseau, linux), sinon reseau (comme build.py). */
 function moteurDuDomaine() {
   if (args.includes('--moteur')) return args[args.indexOf('--moteur') + 1];
-  const defaut = ['reseau', 'linux'].includes(DOMAINE) ? DOMAINE : 'reseau';
+  const defaut = ['reseau', 'linux'].includes(DOMAINE) ? DOMAINE : DOMAINE === 'mlops' ? 'ml' : 'reseau';
   const f = path.join(ROOT, 'content', DOMAINE, 'domaine.yml');
   if (!existsSync(f)) return defaut;
   const py = 'import sys, yaml\nd = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}\nprint(d.get("labo_moteur") or sys.argv[2])';
@@ -389,27 +390,35 @@ function formeLinux(src) {
   return err;
 }
 
+/* Les moteurs « autres » (Linux, ML) partagent le même contrat (MODULES.md, « Autres moteurs ») :
+ * <Global>.exercise.evaluate et <Global>.lint ; seuls le dossier, le nom et le global changent. */
 function controleLinux() {
-  const dir = path.join(ROOT, 'theme/sim/linux');
+  return controleContrat({ nom: 'Linux', dossier: 'theme/sim/linux', global: 'LinuxSim', domaine: 'linux', contrat: 'theme/sim/MODULES.md' });
+}
+function controleML() {
+  return controleContrat({ nom: 'ML', dossier: 'theme/sim/ml', global: 'MLSim', domaine: 'mlops', contrat: 'theme/sim/ml/MODULES.md' });
+}
+function controleContrat(cfg) {
+  const dir = path.join(ROOT, cfg.dossier);
   const fEngine = path.join(dir, 'engine.js'), fUi = path.join(dir, 'ui.js');
   if (!existsSync(fEngine)) {
-    console.error('Le moteur Linux n\'est pas encore installé : theme/sim/linux/engine.js est absent.\n'
-      + 'check_labo --domaine linux ne peut rien contrôler sans lui (contrat : theme/sim/MODULES.md, « Autres moteurs »).');
+    console.error(`Le moteur ${cfg.nom} n'est pas encore installé : ${cfg.dossier}/engine.js est absent.\n`
+      + `check_labo --domaine ${cfg.domaine} ne peut rien contrôler sans lui (contrat : ${cfg.contrat}, « Autres moteurs »).`);
     process.exit(2);
   }
   const LinuxSim = require(fEngine);
   const manque = [];
-  if (!LinuxSim || !LinuxSim.exercise || typeof LinuxSim.exercise.evaluate !== 'function') manque.push('LinuxSim.exercise.evaluate');
-  if (!LinuxSim || typeof LinuxSim.lint !== 'function') manque.push('LinuxSim.lint');
+  if (!LinuxSim || !LinuxSim.exercise || typeof LinuxSim.exercise.evaluate !== 'function') manque.push(cfg.global + '.exercise.evaluate');
+  if (!LinuxSim || typeof LinuxSim.lint !== 'function') manque.push(cfg.global + '.lint');
   if (manque.length) {
-    console.error('theme/sim/linux/engine.js n\'expose pas le contrat attendu : ' + manque.join(', ') + ' (theme/sim/MODULES.md, « Autres moteurs »).');
+    console.error(`${cfg.dossier}/engine.js n'expose pas le contrat attendu : ` + manque.join(', ') + ` (${cfg.contrat}, « Autres moteurs »).`);
     process.exit(2);
   }
   let U = null;
-  if (!existsSync(fUi)) echec('theme/sim/linux/ui.js', 'absent : l\'interface Linux n\'est pas encore écrite (les modules sont contrôlés avec le moteur seul)');
+  if (!existsSync(fUi)) echec(cfg.dossier + '/ui.js', `absent : l'interface ${cfg.nom} n'est pas encore écrite (les modules sont contrôlés avec le moteur seul)`);
   else {
     U = require(fUi).core || null;
-    verifierNoyauInterface('theme/sim/linux/ui.js', U);
+    verifierNoyauInterface(cfg.dossier + '/ui.js', U);
   }
   const evaluer = (src, pex, reponse) => LinuxSim.exercise.evaluate(pex, reponse, { moduleId: src.id, core: K });
 
@@ -470,7 +479,7 @@ function controleLinux() {
       console.log(`  ${ok ? 'ok   ' : 'ÉCHEC'} ${ex.id} [${ex.type}] départ : ${resumeLinux(v0)} ; solution : ${vs.ok ? 'réussie' : 'échoue'} ; ${(ex.erreurs_typiques || []).length} erreurs typiques`);
     });
   }
-  return { nom: 'Linux', reference: null, verifierModule: verifierModuleLinux };
+  return { nom: cfg.nom, reference: null, verifierModule: verifierModuleLinux };
 }
 
 /* =========================================================================
@@ -497,7 +506,7 @@ function verifierPage(fichier, motif) {
   console.log(`${fichier} : ${n} bloc(s) de données du labo, ${nErr === avant ? 'aucune clé secrète' : 'clés secrètes trouvées (voir plus bas)'}`);
 }
 
-const CONTROLES = { reseau: controleReseau, linux: controleLinux };
+const CONTROLES = { reseau: controleReseau, linux: controleLinux, ml: controleML };
 if (!CONTROLES[MOTEUR]) {
   console.error(`moteur inconnu « ${MOTEUR} » ; moteurs connus : ${Object.keys(CONTROLES).join(', ')}`);
   process.exit(2);

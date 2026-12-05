@@ -1,0 +1,308 @@
+# Module L03 du Labo ML (mlops-labo-programme.md, « L03 — Clusters et bots furtifs », épisode M2B).
+# Format : theme/sim/ml/MODULES.md ; moteur : theme/sim/ml/engine.js (ENGINE.md §4).
+# La solution et les erreurs typiques ne sont jamais publiées (build.py les retire).
+#
+# Toutes les données sont celles de la semaine 2, cinq mesures centrées-réduites, comme dans
+# l'épisode. Chiffres relevés par le moteur, à rejouer par tools/oracle_ml.py :
+#   ex. 1 : sessions 4830019 (bot_furtif, la session A de l'épisode), 4836846 (tactile) et
+#           4833808 (bureau) sur trois mesures ; moyennes et écarts-types de la semaine 2
+#           (10,4678 / 5868,01 / 0,6723 et 10,4572 / 3685,19 / 0,2738, écart-type de population
+#           comme StandardScaler) arrondis à 10,47 / 5868 / 0,672 et 10,46 / 3685 / 0,274.
+#           Distances brutes A-B 21,03 et A-C 339,00 ; centrées-réduites A-B 1,885 et A-C 0,121 :
+#           le plus proche voisin de A change avec la mise à l'échelle. Linéarité de B
+#           centrée-réduite : 1,142.
+#   ex. 2 : six sessions de la semaine 2 (4837670 furtif, 4831513 et 4836599 bureau, 4837773 et
+#           4836093 tactiles, 4835000 gros cliqueur), vitesse de clic et linéarité centrées-réduites
+#           à une décimale ; k-means k = 2, centres de départ sur S2 et S3. Le moteur
+#           (clustering.kmeans avec init) et scikit-learn (KMeans(init=…, n_init=1), vérifié dans
+#           le conteneur avec max_iter 1, 2 et 300) donnent : centres (0,3 ; -0,233) et (0,2 ; 0,7)
+#           après une itération, (-0,2 ; -0,533) et (0,7 ; 1,0) après deux, arrêt à la troisième.
+#   ex. 3 : k-means k = 2 à 8 : le groupe des furtifs compte de 965 à 2632 sessions (moteur ; le
+#           labo relève 981 à 1981 pour k = 3 à 8, R-M2B-3, écart dû au k-means++ du moteur,
+#           ENGINE.md écart 1) ; DBSCAN eps 0,15, min_samples 10 (réglages de l'épisode) : un
+#           groupe de 45, tous furtifs. Sans mise à l'échelle, DBSCAN met tout en bruit.
+#   ex. 4 : départ aux valeurs par défaut de scikit-learn (eps 0,5, min_samples 5) : un groupe de
+#           1278 sessions avale les furtifs. Avec min_samples 5, isolent les furtifs (pureté et
+#           couverture d'au moins 0,9) les eps de 0,04 à 0,25 ; à 0,3, groupe de 71 ; à 0,03, 98,9 %
+#           de bruit et un groupe de 32. Avec min_samples 10 : de 0,04 à 0,25 aussi (R-M2B-4 :
+#           0,10 à 0,20 donnent exactement les 45). La plage est large exprès : l'épisode a donné
+#           0,15, l'exercice fait voir ce qui se passe de part et d'autre.
+#   ex. 5 : DBSCAN eps 0,15, min_samples 5 (la solution de l'exercice 4) : trois groupes, 45
+#           furtifs (groupe 0), 5 tactiles (groupe 1), 5 tactiles (groupe 2). Étiqueter le groupe 0
+#           après examen : 22 sessions étiquetées, 22 furtifs neufs attrapés sur 23.
+#           Objectif de pureté du programme : etiquette-pure, part_max 0,1 (au plus 10 % d'humains,
+#           comme la pureté de 0,9 des exercices 3 et 4) ; il remplace detecte-nouveaux, que le
+#           rédacteur avait mis faute de cet objectif, et laisse la mesure de détection à
+#           l'exercice 6. Groupe 0 : 0 % d'humains ; groupes 1 et 2 : 100 % ; bruit (-1) :
+#           95,2 %. Aucun groupe mélangé n'existe à ce rayon (scikit-learn 1.9.1 : mêmes trois
+#           groupes), donc le seuil n'a pas de cas limite.
+#   ex. 6 : même groupe de 45 ; 22 premières sessions étiquetées (ordre d'arrivée), forêt de 200
+#           arbres, min_samples_leaf 3, cinq mesures : 22 furtifs neufs attrapés sur 23 (21 sur 23
+#           avec quatre mesures, R-M2B-7) ; mesuré sur les étiquetées : 22 sur 22. Vérifié dans le
+#           conteneur avec scikit-learn 1.9.1 (mêmes chiffres). Seuil « au moins 90 % » : tenu
+#           avec quatre comme avec cinq mesures.
+id: clusters-et-bots-furtifs
+numero: 3
+titre: "Clusters et bots furtifs"
+resume: "Mettre les colonnes à l'échelle avant de mesurer une distance, dérouler k-means pas à pas, constater qu'il n'isole pas les furtifs, régler la densité de DBSCAN, étiqueter un groupe vérifié et mesurer la découverte honnêtement."
+episode: m2b-non-supervise
+exercices:
+  - id: mettre-a-l-echelle
+    titre: "Mettre à l'échelle"
+    type: calcul
+    oracle: true
+    types_erreur: [calcul-metrique, sans-mise-echelle]
+    concept: |
+      La distance euclidienne entre deux sessions se calcule comme Pythagore : pour chaque colonne, l'écart entre les deux valeurs, élevé au carré ; puis la somme de ces carrés ; puis la racine carrée du total. Plus elle est petite, plus les deux sessions se ressemblent.
+
+      Sur les colonnes brutes, une colonne en millisecondes écrase les autres : un écart de 400 millisecondes pèse des centaines de milliers de fois plus qu'un écart de 0,5 en linéarité. Centrer-réduire une valeur, c'est lui retirer la moyenne de sa colonne, puis diviser par l'écart-type de sa colonne, qui mesure de combien les valeurs s'éloignent en général de la moyenne. Chaque colonne compte alors en écarts-types, sans unité.
+
+      A est un bot furtif, la session A de l'épisode [[m2b-non-supervise]]. B et C ne sont pas celles de l'épisode : B est un humain au doigt, C un humain à la souris. Les moyennes et écarts-types sont ceux de toute la semaine 2, arrondis. La question [[nsup-echelle-distance]] pousse l'expérience plus loin.
+    consigne: "En unités brutes, B est à 21 de A et C à 339 : B semble le plus proche. Centre et réduis, calcule les deux distances, puis dis laquelle des deux sessions est la plus proche de A une fois les colonnes centrées-réduites."
+    champs:
+      - id: lin-b
+        libelle: "Linéarité de B, centrée-réduite"
+        question: standardiser
+        entree: {valeur: 0.985, moyenne: 0.672, ecart_type: 0.274}
+        indices:
+          - "La valeur centrée-réduite n'est pas encore juste."
+          - "Centrer, c'est retirer la moyenne ; réduire, c'est diviser ensuite par l'écart-type, pour compter l'écart en écarts-types."
+          - "As-tu bien divisé l'écart à la moyenne par l'écart-type de la linéarité ?"
+      - id: d-ab
+        libelle: "Distance de A à B, colonnes centrées-réduites"
+        question: distance
+        entree:
+          a: {clics_par_min: 9.3, intervalle_moyen_ms: 6066, linearite_souris: 0.469}
+          b: {clics_par_min: 8.4, intervalle_moyen_ms: 6045, linearite_souris: 0.985}
+          standardise: true
+          moyennes: {clics_par_min: 10.47, intervalle_moyen_ms: 5868, linearite_souris: 0.672}
+          ecarts_types: {clics_par_min: 10.46, intervalle_moyen_ms: 3685, linearite_souris: 0.274}
+        indices:
+          - "Cette distance n'est pas la bonne."
+          - "Chaque valeur des deux sessions se centre et se réduit avec la moyenne et l'écart-type de sa propre colonne, avant de calculer les écarts."
+          - "As-tu fait la somme des trois carrés avant de prendre la racine ?"
+      - id: d-ac
+        libelle: "Distance de A à C, colonnes centrées-réduites"
+        question: distance
+        entree:
+          a: {clics_par_min: 9.3, intervalle_moyen_ms: 6066, linearite_souris: 0.469}
+          b: {clics_par_min: 9.6, intervalle_moyen_ms: 6405, linearite_souris: 0.449}
+          standardise: true
+          moyennes: {clics_par_min: 10.47, intervalle_moyen_ms: 5868, linearite_souris: 0.672}
+          ecarts_types: {clics_par_min: 10.46, intervalle_moyen_ms: 3685, linearite_souris: 0.274}
+        indices:
+          - "Cette distance n'est pas la bonne."
+          - "Chaque valeur des deux sessions se centre et se réduit avec la moyenne et l'écart-type de sa propre colonne, avant de calculer les écarts."
+          - "As-tu fait la somme des trois carrés avant de prendre la racine ?"
+      - id: proche
+        libelle: "Une fois les colonnes centrées-réduites, la session la plus proche de A"
+        question: libre
+        saisie: choix
+        type_erreur: sans-mise-echelle
+        choix:
+          - {id: s-b, libelle: "B, l'humain au doigt"}
+          - {id: s-c, libelle: "C, l'humain à la souris"}
+        indices:
+          - "Ce choix suit encore les distances brutes."
+          - "Sur les colonnes brutes, seule la colonne en millisecondes compte : la vitesse et la linéarité n'y pèsent rien."
+          - "Laquelle de tes deux distances centrées-réduites est la plus petite ?"
+    indices:
+      ML_SANS_MISE_ECHELLE:
+        - "Cette distance est calculée sur les valeurs brutes."
+        - "En unités brutes, la colonne en millisecondes décide seule de la distance, quelle que soit la ressemblance sur les autres colonnes."
+        - "Qu'as-tu oublié de faire à chaque valeur avant de calculer les écarts ?"
+    solution: {lin-b: "1,14", d-ab: "1,89", d-ac: "0,12", proche: s-c}
+    erreurs_typiques:
+      - nom: "distance calculée sur les valeurs brutes"
+        reponse: {lin-b: "1,14", d-ab: "21,03", d-ac: "0,12", proche: s-c}
+        code: ML_SANS_MISE_ECHELLE
+        ou: {genre: pipeline, phase: preparation}
+      - nom: "centrée sans être réduite"
+        reponse: {lin-b: "0,313", d-ab: "1,89", d-ac: "0,12", proche: s-c}
+        code: ML_CALCUL_METRIQUE
+      - nom: "le plus proche lu sur les distances brutes"
+        reponse: {lin-b: "1,14", d-ab: "1,89", d-ac: "0,12", proche: s-b}
+        code: ML_SANS_MISE_ECHELLE
+        ou: {genre: pipeline, id: proche}
+    conclusion: "Centrées-réduites, les distances s'inversent : C est à 0,12 de A, B à 1,89. Le voisin brut de A ne lui ressemblait que par l'intervalle entre requêtes, la seule colonne que la distance brute voyait. Pas de distance sans colonnes centrées-réduites."
+
+  - id: k-means-pas-a-pas
+    titre: "k-means pas à pas"
+    type: ordre
+    oracle: true
+    types_erreur: [ordre-faux]
+    concept: |
+      Dans l'épisode [[m2b-non-supervise]], k-means range les sessions en k groupes par une boucle à deux gestes. D'abord, chaque session rejoint le centre le plus proche. Ensuite, chaque centre se déplace au milieu de son groupe, c'est-à-dire à la moyenne de chaque colonne. L'algorithme recommence jusqu'à ce que plus aucune session ne change de groupe.
+
+      Voici six sessions de la semaine 2, vitesse de clic puis linéarité, centrées-réduites et arrondies : S1 (−0,1 ; −0,7), S2 (−0,1 ; −0,6), S3 (−0,4 ; −0,3), S4 (0,9 ; 1,2), S5 (0,1 ; 1,2) et S6 (1,1 ; 0,6). On cherche deux groupes, et les deux centres de départ sont posés sur deux sessions.
+    consigne: "Les six étapes de ce k-means sont mélangées. Remets-les dans l'ordre où l'algorithme les parcourt, du départ à l'arrêt."
+    elements:
+      - {id: centres-1, libelle: "Chaque centre va au milieu de son groupe : (0,30 ; −0,23) et (0,20 ; 0,70)."}
+      - {id: arret, libelle: "Aucune session ne change plus de groupe : k-means s'arrête."}
+      - {id: groupes-2, libelle: "Chaque session rejoint le centre le plus proche : S1, S2 et S3 d'un côté, S4, S5 et S6 de l'autre."}
+      - {id: depart, libelle: "Deux centres sont posés, l'un sur S2, l'autre sur S3."}
+      - {id: centres-2, libelle: "Chaque centre va au milieu de son groupe : (−0,20 ; −0,53) et (0,70 ; 1,00)."}
+      - {id: groupes-1, libelle: "Chaque session rejoint le centre le plus proche : S1, S2 et S6 d'un côté, S3, S4 et S5 de l'autre."}
+    indices:
+      ML_ORDRE_FAUX:
+        - "Les étapes surlignées ne sont pas à leur place."
+        - "Un centre se calcule toujours à partir d'un groupe déjà formé, et un groupe se forme toujours autour de centres déjà posés."
+        - "Pour chaque paire de centres, quelles sessions sont les plus proches de chacun, et de quel groupe chaque centre est-il la moyenne ?"
+    solution: [depart, groupes-1, centres-1, groupes-2, centres-2, arret]
+    erreurs_typiques:
+      - nom: "les centres déplacés avant que les groupes existent"
+        reponse: [depart, centres-1, groupes-1, centres-2, groupes-2, arret]
+        code: ML_ORDRE_FAUX
+      - nom: "les deux groupements échangés"
+        reponse: [depart, groupes-2, centres-1, groupes-1, centres-2, arret]
+        code: ML_ORDRE_FAUX
+    conclusion: "Avec deux centres posés du même côté, le premier groupement est mauvais : S6 part avec les sessions basses. Un tour de boucle suffit à le corriger, parce que les centres suivent leurs groupes. k-means trouve ainsi un creux, mais seulement celui où mène son point de départ. La question [[nsup-kmeans]] reprend la boucle et sa dépendance au point de départ."
+
+  - id: k-means-peut-il-les-trouver
+    titre: "k-means peut-il les trouver ?"
+    type: clustering
+    oracle: true
+    types_erreur: [algo-inadapte, sans-mise-echelle]
+    concept: |
+      Les 45 bots furtifs de la semaine 2, découverts dans l'épisode [[m2b-non-supervise]], rejouent tous la même session humaine enregistrée. Prises une par une, leurs valeurs sont banales ; ensemble, elles forment un amas minuscule et très serré au milieu des sessions à la souris.
+
+      k-means cherche k groupes autour de k centres, en faisant baisser la somme des distances au carré de chaque session à son centre. DBSCAN cherche les zones où les sessions s'entassent, et range tout le reste dans le bruit. Ses deux réglages sont repris de l'épisode et ne bougent pas ici. Le moteur connaît le vrai profil de chaque session, que tu ne vois pas, et juge si un groupe isole les furtifs.
+    consigne: "Trouve un regroupement dont un groupe contient au moins 90 % des furtifs de la semaine 2, avec au moins 90 % de furtifs dedans. Tu peux changer l'algorithme, k et la mise à l'échelle."
+    donnees: {jeu: botgen, semaines: [2]}
+    depart:
+      clustering: {algo: kmeans, k: 5, eps: 0.15, min_samples: 10, mise_echelle: standard, colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]}
+    modifiable: [clustering.algo, clustering.k, clustering.mise_echelle]
+    objectifs:
+      - {id: isole, type: isole-profil, profil: bot_furtif, purete_min: 0.9, couverture_min: 0.9, libelle: "un groupe qui contient au moins 90 % des furtifs, et au moins 90 % de furtifs"}
+    indices:
+      ML_ALGO_INADAPTE:
+        - "Quel que soit k, le petit groupe des furtifs reste avalé par un grand groupe."
+        - "k-means cherche des groupes ronds d'étalement comparable autour d'un centre ; quarante-cinq sessions serrées au cœur d'un grand nuage ne pèsent presque rien dans ce qu'il cherche à faire baisser."
+        - "Quelle autre façon de définir un groupe ne dépend ni d'un centre ni d'un nombre de groupes ?"
+      ML_SANS_MISE_ECHELLE:
+        - "Les groupes trouvés sont des tranches d'une seule colonne."
+        - "Sur des colonnes brutes, la distance est dominée par la colonne qui a les plus grands nombres."
+        - "Que faut-il faire aux colonnes avant de mesurer des distances ?"
+    solution:
+      modifications: {clustering: {algo: dbscan}}
+    erreurs_typiques:
+      - nom: "k monté pour avoir plus de groupes"
+        reponse: {modifications: {clustering: {k: 8}}}
+        code: ML_ALGO_INADAPTE
+        ou: {nom: modele}
+      - nom: "DBSCAN sur les colonnes brutes"
+        reponse: {modifications: {clustering: {algo: dbscan, mise_echelle: aucune}}}
+        code: ML_SANS_MISE_ECHELLE
+        ou: {phase: preparation}
+      - nom: "k baissé"
+        reponse: {modifications: {clustering: {k: 3}}}
+        code: ML_ALGO_INADAPTE
+    conclusion: "k-means fait exactement k groupes, qu'ils existent ou non, et préfère couper en deux une grande région dispersée plutôt que d'offrir un centre à un petit amas serré. DBSCAN, lui, ne demande pas combien de groupes il y a : il demande quelle densité compte, et les furtifs sont la zone la plus dense de la semaine. La question [[nsup-kmeans-ou-dbscan]] dit quand préférer l'un ou l'autre."
+
+  - id: regler-la-densite
+    titre: "Régler la densité"
+    type: clustering
+    oracle: true
+    types_erreur: [eps-densite]
+    concept: |
+      DBSCAN a deux réglages, présentés dans l'épisode [[m2b-non-supervise]]. `eps` est le rayon du voisinage d'une session, en unités centrées-réduites. `min_samples` est le nombre de sessions qu'il faut trouver dans ce rayon, la session comprise, pour que la zone soit dense. Deux sessions denses à moins de `eps` l'une de l'autre sont dans le même groupe, de proche en proche ; le reste est du bruit, dessiné en gris.
+
+      Ici, DBSCAN part des valeurs par défaut de scikit-learn, celles qu'on obtient sans rien régler. Bouge les réglages et regarde la taille des groupes et la part de gris : un voisinage trop large fusionne tout, un voisinage trop étroit ne laisse que du bruit.
+    consigne: "Avec les réglages par défaut, les furtifs se perdent dans un groupe de plus de mille sessions. Règle `eps` et `min_samples` pour qu'un groupe contienne au moins 90 % des furtifs, avec au moins 90 % de furtifs dedans."
+    donnees: {jeu: botgen, semaines: [2]}
+    depart:
+      clustering: {algo: dbscan, eps: 0.5, min_samples: 5, mise_echelle: standard, colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]}
+    modifiable: [clustering.eps, clustering.min_samples]
+    objectifs:
+      - {id: isole, type: isole-profil, profil: bot_furtif, purete_min: 0.9, couverture_min: 0.9, libelle: "un groupe qui contient au moins 90 % des furtifs, et au moins 90 % de furtifs"}
+    indices:
+      ML_EPS_DENSITE:
+        - "Regarde la taille du groupe le plus gros et la part de points en gris."
+        - "`eps` fixe la taille du voisinage qui définit une zone dense : trop grand, les zones se touchent et fusionnent ; trop petit, presque aucune session n'a assez de voisines."
+        - "Le voisinage doit-il grandir ou rétrécir pour séparer le petit amas serré du reste du nuage ?"
+    solution:
+      modifications: {clustering: {eps: 0.15}}
+    erreurs_typiques:
+      - nom: "eps baissé, mais pas assez"
+        reponse: {modifications: {clustering: {eps: 0.3}}}
+        code: ML_EPS_DENSITE
+        ou: {nom: eps, sens: trop-libre}
+      - nom: "min_samples monté, eps laissé"
+        reponse: {modifications: {clustering: {min_samples: 40}}}
+        code: ML_EPS_DENSITE
+        ou: {sens: trop-libre}
+      - nom: "eps rétréci jusqu'au bruit"
+        reponse: {modifications: {clustering: {eps: 0.03}}}
+        code: ML_EPS_DENSITE
+        ou: {sens: trop-contraint}
+    conclusion: "Le résultat propre de l'épisode [[m2b-non-supervise]] tient à un réglage, mais pas à une valeur au millième : une large plage de rayons isole les furtifs, parce qu'ils sont bien plus serrés que tout le reste. Dans l'épisode, la distance à la dixième voisine sautait de 0,065 à 0,201 juste après la 45e session ; c'est ce saut qu'un réglage d'`eps` exploite, sans aucune étiquette."
+
+  - id: etiqueter-sans-se-tromper
+    titre: "Étiqueter sans se tromper"
+    type: clustering
+    types_erreur: [cluster-impur]
+    concept: |
+      La labellisation assistée, vue à la fin de l'épisode [[m2b-non-supervise]], transforme un groupe en exemples. Tu choisis un groupe, tu ouvres quelques-unes de ses sessions pour vérifier ce qu'elles sont, puis tu l'étiquettes « bot ». La première moitié de ses sessions, dans l'ordre d'arrivée, rejoint alors la semaine 1 pour réentraîner la forêt ; l'autre moitié sert à la juger.
+
+      Le bouton « Examiner 5 sessions de plus » ouvre cinq sessions du groupe choisi et montre, dans la colonne « modération » du tableau, l'étiquette que la modération leur a donnée. Le groupe déjà sélectionné au départ n'est pas forcément le bon.
+    consigne: "Étiquette « bot » un groupe de sessions suspectes, après avoir examiné au moins dix de ses sessions. Le groupe étiqueté doit compter au plus 10 % d'humains, parce que chaque humain étiqueté « bot » apprendrait à la forêt à bloquer des humains."
+    donnees: {jeu: botgen, semaines: [2]}
+    depart:
+      clustering: {algo: dbscan, eps: 0.15, min_samples: 5, mise_echelle: standard, colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]}
+      etiquetage: {cluster: 1, examinees: 0}
+    modifiable: [etiquetage]
+    objectifs:
+      - {id: pur, type: etiquette-pure, part_max: 0.1, libelle: "au plus 10 % d'humains dans le groupe étiqueté « bot »"}
+      - {id: verifie, type: verifie-avant-etiquette, n: 10, libelle: "au moins dix sessions du groupe examinées avant de l'étiqueter"}
+    indices:
+      ML_CLUSTER_IMPUR:
+        - "Le problème est dans le groupe que tu as étiqueté, ou dans l'examen que tu en as fait avant."
+        - "Étiqueter un groupe entier suppose qu'il ne contient que des bots, et seul l'examen de ses sessions le montre."
+        - "Combien de sessions de ce groupe as-tu ouvertes, et quelle étiquette la modération leur donnait-elle ?"
+    solution:
+      modifications: {etiquetage: {cluster: 0, examinees: 10}}
+    erreurs_typiques:
+      - nom: "groupe proposé étiqueté après examen"
+        reponse: {modifications: {etiquetage: {cluster: 1, examinees: 5}}}
+        code: ML_CLUSTER_IMPUR
+        ou: {genre: cluster, id: 1}
+        objectif: pur
+      - nom: "bon groupe, étiqueté sans l'ouvrir"
+        reponse: {modifications: {etiquetage: {cluster: 0, examinees: 0}}}
+        code: ML_CLUSTER_IMPUR
+      - nom: "bon groupe, examen trop court"
+        reponse: {modifications: {etiquetage: {cluster: 0, examinees: 5}}}
+        code: ML_CLUSTER_IMPUR
+    conclusion: "Les deux petits groupes du rayon choisi sont des humains au doigt : les étiqueter « bot » aurait appris à la forêt à bloquer des humains, sans lui montrer un seul furtif. L'examen d'un échantillon est l'étape qui transforme une hypothèse de clustering en étiquettes fiables. La question [[nsup-labellisation]] détaille la méthode."
+
+  - id: mesurer-la-decouverte
+    titre: "Mesurer la découverte"
+    type: clustering
+    oracle: true
+    types_erreur: [mesure-sur-etiquetes]
+    concept: |
+      Le groupe des 45 furtifs a été examiné puis étiqueté : ses 22 premières sessions ont rejoint la semaine 1, et la forêt a été réentraînée avec elles, comme dans la correction de l'épisode [[m2b-non-supervise]]. Reste à mesurer ce qu'elle a appris.
+
+      Le score qui compte est le **rappel** sur des furtifs neufs : la part des furtifs attrapés parmi ceux que la forêt n'a jamais vus. Mesurer sur les sessions qui ont servi à l'apprentissage, c'est corriger sa propre copie : la forêt les reconnaît forcément, et le chiffre ne prouve rien.
+    consigne: "La détection est mesurée sur les sessions qui viennent d'être étiquetées. Branche la mesure sur des sessions que la forêt n'a pas apprises, où elle doit attraper au moins 90 % des furtifs."
+    donnees: {jeu: botgen, semaines: [2]}
+    depart:
+      clustering: {algo: dbscan, eps: 0.15, min_samples: 5, mise_echelle: standard, colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]}
+      etiquetage: {cluster: 0, examinees: 10}
+      mesure_sur: etiquetees
+    modifiable: [mesure_sur]
+    objectifs:
+      - {id: detecte, type: detecte-nouveaux, profil: bot_furtif, rappel_min: 0.9, libelle: "au moins 90 % des furtifs attrapés, mesurés sur des sessions que la forêt n'a pas apprises"}
+    indices:
+      ML_MESURE_SUR_ETIQUETES:
+        - "Tu mesures sur les sessions que tu as toi-même étiquetées."
+        - "Une mesure honnête se fait sur des exemples qui n'ont servi ni à l'examen ni à l'apprentissage."
+        - "Lesquels des furtifs du groupe la forêt n'a-t-elle pas encore vus ?"
+    solution:
+      modifications: {mesure_sur: non-examinees}
+    erreurs_typiques:
+      - nom: "mesure laissée sur les sessions étiquetées"
+        reponse: {modifications: {}}
+        code: ML_MESURE_SUR_ETIQUETES
+        ou: {etape: evaluation-finale}
+    conclusion: "Sur les sessions étiquetées, la forêt faisait un sans-faute qui ne prouvait rien ; sur les 23 furtifs neufs, elle en attrape 22. Garde en tête la limite que pose l'épisode [[m2b-non-supervise]] : ces furtifs rejouent tous la même session, donc les juges ressemblent beaucoup aux appris, et ce score ne promet rien face à un bot qui rejouerait une autre session."

@@ -1,0 +1,406 @@
+# Module L07 du Labo ML (mlops-labo-programme.md, « L07 — Échelles et features », épisode M4).
+# Format : theme/sim/ml/MODULES.md ; moteur : theme/sim/ml/engine.js (ENGINE.md §4).
+# La solution et les erreurs typiques ne sont jamais publiées (build.py les retire).
+#
+# Chiffres d'appui, relevés dans le labo par l'épisode m4-donnees (registre R-M4) :
+#   R-M4-4 : intervalle_moyen_ms en semaine 1 : moyenne 5388 ms, écart-type 3782 ms,
+#            médiane 4748, de 178 à 37 235 ms ; moitié centrale après MinMax : largeur 0,114.
+#   R-M4-5 : logistique sur les cinq mesures : brute F1 0,876 (lbfgs s'arrête avant l'optimum
+#            sur un des six ajustements), centrée-réduite 0,902.
+#   R-M4-8 : arbre de profondeur 3 appris sur la semaine 1, jugé sur la semaine 2 : cinq mesures
+#            F1 0,146 (15 bots sur 181) ; avec regularite 0,812.
+#   OneHotEncoder : handle_unknown vaut « error » par défaut ; JP lève « Found unknown
+#   categories ['JP'] in column 0 during transform » ; « ignore » donne une ligne de zéros.
+#
+# Seuils d'objectif propres au module (calculés par le moteur, node sur engine.js, validation
+# croisée stratifiée 5 plis sur toute la semaine 1, test_cache: null) :
+#   ex. 2 : logistique (C = 1) sur les cinq mesures : brute 0,884, centrée-réduite 0,902,
+#           MinMax 0,833. Objectif : F1 au moins 0,895. Le moteur résout la logistique jusqu'à
+#           l'optimum et ne simule pas ConvergenceWarning (ENGINE.md, écart 2) : il donne 0,884
+#           en brut là où le labo affiche 0,876 ; les deux restent sous l'objectif. L'objectif se
+#           limite donc au score, comme le programme le prévoit.
+#   ex. 3 : logistique (C = 1) sur clics_par_min, linearite_souris, intervalle_moyen_ms :
+#           brute 0,845, centrée-réduite 0,875, MinMax 0,744. Objectif : F1 au moins 0,86.
+#           Moitié centrale de chaque colonne après MinMax sur la semaine 1 : clics_par_min 0,059,
+#           intervalle_moyen_ms 0,114, intervalle_ecart_type_ms 0,082, linearite_souris 0,340,
+#           nb_requetes 0,039. seuils_diagnostic.minmax_iqr = 0,12 : une colonne dont la moitié
+#           centrale tient dans moins de 12 % de l'intervalle compte comme écrasée (le défaut du
+#           moteur, 2 %, ne voit aucune colonne écrasée sur le jeu réel, qui n'a pas la session à
+#           600 000 ms de l'épisode). Même réglage à l'ex. 2, où MinMax est proposé.
+#           Pour comparaison, le kNN de l'épisode sur les mêmes trois colonnes : brut 0,706,
+#           centré-réduit 0,934, MinMax 0,938 : il ne souffre pas du MinMax sur ce jeu.
+#   ex. 4 : arbre de profondeur 3 sur les cinq mesures, appris sur la semaine 1 : 15 bots
+#           attrapés sur 181 en semaine 2, avec ou sans StandardScaler (0 prédiction différente
+#           sur les 3000 sessions de la semaine 2, profondeurs 3, 4 et sans limite).
+#   ex. 5 : logistique (C = 1, StandardScaler) sur les quatre mesures de comportement, plus le
+#           pays : sans pays 0,879, pays en entier 0,901, pays en one-hot 0,923. Objectif :
+#           F1 au moins 0,91.
+#   ex. 7 : arbre de profondeur 3, cinq mesures, jugé sur la semaine 2 : 0,146 sans ajout ;
+#           + ratio(intervalle_ecart_type_ms, intervalle_moyen_ms), arrondi au millième comme
+#           regularite : 0,812 (127 bots, 5 humains bloqués) ; + cyclique(heure) : 0,144 ;
+#           + ratio(clics_par_min, nb_requetes) : 0,147 ; + ratio(intervalle_ecart_type_ms,
+#           clics_par_min) : 0,144. Objectif : F1 en semaine 2 au moins 0,75 et au plus cinq
+#           colonnes du fichier (un ratio de deux mesures déjà retenues n'en ajoute aucune ;
+#           cyclique(heure) en ajoute une).
+#
+# Écarts avec le programme :
+#   - ex. 2 : pas d'objectif « sans avertissement de convergence » (le moteur ne le simule pas).
+#   - ex. 3 : la logistique remplace le kNN, qui ne souffre pas du MinMax sur le jeu réel
+#     (scikit-learn : kNN 0,9377 en MinMax contre 0,9338 centré-réduit). Pour la logistique,
+#     les deux causes du concept se vérifient : écrêter les trois colonnes à leur 99e centile
+#     avant le MinMax remonte le F1 de 0,744 à 0,829, et C = 10 le remonte à 0,865.
+#   - ex. 4 : titre « L'arbre s'en moque » du programme remplacé par « L'arbre et l'échelle »,
+#     parce que l'ancien titre donnait la réponse de la question.
+#   - ex. 5 : quatre mesures au lieu de cinq. Avec nb_requetes, le pays n'apporte rien en
+#     one-hot (0,902, autant que sans pays, 0,902) et le code entier alphabétique fait 0,916 :
+#     l'objectif ne pourrait pas départager. Vérifié par vlab67 (scikit-learn 1.9.1,
+#     .cache/work/vlab67/verif_l0607.py) : avec cinq mesures, 30 ordres des codes tirés au
+#     hasard donnent de 0,887 à 0,920 (médiane 0,903), l'ordre alphabétique est dans le haut ;
+#     avec quatre mesures, ils donnent de 0,873 à 0,919, tous sous le one-hot (0,923). Pas
+#     d'objectif sans-fuite, toujours vrai ici.
+#   - ex. 6 : requêtes choisies par vlab67 pour que « mêmes prédictions » porte sur des bots
+#     (.cache/work/vlab67/l076_requetes.py, scikit-learn, et l076.js, moteur : mêmes issues).
+#     Semaine 2, Pipeline 5 mesures + one-hot pays, StandardScaler, logistique C = 1 : rangs 0,
+#     1000, 2000, 2500 humains prédits humains ; 613 et 1312 bots prédits bots ; 384 (bot, DE)
+#     prédit bot avec son pays comme en JP. Le moteur ne juge pas la prédiction de la requête
+#     inconnue, seulement qu'elle n'échoue pas : rang 483 (bot, SG) passerait de bot à humain en
+#     JP, effet que l'exercice ne peut pas mesurer.
+#   - ex. 7 : pas d'erreur `fuite-cible` : aucune colonne de la palette ne fuit.
+#   - ex. 4 et 6 : marqués oracle ; tools/oracle_ml.py ne rejoue ni les questions `prediction`
+#     ni le type `deploiement`. Leur issue est confirmée par .cache/work/lab67/oracle_l07.py,
+#     lancé dans le conteneur du labo (scikit-learn 1.9.1).
+id: echelles-et-features
+numero: 7
+titre: "Échelles et features"
+resume: "Centrer-réduire à la main, mettre une logistique à l'échelle, se méfier du MinMax, constater que l'arbre s'en moque, encoder le pays sans inventer d'ordre, survivre à un pays jamais vu et construire la colonne qui tient sur la semaine 2."
+episode: m4-donnees
+exercices:
+  - id: centrer-reduire-ramener
+    titre: "Centrer, réduire, ramener"
+    type: calcul
+    oracle: true
+    types_erreur: [calcul-metrique]
+    concept: |
+      `StandardScaler` **centre et réduit** : il retire à chaque valeur la moyenne de la colonne, puis divise par son écart-type. En mots, une valeur devient « à combien d'écarts-types de la moyenne je me trouve ». Le résultat est négatif sous la moyenne, positif au-dessus.
+
+      `MinMaxScaler` **ramène entre 0 et 1** : il retire le minimum de la colonne, puis divise par l'écart entre le maximum et le minimum. En mots, une valeur devient « où je me situe entre la plus petite et la plus grande ».
+
+      Les statistiques ci-dessous sont celles de l'intervalle moyen entre deux requêtes sur les 3000 sessions de la semaine 1. Les trois valeurs sont une session au rythme d'un bot rapide, une session au milieu du jeu, et la plus grande valeur de la semaine.
+    consigne: "Calcule, à deux décimales, ce que deviennent les trois valeurs d'`intervalle_moyen_ms` centrées-réduites, puis ramenées entre 0 et 1. Moyenne 5388 ms, écart-type 3782 ms, minimum 178 ms, maximum 37 235 ms."
+    champs:
+      - {id: std-bot, libelle: "823 ms, centrée-réduite", question: standardiser, entree: {valeur: 823, moyenne: 5388, ecart_type: 3782}}
+      - {id: std-milieu, libelle: "4748 ms, centrée-réduite", question: standardiser, entree: {valeur: 4748, moyenne: 5388, ecart_type: 3782}}
+      - {id: std-max, libelle: "37 235 ms, centrée-réduite", question: standardiser, entree: {valeur: 37235, moyenne: 5388, ecart_type: 3782}}
+      - {id: mm-bot, libelle: "823 ms, ramenée entre 0 et 1", question: minmax, entree: {valeur: 823, min: 178, max: 37235}}
+      - {id: mm-milieu, libelle: "4748 ms, ramenée entre 0 et 1", question: minmax, entree: {valeur: 4748, min: 178, max: 37235}}
+      - {id: mm-max, libelle: "37 235 ms, ramenée entre 0 et 1", question: minmax, entree: {valeur: 37235, min: 178, max: 37235}}
+    indices:
+      ML_CALCUL_METRIQUE:
+        - "La case désignée ne suit pas la formule : une étape manque, ou le signe s'est perdu en route."
+        - "Les deux transformations font une soustraction puis une division ; sans la division, le résultat reste en millisecondes, et une valeur sous la moyenne doit sortir négative du centrage-réduction."
+        - "Qu'as-tu retiré, par quoi as-tu divisé, et ton signe dit-il de quel côté de la moyenne se trouve la valeur ?"
+    solution: {std-bot: "-1,21", std-milieu: "-0,17", std-max: "8,42", mm-bot: "0,02", mm-milieu: "0,12", mm-max: "1"}
+    erreurs_typiques:
+      - nom: "division oubliée pour le centrage-réduction"
+        reponse: {std-bot: "-4565", std-milieu: "-0,17", std-max: "8,42", mm-bot: "0,02", mm-milieu: "0,12", mm-max: "1"}
+        code: ML_CALCUL_METRIQUE
+        ou: {genre: champ, id: std-bot}
+      - nom: "division oubliée pour le MinMax"
+        reponse: {std-bot: "-1,21", std-milieu: "-0,17", std-max: "8,42", mm-bot: "0,02", mm-milieu: "4570", mm-max: "1"}
+        code: ML_CALCUL_METRIQUE
+        ou: {genre: champ, id: mm-milieu}
+      - nom: "signe perdu pour une valeur sous la moyenne"
+        reponse: {std-bot: "1,21", std-milieu: "-0,17", std-max: "8,42", mm-bot: "0,02", mm-milieu: "0,12", mm-max: "1"}
+        code: ML_CALCUL_METRIQUE
+        ou: {genre: champ, id: std-bot}
+    conclusion: "Centrée-réduite, la plus grande valeur se trouve à plus de huit écarts-types de la moyenne, et la session du milieu à peine sous zéro. Ramenées entre 0 et 1, les deux sessions ordinaires tiennent sous 0,13 : le maximum, une seule session, fixe toute l'échelle du MinMax. Garde ce chiffre pour l'exercice 3."
+
+  - id: logistique-a-l-echelle
+    titre: "La logistique à la peine"
+    type: reglage
+    oracle: true
+    types_erreur: [echelle]
+    concept: |
+      La régression logistique cherche ses coefficients pas à pas : son solveur par défaut, `lbfgs`, part d'une valeur de départ et suit la pente de l'erreur, comme une bille qui descend vers le fond d'une vallée. Quand une colonne se compte en milliers et une autre en dixièmes, la vallée devient un ravin étroit. Dans le labo, sur les colonnes brutes, le solveur a demandé 90 pas, et sur un des six ajustements il s'est arrêté à la limite de 100 sans être arrivé, avec l'avertissement `ConvergenceWarning`.
+
+      La régularisation, le paramètre C de [[m3-performance]], pénalise la taille des coefficients sans savoir dans quelle unité chaque colonne est exprimée. Une colonne en millisecondes reçoit un coefficient minuscule, une colonne entre 0 et 1 un coefficient grand : la même pénalité les traite de façon inégale.
+
+      Le simulateur résout la logistique jusqu'au bout, sans s'arrêter à 100 pas : il ne produit pas l'avertissement et donne 0,884 en brut, là où le labo affiche 0,876. L'objectif porte donc sur le score.
+    consigne: "La logistique reçoit les cinq mesures brutes. Choisis une préparation pour atteindre au moins 0,895 de F1 en validation croisée, sans toucher au modèle."
+    donnees: {jeu: botgen, semaines: [1], test_cache: null}
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+      modele: {type: logistique, C: 1}
+      preparation: []
+    modifiable: [preparation]
+    palette:
+      preparations: [[], [standard], [minmax]]
+    seuils_diagnostic: {minmax_iqr: 0.12}
+    objectifs:
+      - {id: vc, type: vc-min, metrique: f1, valeur: 0.895, k: 5, libelle: "F1 en validation croisée d'au moins 0,895"}
+    indices:
+      ML_ECHELLE:
+        - "Le modèle n'est pas en cause : le problème est dans la préparation des colonnes, qui est vide."
+        - "Les cinq mesures ont des écarts-types qui vont de quelques dixièmes à quelques milliers, et la pénalité de la logistique les traite comme si elles avaient la même unité."
+        - "Que faudrait-il faire aux colonnes, avant l'apprentissage, pour qu'aucune ne pèse plus qu'une autre du seul fait de son unité ?"
+      ML_SCALER_FRAGILE:
+        - "Mettre à l'échelle était la bonne idée ; c'est la méthode choisie qui gêne ici."
+        - "Après cette préparation, la moitié des sessions de plusieurs colonnes tient dans une petite fraction de l'intervalle, et la logistique doit gonfler ses coefficients pour les séparer, ce que la pénalité freine."
+        - "Quelle mise à l'échelle dépend de la moyenne et de l'écart-type plutôt que des deux valeurs extrêmes ?"
+    solution:
+      modifications: {preparation: [standard]}
+    erreurs_typiques:
+      - nom: "colonnes laissées brutes"
+        reponse: {modifications: {}}
+        code: ML_ECHELLE
+        ou: {genre: pipeline, phase: preparation}
+      - nom: "MinMax à la place du centrage-réduction"
+        reponse: {modifications: {preparation: [minmax]}}
+        code: ML_SCALER_FRAGILE
+        ou: {genre: pipeline}
+    conclusion: "Centrées-réduites, les cinq mesures donnent 0,902 de F1, contre 0,884 en brut dans le simulateur et 0,876 dans le labo. Le gain est réel, mais bien plus faible que sur le kNN de l'épisode, qui passait de 0,706 à 0,934 : la logistique est entre les arbres, insensibles à l'échelle, et les modèles à distance, très sensibles."
+
+  - id: un-point-extreme
+    titre: "Un point extrême"
+    type: reglage
+    oracle: true
+    types_erreur: [scaler-fragile, echelle]
+    concept: |
+      L'intervalle moyen va de 178 à 37 235 ms en semaine 1, mais la moitié des sessions tient entre 2900 et 7100 ms environ. Après un `MinMaxScaler`, cette moitié centrale n'occupe qu'un peu plus d'un dixième de l'intervalle de 0 à 1 : quelques sessions extrêmes fixent toute l'échelle, et les autres sont serrées dans un coin.
+
+      Pour un modèle à distance, ce serrage change seulement le poids de la colonne. Pour la logistique, il a un coût précis : pour séparer des sessions serrées, il faut un grand coefficient, et la régularisation freine les grands coefficients. Le modèle reste bridé.
+
+      Le centrage-réduction dépend de la moyenne et de l'écart-type, que quelques valeurs extrêmes déplacent moins que le maximum. Il n'est pas immunisé pour autant ; quand les valeurs extrêmes abondent, la documentation de scikit-learn propose `RobustScaler`.
+    consigne: "La logistique reçoit trois colonnes ramenées entre 0 et 1 par un MinMax. Change la préparation pour atteindre au moins 0,86 de F1 en validation croisée."
+    donnees: {jeu: botgen, semaines: [1], test_cache: null}
+    depart:
+      colonnes: [clics_par_min, linearite_souris, intervalle_moyen_ms]
+      modele: {type: logistique, C: 1}
+      preparation: [minmax]
+    modifiable: [preparation]
+    palette:
+      preparations: [[minmax], [standard], []]
+    seuils_diagnostic: {minmax_iqr: 0.12}
+    objectifs:
+      - {id: vc, type: vc-min, metrique: f1, valeur: 0.86, k: 5, libelle: "F1 en validation croisée d'au moins 0,86"}
+    indices:
+      ML_SCALER_FRAGILE:
+        - "Après l'étape de préparation surlignée, presque toutes les sessions d'une colonne sont collées les unes aux autres."
+        - "Avec un MinMax, les deux valeurs extrêmes fixent toute l'échelle ; une poignée de sessions lointaines écrase toutes les autres."
+        - "Quelle mise à l'échelle dépend moins des deux valeurs les plus éloignées ?"
+      ML_ECHELLE:
+        - "Sans préparation, le problème change de nature : les colonnes gardent leurs unités."
+        - "Une colonne en millisecondes et une colonne entre 0 et 1 ne pèsent pas pareil dans la pénalité de la logistique."
+        - "Quelle préparation rend les colonnes comparables sans dépendre des deux valeurs extrêmes ?"
+    solution:
+      modifications: {preparation: [standard]}
+    erreurs_typiques:
+      - nom: "MinMax gardé"
+        reponse: {modifications: {}}
+        code: ML_SCALER_FRAGILE
+        ou: {genre: pipeline, rang: 0}
+      - nom: "préparation retirée"
+        reponse: {modifications: {preparation: []}}
+        code: ML_ECHELLE
+        ou: {phase: preparation}
+    conclusion: "Avec le MinMax, la logistique plafonnait à 0,744 ; centrées-réduites, les trois colonnes donnent 0,875. Le kNN de l'épisode, sur les mêmes colonnes, ne souffre pas du MinMax ici (0,938 contre 0,934) : la fragilité du MinMax se paie selon le modèle et selon les données. La session à 600 000 ms de l'épisode montre le cas extrême, où plus aucune session ne se distingue."
+
+  - id: l-arbre-s-en-moque
+    titre: "L'arbre et l'échelle"
+    type: calcul
+    oracle: true
+    types_erreur: [echelle]
+    concept: |
+      Un arbre de décision ne calcule ni distance ni somme pondérée : chaque nœud pose une question « la colonne dépasse-t-elle ce seuil ? ». scikit-learn place chaque seuil au milieu de deux valeurs voisines de la colonne.
+
+      Centrer et réduire, c'est soustraire un nombre puis diviser par un nombre positif. Avant de répondre, demande-toi ce que cette opération fait aux sessions d'une colonne, puis aux questions de l'arbre.
+    consigne: "Un arbre de profondeur 3, appris sur les cinq mesures brutes de la semaine 1, attrape 15 des 181 bots de la semaine 2. On refait le même apprentissage avec un StandardScaler devant l'arbre. Combien de bots de la semaine 2 attrape-t-il alors ?"
+    champs:
+      - id: s2
+        libelle: "Bots attrapés en semaine 2 par l'arbre avec StandardScaler, sur 181"
+        question: prediction
+        saisie: choix
+        type_erreur: echelle
+        entree:
+          configuration:
+            donnees: {jeu: botgen, semaines: [1]}
+            colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+            preparation: [standard]
+            modele: {type: arbre, max_depth: 3, random_state: 0}
+            test: null
+            evaluer_sur: [{nom: s2, jeu: botgen, semaines: [2]}]
+          chemin: autres.s2.bots_attrapes
+          choix:
+            - {id: moins, min: 0, max: 14, libelle: "moins de 15"}
+            - {id: pareil, min: 15, max: 15, libelle: "exactement 15"}
+            - {id: plus, min: 16, max: 181, libelle: "plus de 15"}
+    indices:
+      ML_ECHELLE:
+        - "Ta réponse suppose que l'arbre réagit à l'unité des colonnes comme un modèle à distance."
+        - "Une coupure ne dépend pas de l'unité : changer d'unité déplace le seuil, et les mêmes sessions partent du même côté."
+        - "Si chaque seuil de l'arbre se déplace avec les valeurs, quelle session peut changer de côté ?"
+    solution: {s2: pareil}
+    erreurs_typiques:
+      - nom: "la mise à l'échelle aide aussi l'arbre"
+        reponse: {s2: plus}
+        code: ML_ECHELLE
+        ou: {genre: pipeline, id: s2}
+      - nom: "la mise à l'échelle abîme l'arbre"
+        reponse: {s2: moins}
+        code: ML_ECHELLE
+        ou: {genre: pipeline, id: s2}
+    conclusion: "Les mêmes 15 bots, et pas une seule des 3000 prédictions de la semaine 2 ne change. L'arbre n'a pas besoin de mise à l'échelle ; elle ne lui fait rien de mal non plus, à un arrondi près : dans le livrable de l'épisode, la forêt passe de 0,806 à 0,803 parce que le calcul en virgule flottante fait changer une seule session de côté."
+
+  - id: le-pays-n-est-pas-un-nombre
+    titre: "Le pays n'est pas un nombre"
+    type: selection-features
+    oracle: true
+    types_erreur: [encodage-ordinal]
+    concept: |
+      Un modèle de scikit-learn ne reçoit que des nombres, et `pays` contient des codes comme `FR` ou `SN`. Remplacer chaque pays par un entier, ici son rang dans l'ordre alphabétique des codes, invente un ordre : la logistique croit qu'un pays numéroté 8 est « plus » qu'un pays numéroté 2, et qu'un pays numéroté 5 se trouve entre les deux.
+
+      L'**encodage one-hot** crée à la place une colonne par pays, qui vaut 1 pour ce pays et 0 pour les autres : treize pays, treize colonnes. Chaque pays reçoit alors son propre coefficient, sans ordre entre eux.
+
+      En semaine 1, le pays porte une vraie information : 39,7 % des bots étiquetés venaient de trois pays d'hébergeurs où ne se connecte aucun humain du jeu. L'épisode retire ensuite le pays pour une autre raison, parce qu'un bot le choisit à sa guise ; ici, on apprend à le donner correctement au modèle.
+    consigne: "La logistique reçoit les quatre mesures de comportement et le pays, codé par un entier. Garde le pays, mais donne-le au modèle sans inventer d'ordre, pour au moins 0,91 de F1 en validation croisée."
+    donnees: {jeu: botgen, semaines: [1], test_cache: null}
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris]
+      transformations: [{type: entier, colonne: pays}]
+      preparation: [standard]
+      modele: {type: logistique, C: 1}
+    modifiable: [transformations]
+    palette:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris]
+      transformations:
+        - {type: entier, colonne: pays, libelle: "un entier par pays, dans l'ordre alphabétique des codes"}
+        - {type: one-hot, colonne: pays, libelle: "une colonne de 0 et de 1 par pays"}
+    objectifs:
+      - {id: score, type: score-min, metrique: f1, valeur: 0.91, jeu: vc, libelle: "F1 en validation croisée d'au moins 0,91"}
+    indices:
+      ML_ENCODAGE_ORDINAL:
+        - "Le problème est dans la façon dont la colonne catégorielle entre dans le modèle."
+        - "Un code entier fait croire à la logistique qu'un pays est plus grand qu'un autre, et elle cherche un effet qui monte avec ce numéro."
+        - "Comment représenter une catégorie pour que chaque valeur ait son propre poids, sans ordre entre elles ?"
+      ML_OBJECTIF_NON_ATTEINT:
+        - "Il n'y a plus d'ordre inventé, mais le score est sous l'objectif : le pays n'arrive plus du tout au modèle."
+        - "En semaine 1, le pays porte une information que les quatre mesures n'ont pas."
+        - "Quelle transformation garde le pays sans en faire un nombre ordonné ?"
+    solution:
+      modifications: {transformations: [{type: one-hot, colonne: pays}]}
+    erreurs_typiques:
+      - nom: "entier gardé"
+        reponse: {modifications: {}}
+        code: ML_ENCODAGE_ORDINAL
+        ou: {genre: colonne, groupe: categorielles}
+      - nom: "one-hot ajouté, entier laissé"
+        reponse: {modifications: {transformations: [{type: entier, colonne: pays}, {type: one-hot, colonne: pays}]}}
+        code: ML_ENCODAGE_ORDINAL
+        ou: {groupe: categorielles}
+      - nom: "pays retiré"
+        reponse: {modifications: {transformations: []}}
+        code: ML_OBJECTIF_NON_ATTEINT
+        ou: {genre: metrique, nom: f1}
+    conclusion: "En one-hot, le pays fait monter le F1 de 0,879 à 0,923 : la logistique donne leur propre coefficient aux trois pays d'hébergeurs. Codé par un entier, il ne donnait que 0,901, et ce chiffre dépendait de l'ordre alphabétique des codes : renommer un pays l'aurait changé. Le one-hot est une statistique apprise, la liste des pays, et il appartient au Pipeline comme le scaler."
+
+  - id: un-pays-jamais-vu
+    titre: "Un pays jamais vu"
+    type: deploiement
+    oracle: true
+    types_erreur: [categorie-inconnue]
+    concept: |
+      L'encodeur one-hot apprend la liste des pays du jeu d'apprentissage : treize pays en semaine 1. En production, un utilisateur finit par se connecter depuis un pays absent de cette liste, par exemple le Japon.
+
+      Le réglage `handle_unknown` de `OneHotEncoder` décide de son sort. Par défaut, il vaut `"error"` : la transformation lève une `ValueError` et la requête échoue. Avec `"ignore"`, le pays inconnu devient une ligne de zéros, et le modèle décide sur les autres colonnes.
+
+      Le manifeste montre l'entraînement et le service côte à côte ; le service charge le Pipeline complet, encodeur compris, et reçoit sept requêtes de test, dont une venue du Japon.
+    consigne: "Une des requêtes de test vient du Japon, absent de la semaine 1, et le service la rejette. Règle l'encodeur pour que le service réponde à toutes les requêtes, avec les mêmes prédictions qu'à l'entraînement pour les autres."
+    depart:
+      entrainement: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5", graine: 0}
+      service: {python: "3.12.16", scikit-learn: "1.9.1", numpy: "2.5.5"}
+      artefact: pipeline
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+      transformations: [{type: one-hot, colonne: pays}]
+      preparation: [standard]
+      encodeur: {inconnues: erreur}
+    modifiable: [encodeur.inconnues]
+    requetes:
+      - {rang: 0}
+      - {rang: 1000}
+      - {rang: 2000}
+      - {rang: 2500}
+      - {rang: 613}
+      - {rang: 1312}
+      - {rang: 384, pays: JP, inconnue: true}
+    objectifs:
+      - {id: charge, type: charge-sans-avertissement, libelle: "le Pipeline se charge sans avertissement"}
+      - {id: memes, type: memes-predictions, libelle: "aucune requête en erreur, et les mêmes prédictions qu'à l'entraînement"}
+    indices:
+      ML_CATEGORIE_INCONNUE:
+        - "Les versions et l'artefact ne sont pas en cause : c'est l'encodeur qui rejette une requête."
+        - "Un encodeur ne connaît que les catégories vues à l'apprentissage, et il doit savoir quoi faire d'une catégorie nouvelle."
+        - "Quel réglage de l'encodeur décide du sort d'une valeur qu'il n'a jamais vue ?"
+    solution:
+      modifications: {encodeur: {inconnues: ignorer}}
+    erreurs_typiques:
+      - nom: "encodeur laissé au réglage par défaut"
+        reponse: {modifications: {}}
+        code: ML_CATEGORIE_INCONNUE
+        ou: {genre: pipeline}
+    conclusion: "Avec `handle_unknown=\"ignore\"`, la requête du Japon reçoit une ligne de zéros sur les treize colonnes de pays, et le modèle décide sur les mesures : cette session est un bot, et ses mesures suffisent à le faire bloquer. Les six autres requêtes, deux bots et quatre humains, gardent leur prédiction. Remarque ce que fait ce réglage : un pays inconnu est traité comme « aucun pays connu », si bien que la prédiction peut différer de celle que la session aurait eue avec son vrai pays. Dans le labo, un bot de la semaine 2 venu de Singapour, l'un des trois pays d'hébergeurs, est bloqué avec son pays, mais passe pour un humain quand on le réécrit en JP. Le réglage par défaut, `\"error\"`, aurait transformé chaque pays nouveau en requête refusée."
+
+  - id: construire-une-feature
+    titre: "Construire une feature"
+    type: selection-features
+    oracle: true
+    types_erreur: [colonne-fragile]
+    concept: |
+      Construire une colonne, le **feature engineering**, consiste à transformer une intuition sur le problème en un nombre que le modèle peut lire. Un bon candidat décrit ce que le bot ne change pas facilement, et non ce qu'il peut régler à volonté.
+
+      La semaine 2 apporte des bots plus lents : vitesse de clic humaine, nombre de requêtes humain. L'arbre appris sur les cinq mesures brutes de la semaine 1 n'en attrape presque aucun. Il faut une colonne qui reconnaisse un script, qu'il soit rapide ou lent.
+
+      Un `ratio(a, b)` divise une colonne par une autre et arrondit au millième. `cyclique(heure)` remplace l'heure par deux colonnes, un sinus et un cosinus, pour que 23 h et 0 h soient voisines. L'objectif se juge sur la semaine 2, que l'arbre n'a jamais vue.
+    consigne: "L'arbre de profondeur 3, appris sur les cinq mesures brutes de la semaine 1, fait un F1 de 0,146 sur la semaine 2. Ajoute une colonne construite pour atteindre au moins 0,75 de F1 sur la semaine 2, sans utiliser plus de cinq colonnes du fichier."
+    donnees: {jeu: botgen, semaines: [1], test_cache: null}
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+      transformations: []
+      modele: {type: arbre, max_depth: 3}
+    modifiable: [transformations]
+    palette:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+      transformations:
+        - {type: ratio, a: clics_par_min, b: nb_requetes, libelle: "vitesse de clic par requête"}
+        - {type: ratio, a: intervalle_ecart_type_ms, b: intervalle_moyen_ms, libelle: "écart-type des temps entre requêtes, divisé par leur moyenne"}
+        - {type: ratio, a: intervalle_ecart_type_ms, b: clics_par_min, libelle: "écart-type des temps entre requêtes, divisé par la vitesse de clic"}
+        - {type: cyclique, colonne: heure, libelle: "l'heure de début, en sinus et cosinus"}
+    objectifs:
+      - {id: s2, type: tient-sur, semaine: 2, metrique: f1, valeur: 0.75, libelle: "F1 d'au moins 0,75 sur la semaine 2"}
+      - {id: parcimonie, type: colonnes-max, n: 5, libelle: "au plus cinq colonnes du fichier (une colonne construite à partir des mesures n'en ajoute aucune)"}
+    indices:
+      ML_COLONNE_FRAGILE:
+        - "Les colonnes retenues séparaient les bots de la semaine 1, pas ceux de la semaine 2."
+        - "Les bots de la semaine 2 ont changé de vitesse, pas de nature : une colonne utile décrit ce qu'est un script, quelle que soit sa vitesse."
+        - "Qu'est-ce qui distingue le rythme d'un programme de celui d'un humain, qu'il soit rapide ou lent ?"
+      ML_TROP_DE_COLONNES:
+        - "La colonne construite que tu as ajoutée fait entrer une colonne de plus du fichier."
+        - "Une colonne que l'adversaire choisit à sa guise ne fait pas un détecteur durable, et elle n'est pas gratuite pour le modèle."
+        - "Laquelle de tes transformations n'est pas construite à partir des cinq mesures ?"
+    solution:
+      modifications: {transformations: [{type: ratio, a: intervalle_ecart_type_ms, b: intervalle_moyen_ms}]}
+    erreurs_typiques:
+      - nom: "l'heure en sinus et cosinus"
+        reponse: {modifications: {transformations: [{type: cyclique, colonne: heure}]}}
+        code: ML_COLONNE_FRAGILE
+        ou: {genre: colonne, groupe: retenues}
+      - nom: "un ratio qui dépend encore de la vitesse"
+        reponse: {modifications: {transformations: [{type: ratio, a: clics_par_min, b: nb_requetes}]}}
+        code: ML_COLONNE_FRAGILE
+        ou: {genre: colonne, groupe: retenues}
+      - nom: "rien d'ajouté"
+        reponse: {modifications: {}}
+        code: ML_COLONNE_FRAGILE
+      - nom: "le bon ratio, plus l'heure"
+        reponse: {modifications: {transformations: [{type: ratio, a: intervalle_ecart_type_ms, b: intervalle_moyen_ms}, {type: cyclique, colonne: heure}]}}
+        code: ML_TROP_DE_COLONNES
+    conclusion: "L'écart-type divisé par la moyenne, c'est la `regularite` de l'épisode, le coefficient de variation : petit pour un rythme d'horloge, rapide ou lent, proche de 1 pour un humain. Avec elle, l'arbre passe de 0,146 à 0,812 sur la semaine 2 et attrape 127 des 181 bots. Les 45 bots furtifs restent invisibles : ils rejouent des sessions humaines, et c'est le travail du non-supervisé."

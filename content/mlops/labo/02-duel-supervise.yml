@@ -1,0 +1,346 @@
+# Module L02 du Labo ML (mlops-labo-programme.md, « L02 — Le duel supervisé », épisode M2A).
+# Format : theme/sim/ml/MODULES.md ; moteur : theme/sim/ml/engine.js (ENGINE.md §4).
+# La solution et les erreurs typiques ne sont jamais publiées (build.py les retire).
+#
+# Protocole des exercices de réglage (1 à 3) : le moteur garde 30 % de la semaine 1 comme test
+# caché (stratifié, graine 42, comme le train_test_split de l'épisode) et fait la validation
+# croisée StratifiedKFold(5, shuffle, graine 0) sur les 70 % restants. L'épisode fait sa
+# validation croisée sur toute la semaine 1 : les F1 du labo diffèrent donc de quelques
+# millièmes de ceux de l'épisode, et le concept de l'exercice 1 le dit.
+#
+# Chiffres d'appui relevés par le moteur (F1 apprentissage / validation, validation croisée sur
+# les 70 %), à rejouer par tools/oracle_ml.py :
+#   ex. 1 (clics_par_min, linearite_souris ; épisode : logistique 0,844, forêt 0,923 sur toute
+#         la semaine) : logistique centrée-réduite 0,864 / 0,858 ; arbre sans limite 1,000 /
+#         0,903 ; profondeur 2 : 0,892 / 0,884 ; 3 : 0,925 / 0,898 ; 4 : 0,956 / 0,933 ;
+#         6 : 0,974 / 0,914 ; forêt de 100 arbres : 1,000 / 0,926.
+#         Seuil « au moins 0,91 » : passent l'arbre de profondeur 4 à 6 et la forêt ; échouent la
+#         logistique, l'arbre libre et les arbres de profondeur 2 et 3.
+#   ex. 2 (mêmes colonnes ; épisode : écart entre tirages de 0,128 pour un arbre, 0,005 pour
+#         200). Réglages ouverts : n_estimators et max_depth, comme le programme ;
+#         min_samples_leaf reste à 1 (le rédacteur l'avait ouvert pour un défaut du moteur, corrigé
+#         depuis : le diagnostic ne désigne plus qu'un réglage modifiable). Grille complète de la
+#         palette (24 réglages, vérificateur) : un arbre libre 0,933 / 0,886 (écart 0,048) ; un
+#         arbre de profondeur 4 : 0,921 / 0,898 ; 100 arbres libres 1,000 / 0,926 (écart 0,074) ;
+#         passent 5 arbres de profondeur 2 (0,935 / 0,910) ou 3 (0,947 / 0,920), 25 arbres de
+#         profondeur 3 (0,952 / 0,933, écart 0,019) ou 4 (0,955 / 0,926), 100 arbres de
+#         profondeur 3 (0,950 / 0,933) ou 4 (0,952 / 0,926) : 7 réglages, aucun à un seul arbre.
+#         Échouent : les profondeurs libre, 6 et 8, et 5 arbres de profondeur 4 (sur-apprentissage,
+#         max_depth désigné) ; la profondeur 2 avec 1, 25 ou 100 arbres (score trop bas).
+#         seuils_diagnostic.sous_marge = 0 : un arbre seul de profondeur 4 (apprentissage 0,921)
+#         n'est pas un sous-apprentissage, c'est un vote qui manque ; le moteur rend alors
+#         ML_OBJECTIF_NON_ATTEINT. Sur la grille, ce réglage change trois diagnostics : un arbre de
+#         profondeur 4 (vote manquant), un arbre de profondeur 6 (sur-apprentissage, juste) et 25
+#         arbres de profondeur 2 (arbres trop bridés). Les indices de ML_OBJECTIF_NON_ATTEINT
+#         nomment donc les deux leviers, le vote et la profondeur.
+#   ex. 3 (quatre mesures ; épisode : forêt 0,946, logistique 0,883 avec lbfgs par défaut,
+#         écart 0,063) : forêt de 100 arbres, min_samples_leaf 3 : 0,964 / 0,951 ; logistique
+#         centrée-réduite 0,897 / 0,889 ; logistique sans mise à l'échelle 0,875 / 0,870 ;
+#         logistique en MinMax 0,725 / 0,713 ; arbre (min_samples_leaf 3, hérité de la forêt)
+#         de profondeur 1 : 0,840 / 0,831, 2 : 0,896 / 0,879, 3 : 0,955 / 0,939.
+#         Seuil « au moins 0,88 », soit 0,07 sous la forêt : passent la logistique centrée-réduite
+#         et l'arbre de profondeur 3 ; échouent la logistique sans mise à l'échelle (le moteur
+#         rend ML_ECHELLE) et l'arbre de profondeur 2. Vérifié dans le conteneur, sur les 70 % et
+#         avec les mêmes plis : la logistique sans mise à l'échelle fait 0,8754 / 0,8698 avec
+#         lbfgs par défaut comme serré (tol 1e-10), sans avertissement de convergence (67 à 95
+#         itérations), soit le 0,870 du moteur ; le 0,8644 relevé d'abord portait sur toute la
+#         semaine 1. Le centrage-réduction gagne donc 0,019 de F1 par la pénalité L2, qui freine
+#         plus les grands poids dont ont besoin les colonnes à petite échelle.
+#   ex. 4 : coefficients et ordonnée à l'origine imprimés par le script « pourquoi moi » de
+#         l'épisode (logistique à quatre mesures sur les 70 %) ; session 4810590, gros cliqueur
+#         étiqueté humain, que cette logistique bloque (vérifié dans le conteneur : P = 0,686) ;
+#         valeurs centrées-réduites relevées dans le conteneur (3,407 ; -1,1121 ; -1,0394 ;
+#         0,723), arrondies à deux décimales. Somme 0,783, probabilité 0,686.
+#   ex. 5 : forêt de 200 arbres, min_samples_leaf 3, sur les cinq mesures, apprise sur les 70 %
+#         et jugée sur les 30 % (30 mélanges, graine 0). Relevé dans le conteneur (scikit-learn
+#         1.9.1) : impureté 0,374 / 0,061 / 0,290 / 0,105 / 0,170, permutation 0,233 / 0,013 /
+#         0,124 / 0,071 / 0,001 (clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms,
+#         linearite_souris, nb_requetes). Le moteur rend les mêmes impuretés ; ses permutations
+#         (tirages propres, ENGINE.md écart 3) donnent le même ordre, nb_requetes à 0,000.
+#         nb_requetes remplace la « colonne de bruit ajoutée » du programme : une vraie colonne
+#         du jeu, sans effet en semaine 1, est plus parlante. Elle n'a que 242 valeurs distinctes
+#         (461 à 2648 pour les autres) : l'impureté la surévalue parce qu'elle se calcule sur les
+#         sessions apprises, pas à cause d'un grand nombre de valeurs ; le texte ne dit pas le
+#         contraire.
+id: duel-supervise
+numero: 2
+titre: "Le duel supervisé"
+resume: "Choisir entre une droite et des îlots, faire voter des arbres pour lisser leurs erreurs, retrouver un modèle qui s'explique, refaire l'addition d'un blocage et repérer l'importance qui trompe."
+episode: m2a-supervise
+exercices:
+  - id: droite-ou-ilots
+    titre: "Droite ou îlots"
+    type: reglage
+    oracle: true
+    types_erreur: [forme-de-frontiere, sousapprentissage]
+    concept: |
+      Une régression logistique additionne les colonnes, chacune multipliée par son poids, et répond « bot » quand le total dépasse zéro. Dans le plan des deux colonnes, la frontière entre ses deux réponses est donc toujours une droite. Un arbre de décision pose des questions du genre « la vitesse dépasse-t-elle tant ? » et découpe le plan en rectangles ; une forêt fait voter beaucoup d'arbres.
+
+      Les bots rapides de la semaine 1 occupent un coin du plan : ils cliquent vite **et** en ligne presque droite. Les humains au doigt sont droits mais lents, les gros cliqueurs rapides mais hésitants. Une droite qui coupe ce coin en emporte forcément un morceau de chaque côté.
+
+      Pourquoi tes chiffres ne sont pas ceux de l'épisode [[m2a-supervise]] : le labo met d'abord de côté 30 % des sessions de la semaine 1, les mêmes que le jeu de test de l'épisode. C'est le **test caché** : tu ne le vois jamais ici, il sert à juger ton modèle à la fin. Le score affiché est un F1 de validation croisée, comme dans l'épisode, mais calculé sur les 70 % restants seulement, alors que l'épisode le calculait sur toute la semaine. Moins de sessions, donc des scores un peu différents : la logistique fait ici 0,858 au lieu de 0,844, la forêt 0,926 au lieu de 0,923. Les trois exercices de réglage de ce module suivent cette règle.
+    consigne: "La logistique sur la vitesse de clic et la linéarité de la souris plafonne sous 0,86 de F1. Choisis un modèle, et règle-le s'il le faut, pour atteindre au moins 0,91 de F1 en validation croisée."
+    donnees: {jeu: botgen, semaines: [1]}
+    depart:
+      colonnes: [clics_par_min, linearite_souris]
+      preparation: [standard]
+      modele: {type: logistique}
+    modifiable: [modele.type, modele.max_depth]
+    palette:
+      modeles: [logistique, arbre, foret]
+      hyper: {max_depth: [null, 2, 3, 4, 6, 8]}
+    objectifs:
+      - {id: forme, type: frontiere-forme, forme: non-lineaire, libelle: "un modèle dont la frontière n'est pas forcément une droite"}
+      - {id: vc, type: vc-min, metrique: f1, valeur: 0.91, k: 5, libelle: "F1 moyen d'au moins 0,91 en validation croisée (cinq plis)"}
+    indices:
+      ML_FORME_DE_FRONTIERE:
+        - "Le problème ne vient pas d'un réglage : il vient du modèle lui-même."
+        - "Une régression logistique ne sait tracer qu'une droite, alors que les bots rapides occupent un coin du plan."
+        - "Quel modèle sait découper le plan en morceaux qui contournent un coin ?"
+      ML_OBJECTIF_NON_ATTEINT:
+        - "La forme de ta frontière convient, mais le score de validation reste trop bas."
+        - "Un arbre très profond suit chaque recoin des sessions qu'il apprend, y compris leurs accidents, et se trompe ensuite sur les sessions neuves."
+        - "Comment empêcher ce modèle d'apprendre par cœur, ou de dépendre d'un seul tirage d'exemples ?"
+    solution:
+      modifications: {modele: {type: foret}}
+    erreurs_typiques:
+      - nom: "arbre laissé sans limite"
+        reponse: {modifications: {modele: {type: arbre}}}
+        code: ML_OBJECTIF_NON_ATTEINT
+        objectif: vc
+      - nom: "arbre réduit à deux questions"
+        reponse: {modifications: {modele: {type: arbre, max_depth: 2}}}
+        code: ML_SOUSAPPRENTISSAGE
+        ou: {sens: trop-contraint}
+    conclusion: "Une logistique ne trace qu'une droite ; quand la séparation forme un coin, aucun réglage ne la sauve, il faut changer de modèle. Retiens aussi que l'arbre seul a deux pièges, trop libre ou trop court : c'est l'objet de l'exercice suivant. La question [[sup-frontiere]] apprend à lire la forme d'une frontière."
+
+  - id: un-arbre-cent-arbres
+    titre: "Un arbre, cent arbres"
+    type: reglage
+    oracle: true
+    types_erreur: [surapprentissage]
+    concept: |
+      Comme dans l'épisode [[m2a-supervise]], une forêt aléatoire fait voter des arbres construits chacun sur un tirage différent des sessions d'apprentissage. Un arbre seul dépend beaucoup de son tirage ; la moyenne de beaucoup d'arbres est plus stable, parce que leurs erreurs ne tombent pas aux mêmes endroits.
+
+      Deux chiffres jugent le réglage. Le F1 de validation dit ce que vaut le modèle sur des sessions qu'il n'a pas apprises. L'**écart** entre le F1 d'apprentissage et le F1 de validation dit combien il a appris par cœur : un modèle bien meilleur sur ce qu'il a appris qu'ailleurs a mémorisé du bruit.
+
+      Deux réglages sont ouverts : `n_estimators`, le nombre d'arbres qui votent, et `max_depth`, le nombre maximal de questions posées à la suite par un arbre. Les scores sont calculés comme à l'exercice précédent, sur les 70 % de la semaine 1 qui ne sont pas le test caché.
+    consigne: "Cette forêt d'un seul arbre sans limite apprend par cœur. Règle-la pour un F1 de validation croisée d'au moins 0,91 et un écart d'au plus 0,03 entre apprentissage et validation."
+    donnees: {jeu: botgen, semaines: [1]}
+    depart:
+      colonnes: [clics_par_min, linearite_souris]
+      modele: {type: foret, n_estimators: 1, max_depth: null, min_samples_leaf: 1}
+    modifiable: [modele.n_estimators, modele.max_depth]
+    palette:
+      modeles: [foret]
+      hyper:
+        n_estimators: [1, 5, 25, 100]
+        max_depth: [null, 2, 3, 4, 6, 8]
+    seuils_diagnostic: {sous_marge: 0}
+    objectifs:
+      - {id: vc, type: vc-min, metrique: f1, valeur: 0.91, k: 5, libelle: "F1 moyen d'au moins 0,91 en validation croisée (cinq plis)"}
+      - {id: ecart, type: ecart-max, metrique: f1, valeur: 0.03, libelle: "au plus 0,03 d'écart entre le F1 d'apprentissage et le F1 de validation"}
+    indices:
+      ML_SURAPPRENTISSAGE:
+        - "Le modèle est nettement meilleur sur les sessions qu'il a apprises que sur les autres."
+        - "Un arbre qui peut poser autant de questions qu'il veut finit par isoler chaque session d'apprentissage, bruit compris, et le vote n'y change rien."
+        - "Quel réglage limite ce que chaque arbre peut mémoriser ?"
+      ML_OBJECTIF_NON_ATTEINT:
+        - "L'écart est tenu, mais le score de validation reste trop bas."
+        - "Un arbre seul dépend du tirage de ses exemples, et plusieurs arbres tirés différemment compensent leurs erreurs en votant ; mais des arbres bridés trop court ne suivent plus la forme des données, même en votant."
+        - "Combien d'arbres votent dans ta forêt, et chacun peut-il poser assez de questions ?"
+    solution:
+      modifications: {modele: {n_estimators: 25, max_depth: 3}}
+    erreurs_typiques:
+      - nom: "beaucoup d'arbres, profondeur toujours libre"
+        reponse: {modifications: {modele: {n_estimators: 100}}}
+        code: ML_SURAPPRENTISSAGE
+        ou: {nom: max_depth, sens: trop-libre}
+        objectif: ecart
+      - nom: "un seul arbre, limité en profondeur"
+        reponse: {modifications: {modele: {max_depth: 4}}}
+        code: ML_OBJECTIF_NON_ATTEINT
+        objectif: vc
+    conclusion: "Le vote rend le résultat stable mais n'empêche pas chaque arbre d'apprendre par cœur : il faut les deux, plusieurs arbres et des arbres bornés. Dans l'épisode [[m2a-supervise]], l'écart entre trois tirages tombait de 0,128 pour un arbre à 0,005 pour deux cents ; la question [[sup-foret]] explique pourquoi leurs erreurs s'effacent."
+
+  - id: explique-toi
+    titre: "Explique-toi"
+    type: reglage
+    oracle: true
+    types_erreur: [sousapprentissage, echelle]
+    concept: |
+      Bot Hunter bloque désormais les comptes lui-même, et chaque personne bloquée a droit à une raison. La forêt ne peut pas en donner : sa décision est une moyenne de cent parcours dans cent arbres différents. Il faut un modèle **explicable**, c'est-à-dire qu'un humain peut lire de bout en bout.
+
+      Deux modèles le sont. La régression logistique, dont chaque décision est une addition colonne par colonne. Et un arbre court, d'au plus trois questions à la suite, qui se lit comme trois `if` imbriqués. Le prix à payer est un peu de F1 : dans l'épisode [[m2a-supervise]], la logistique perdait 0,063 sur la forêt. Ici, comme dans tout le module, les scores portent sur les 70 % qui ne sont pas le test caché : la forêt y fait 0,951, contre 0,946 dans l'épisode.
+
+      La logistique additionne des colonnes qui n'ont pas la même unité : des millisecondes par milliers et une linéarité entre 0 et 1. La préparation `standard` centre et réduit chaque colonne, c'est-à-dire qu'elle remplace chaque valeur par son écart à la moyenne, compté en écarts-types, comme le `StandardScaler` de l'épisode.
+    consigne: "Remplace la forêt, qui fait 0,951 de F1, par un modèle explicable : la logistique ou un arbre d'au plus trois niveaux. Il doit garder au moins 0,88 de F1 en validation croisée, soit environ 0,07 de moins que la forêt."
+    donnees: {jeu: botgen, semaines: [1]}
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris]
+      preparation: []
+      modele: {type: foret, n_estimators: 100, min_samples_leaf: 3}
+    modifiable: [modele.type, modele.max_depth, preparation]
+    palette:
+      modeles: [logistique, arbre, foret]
+      hyper: {max_depth: [null, 1, 2, 3, 4, 6]}
+      preparations: [[], [standard]]
+    objectifs:
+      - {id: lisible, type: explicable, profondeur_max: 3, libelle: "un modèle explicable : la logistique, ou un arbre d'au plus trois niveaux"}
+      - {id: vc, type: vc-min, metrique: f1, valeur: 0.88, k: 5, libelle: "F1 moyen d'au moins 0,88 en validation croisée (cinq plis)"}
+    indices:
+      ML_NON_EXPLICABLE:
+        - "Le modèle retenu ne peut pas justifier un blocage."
+        - "Une forêt ou un arbre profond décide par des centaines de questions que personne ne relit."
+        - "Quels modèles peux-tu lire en entier, et quelle limite faut-il donner à un arbre pour qu'il reste lisible ?"
+      ML_ECHELLE:
+        - "Le problème n'est pas le modèle choisi, c'est la façon dont il reçoit les colonnes."
+        - "Pour peser autant qu'une colonne qui se compte en milliers de millisecondes, une colonne comprise entre 0 et 1 a besoin d'un poids des milliers de fois plus grand, et la logistique freine les grands poids pour ne pas apprendre par cœur."
+        - "Que faut-il faire aux colonnes avant de les additionner, pour qu'elles partent sur la même échelle ?"
+      ML_SOUSAPPRENTISSAGE:
+        - "Le modèle est médiocre même sur les sessions qu'il a apprises."
+        - "Un arbre qui ne pose qu'une ou deux questions ne peut pas suivre la forme des données."
+        - "Jusqu'où peux-tu lui rendre de la liberté sans qu'il cesse d'être lisible ?"
+    solution:
+      modifications: {modele: {type: logistique}, preparation: [standard]}
+    erreurs_typiques:
+      - nom: "logistique sans mise à l'échelle"
+        reponse: {modifications: {modele: {type: logistique}}}
+        code: ML_ECHELLE
+        ou: {phase: preparation}
+        objectif: vc
+      - nom: "arbre trop profond pour être lu"
+        reponse: {modifications: {modele: {type: arbre, max_depth: 6}}}
+        code: ML_NON_EXPLICABLE
+        objectif: lisible
+      - nom: "arbre réduit à une question"
+        reponse: {modifications: {modele: {type: arbre, max_depth: 1}}}
+        code: ML_SOUSAPPRENTISSAGE
+        ou: {sens: trop-contraint}
+    conclusion: "Un modèle explicable coûte quelques centièmes de F1, et ce prix achète une raison pour chaque blocage. La logistique exige des colonnes centrées-réduites ; l'arbre de trois niveaux, lui, s'en passe et fait même mieux ici. Dans les deux cas, chaque blocage s'écrit en une phrase. La question [[sup-interpretabilite]] fait de ce choix une méthode."
+
+  - id: la-somme-de-paul
+    titre: "La somme de Paul"
+    type: calcul
+    oracle: true
+    types_erreur: [calcul-metrique]
+    concept: |
+      Le compte de Paul a été bloqué par la régression logistique à quatre mesures, celle que l'épisode [[m2a-supervise]] a entraînée sur 70 % de la semaine 1. Sa session porte le numéro 4810590 : c'est celle d'un gros cliqueur humain, à 60,3 clics par minute. Tu l'as croisée dans l'épisode, parmi les six sessions où la logistique et la forêt se contredisent.
+
+      La logistique calcule un score : son point de départ, l'ordonnée à l'origine, plus chaque poids multiplié par la valeur centrée-réduite de sa colonne. Une valeur centrée-réduite de 3,41 veut dire 3,41 écarts-types au-dessus de la moyenne. La probabilité d'être un bot est la sigmoïde du score, p = 1 / (1 + e^(−score)), avec e environ égal à 2,718. La session est bloquée quand cette probabilité dépasse 0,5.
+
+      Les poids et le point de départ sont ceux qu'imprime le script « pourquoi moi » de l'épisode ; les valeurs de Paul sont arrondies à deux décimales.
+    consigne: "Refais l'addition qui a bloqué le compte de Paul : le score, la probabilité à trois décimales, la décision, puis la colonne qui a le plus poussé vers « bot ». C'est la réponse que le support doit pouvoir lui donner."
+    champs:
+      - id: score
+        libelle: "Score de la session (point de départ compris)"
+        question: somme-ponderee
+        entree:
+          intercept: -7.263
+          coefficients: {clics_par_min: 1.653, intervalle_moyen_ms: -0.309, intervalle_ecart_type_ms: -0.932, linearite_souris: 1.523}
+          session: {clics_par_min: 3.41, intervalle_moyen_ms: -1.11, intervalle_ecart_type_ms: -1.04, linearite_souris: 0.72}
+        indices:
+          - "Le score n'est pas encore juste : un des morceaux de l'addition manque ou a le mauvais signe."
+          - "Le score vaut le point de départ plus, pour chaque colonne, le poids multiplié par la valeur centrée-réduite ; deux nombres négatifs multipliés donnent un nombre positif."
+          - "As-tu bien quatre produits et le point de départ dans ton total ?"
+      - id: proba
+        libelle: "Probabilité d'être un bot, à trois décimales"
+        question: sigmoide
+        affiche_entree: false
+        entree:
+          intercept: -7.263
+          coefficients: {clics_par_min: 1.653, intervalle_moyen_ms: -0.309, intervalle_ecart_type_ms: -0.932, linearite_souris: 1.523}
+          session: {clics_par_min: 3.41, intervalle_moyen_ms: -1.11, intervalle_ecart_type_ms: -1.04, linearite_souris: 0.72}
+        indices:
+          - "La probabilité ne correspond pas au score."
+          - "La sigmoïde ramène le score entre 0 et 1 : un score nul donne 0,5, un score positif donne plus de 0,5."
+          - "As-tu bien calculé l'exponentielle de l'opposé du score, avant d'ajouter 1 et de prendre l'inverse ?"
+      - id: decision
+        libelle: "La logistique bloque-t-elle cette session ?"
+        question: libre
+        saisie: ouinon
+        indices:
+          - "La décision ne suit pas la probabilité que tu as calculée."
+          - "La logistique répond « bot » dès que la probabilité dépasse 0,5, c'est-à-dire dès que le score dépasse zéro."
+          - "Ton score est-il au-dessus ou au-dessous de zéro ?"
+      - id: colonne
+        libelle: "Quelle colonne a le plus poussé vers « bot » ?"
+        question: libre
+        saisie: choix
+        choix:
+          - {id: c1, libelle: "clics_par_min"}
+          - {id: c2, libelle: "intervalle_moyen_ms"}
+          - {id: c3, libelle: "intervalle_ecart_type_ms"}
+          - {id: c4, libelle: "linearite_souris"}
+        indices:
+          - "Ce n'est pas la colonne qui a ajouté le plus au score."
+          - "Ce qui compte n'est ni le poids seul ni la valeur seule, mais leur produit, avec son signe."
+          - "Parmi tes quatre produits, lequel est le plus grand nombre positif ?"
+    indices:
+      ML_CALCUL_METRIQUE:
+        - "Un des quatre produits manque dans ce calcul."
+        - "Chaque colonne compte, même celles dont le poids est négatif : multiplié par une valeur négative, il pousse vers « bot »."
+        - "Refais la liste des quatre produits, avec leur signe, avant de les ajouter au point de départ."
+    solution: {score: "0,78", proba: "0,686", decision: "oui", colonne: c1}
+    erreurs_typiques:
+      - nom: "terme de l'écart-type des intervalles oublié"
+        reponse: {score: "-0,19", proba: "0,453", decision: "non", colonne: c1}
+        code: ML_CALCUL_METRIQUE
+        ou: {genre: colonne, nom: intervalle_ecart_type_ms}
+      - nom: "point de départ oublié"
+        reponse: {score: "8,05", proba: "1", decision: "oui", colonne: c1}
+        code: ML_CALCUL_METRIQUE
+        ou: {id: score}
+      - nom: "la trajectoire droite, signal de bot le plus parlant, prise pour la plus grande poussée"
+        reponse: {score: "0,78", proba: "0,686", decision: "oui", colonne: c4}
+        code: ML_CALCUL_METRIQUE
+    conclusion: "Le support peut répondre à Paul : sa vitesse de clic, à plus de trois écarts-types au-dessus de la moyenne, a ajouté 5,64 au score à elle seule. La trajectoire droite et les intervalles courts et réguliers ont ajouté le reste, assez pour dépasser le point de départ de −7,26. C'est exactement ce que la forêt ne savait pas dire."
+
+  - id: qui-compte
+    titre: "Qui compte ?"
+    type: calcul
+    oracle: true
+    types_erreur: [metrique-inadaptee]
+    concept: |
+      La forêt de l'épisode [[m2a-supervise]] reçoit ici une cinquième colonne, `nb_requetes`, le nombre de requêtes de la session. Elle est apprise sur 70 % de la semaine 1 et jugée sur les 30 % restants.
+
+      Deux mesures disent quelles colonnes comptent. L'importance par **impureté** se calcule pendant l'apprentissage : elle additionne, pour chaque colonne, ce que ses coupures ont purifié dans tous les arbres. L'importance par permutation se calcule sur le test : elle mélange les valeurs d'une colonne et mesure le F1 perdu, ici en moyenne sur trente mélanges. Les deux chiffres de chaque colonne, relevés dans le conteneur du labo, sont dans les choix ci-dessous.
+    consigne: "Une colonne paraît importante pour l'impureté alors que la mélanger ne coûte presque rien sur le test. Désigne-la, puis dis quelle mesure tu cites à un collègue qui demande ce que regarde la forêt."
+    champs:
+      - id: surevaluee
+        libelle: "La colonne que l'impureté surévalue"
+        question: libre
+        saisie: choix
+        type_erreur: metrique-inadaptee
+        choix:
+          - {id: c1, libelle: "clics_par_min : impureté 0,374, permutation 0,233"}
+          - {id: c2, libelle: "intervalle_moyen_ms : impureté 0,061, permutation 0,013"}
+          - {id: c3, libelle: "intervalle_ecart_type_ms : impureté 0,290, permutation 0,124"}
+          - {id: c4, libelle: "linearite_souris : impureté 0,105, permutation 0,071"}
+          - {id: c5, libelle: "nb_requetes : impureté 0,170, permutation 0,001"}
+        indices:
+          - "Compare, colonne par colonne, le rang que lui donne chaque mesure."
+          - "L'impureté se calcule sur les sessions apprises : des arbres profonds se servent de n'importe quelle colonne pour finir de trier leurs dernières sessions, même quand cette coupure n'aide en rien sur des sessions neuves."
+          - "Quelle colonne a une impureté honorable, alors que la mélanger ne fait perdre presque aucun point de F1 sur le test ?"
+      - id: citer
+        libelle: "La mesure à citer"
+        question: libre
+        saisie: choix
+        type_erreur: metrique-inadaptee
+        choix:
+          - {id: m1, libelle: "l'importance par impureté"}
+          - {id: m2, libelle: "l'importance par permutation"}
+        indices:
+          - "Cette mesure reste flatteuse pour une colonne qui n'aide pas à prédire."
+          - "Une mesure calculée pendant l'apprentissage juge ce que le modèle a appris, pas ce qu'il sait faire sur des sessions neuves."
+          - "Laquelle des deux mesures regarde seulement les réponses du modèle sur le test ?"
+    solution: {surevaluee: c5, citer: m2}
+    erreurs_typiques:
+      - nom: "la plus forte impureté prise pour la surévaluée"
+        reponse: {surevaluee: c1, citer: m2}
+        code: ML_METRIQUE_INADAPTEE
+        ou: {genre: metrique, id: surevaluee}
+      - nom: "l'impureté citée"
+        reponse: {surevaluee: c5, citer: m1}
+        code: ML_METRIQUE_INADAPTEE
+    conclusion: "L'impureté place le nombre de requêtes devant la linéarité de la souris ; la permutation montre qu'en semaine 1, la forêt n'en tire rien sur des sessions neuves. Cite la permutation, et garde les coefficients de la logistique pour le sens dans lequel chaque colonne pousse. La question [[sup-importance]] reprend les deux mesures."

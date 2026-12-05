@@ -1,5 +1,5 @@
 # sysbank : contrôle du contenu, construction du site, tests du simulateur, laboratoire.
-.PHONY: check build links serve test-sim check-labo oracle test-linsim check-labo-linux oracle-linux lab-up lab-down lab-linux-up lab-linux-down
+.PHONY: check build links serve test-sim check-labo oracle test-linsim check-labo-linux oracle-linux test-mlsim check-labo-ml oracle-ml lab-up lab-down lab-linux-up lab-linux-down
 
 # Contrôle le format de tous les domaines (questions, chaînes, modules de labo) sans rien écrire.
 check:
@@ -45,6 +45,22 @@ test-linsim:
 # theme/sim/linux/. Sort en erreur tant que le moteur Linux n'est pas installé.
 check-labo-linux:
 	node tools/check_labo.mjs --domaine linux
+
+# Tests du moteur ML (theme/sim/ml/engine.js), sous Node.
+# --test : lance le testeur intégré de Node sur les fichiers du dossier.
+test-mlsim:
+	node --test tests/mlsim/
+
+# Rejoue les calculs du moteur ML avec scikit-learn 1.9.1 et SciPy dans un conteneur jetable du
+# labo (lab/mlops/x.sh, --rm, réseau coupé) et compare ; écrit verification/oracle-mlops.json.
+oracle-ml:
+	python3 tools/oracle_ml.py
+
+# Contrôle les modules du Labo ML (content/mlops/labo/*.yml) avec le moteur ML, mêmes règles
+# que check-labo. --domaine mlops : lit content/mlops/labo et charge theme/sim/ml/. Sort en
+# erreur (code 2) tant que le moteur ML n'est pas installé.
+check-labo-ml:
+	node tools/check_labo.mjs --domaine mlops
 
 # Rejoue les scénarios du simulateur Linux dans la VM de labo (lab/linux, ou un clone
 # jetable) et compare au moteur ; écrit verification/oracle-linux.json.

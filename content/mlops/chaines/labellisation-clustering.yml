@@ -1,0 +1,209 @@
+id: labellisation-clustering
+titre: "Le groupe suspect devient une étiquette : clustering et boucle de labellisation"
+resume: "En semaine 2, 45 bots furtifs rejouent une session humaine enregistrée : chacune de leurs mesures est humaine, et la forêt entraînée sur la semaine 1 n'en attrape aucun. Sans aucune étiquette, DBSCAN cherche les zones où les sessions sont serrées et isole exactement ces 45 sessions, presque identiques entre elles. Un humain lit le portrait du groupe, l'étiquette, et la forêt réentraînée reconnaît les furtifs qu'elle n'a jamais vus. La chaîne suit le scénario 03-non-supervise.py et montre où la boucle peut tromper : une échelle oubliée, un rayon trop grand, un groupe impur, une mesure sur ses propres étiquettes."
+verifie: "2026-12-05 dans le conteneur du labo sysbank-mlops:2026-12-05 (Python 3.12.16, scikit-learn 1.9.1) : scénario 03-non-supervise.py relancé ; DBSCAN sans mise à l'échelle, balayage de eps, composition des groupes et mesure sur les furtifs étiquetés relevés par les commandes des pannes ; scikit-learn, Clustering, sections K-means et DBSCAN ; Ester et al., KDD-96."
+colonnes:
+  - {id: trafic, titre: "Trafic", sous_titre: "la semaine 2, sans étiquette"}
+  - {id: preparation, titre: "Préparation", sous_titre: "rendre les distances comparables"}
+  - {id: clustering, titre: "Clustering", sous_titre: "chercher des groupes sans réponse"}
+  - {id: enquete, titre: "Enquête", sous_titre: "un humain regarde le groupe"}
+  - {id: etiquettes, titre: "Étiquettes", sous_titre: "le groupe devient une réponse"}
+  - {id: reentrainement, titre: "Réentraînement", sous_titre: "apprendre, puis mesurer honnêtement"}
+noeuds:
+  - id: semaine2
+    col: trafic
+    type: objet
+    titre: "Semaine 2, sans la colonne est_bot"
+    sous: "3000 sessions de production"
+    lignes:
+      - {k: "dedans", v: "45 bots furtifs, que personne n'a encore repérés"}
+      - {k: "furtif", v: "rejoue une session humaine enregistrée, avec 1 % de bruit"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; print(json.load(open('content/mlops/donnees/schema.json'))['profils']['bot_furtif'])\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "lance la commande dans un conteneur jetable du labo, dépôt monté sous /labo, sans réseau ; « -- » sépare les options de x.sh de la commande"}
+      - {o: "['profils']['bot_furtif']", d: "la description du profil furtif dans schema.json : « mesures humaines, presque identiques entre elles »"}
+  - id: mesures
+    col: preparation
+    type: objet
+    titre: "Cinq mesures numériques"
+    sous: "des échelles très différentes"
+    lignes:
+      - {k: "linéarité", v: "de 0 à 1"}
+      - {k: "intervalle", v: "des centaines à des dizaines de milliers de millisecondes"}
+    voir: "lab/mlops/x.sh -- python -c \"import sys; sys.path.insert(0, 'lab/mlops/scenarios'); from commun import charge, NUMERIQUES; print(charge(2)[NUMERIQUES].describe().loc[['min', 'max']].to_string())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "NUMERIQUES", d: "la liste des cinq mesures, définie dans lab/mlops/scenarios/commun.py"}
+      - {o: ".describe().loc[['min', 'max']]", d: "la plus petite et la plus grande valeur de chaque mesure"}
+  - id: scaler
+    col: preparation
+    type: geste
+    titre: "StandardScaler"
+    sous: "centrer et réduire chaque colonne"
+    lignes:
+      - {k: "centrer", v: "soustraire la moyenne de la colonne"}
+      - {k: "réduire", v: "diviser par son écart-type"}
+      - {k: "effet", v: "chaque mesure compte autant dans une distance"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/03-non-supervise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "raccourci de « x.sh -- python » : lance le script dans un conteneur jetable du labo"}
+      - {o: "03-non-supervise.py", d: "ligne « variables : clics_par_min, … centrées réduites (StandardScaler) »"}
+  - id: kmeans
+    col: clustering
+    type: acteur
+    titre: "k-means, k = 3, 5, 8"
+    sous: "coupe tout l'espace en k groupes"
+    lignes:
+      - {k: "principe", v: "chaque session rejoint le centre le plus proche"}
+      - {k: "furtifs", v: "noyés dans des groupes de 1981, 1273 et 981 sessions"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/03-non-supervise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "03-non-supervise.py", d: "section « k-means sur les mêmes données : le groupe ressort-il ? »"}
+  - id: dbscan
+    col: clustering
+    type: acteur
+    titre: "DBSCAN, eps 0,15, min_samples 10"
+    sous: "cherche les zones denses"
+    lignes:
+      - {k: "eps", v: "rayon du voisinage, dans l'unité des données centrées réduites"}
+      - {k: "min_samples", v: "voisins qu'il faut dans ce rayon pour être « dense »"}
+      - {k: "bruit", v: "une session sans voisinage dense n'appartient à aucun groupe"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/03-non-supervise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "03-non-supervise.py", d: "section « Non supervisé : DBSCAN sur la semaine 2, sans étiquette »"}
+  - id: groupe
+    col: clustering
+    type: objet
+    titre: "Groupe 0 : 45 sessions"
+    sous: "les 2955 autres sont du bruit"
+    lignes:
+      - {k: "vérité simulée", v: "exactement les 45 furtifs, aucun humain"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/03-non-supervise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "03-non-supervise.py", d: "« bruit (points isolés) 2955 sessions », « groupe 0 45 sessions », puis la composition par profil, révélée après l'enquête"}
+  - id: portrait
+    col: enquete
+    type: objet
+    titre: "Portrait du groupe"
+    sous: "ce qu'un humain lit sans connaître la réponse"
+    lignes:
+      - {k: "clics_par_min", v: "écart-type 0,12, contre 10,54 pour le reste"}
+      - {k: "contexte", v: "tous FR, tous entre 2 h et 4 h"}
+      - {k: "lecture", v: "45 humains différents ne se ressemblent pas à ce point"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/03-non-supervise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "03-non-supervise.py", d: "section « Le groupe dense : à quoi ressemble-t-il ? » : moyenne et écart-type du groupe et du reste, heures et pays"}
+  - id: foret-s1
+    col: enquete
+    type: acteur
+    titre: "Forêt de la semaine 1"
+    sous: "le modèle supervisé en place"
+    lignes:
+      - {k: "groupe 0", v: "0 session classée bot sur 45"}
+      - {k: "raison", v: "chaque mesure d'un furtif ressemble à celle d'un humain"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/03-non-supervise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "03-non-supervise.py", d: "première section, « bot_furtif 0.0 % classées bot (45 sessions) », et ligne « le supervisé en classe bot : 0 sur 45 »"}
+  - id: etiquetage
+    col: etiquettes
+    type: geste
+    titre: "Étiquetage du groupe"
+    sous: "les 22 premières sessions, dans l'ordre d'arrivée"
+    lignes:
+      - {k: "est_bot", v: "mis à 1 pour ces 22 sessions"}
+      - {k: "les 23 autres", v: "gardées de côté pour juger"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/03-non-supervise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "03-non-supervise.py", d: "section « Boucle de labellisation » : « 22 furtifs étiquetés ajoutés à la semaine 1 »"}
+  - id: apprentissage
+    col: etiquettes
+    type: objet
+    titre: "Apprentissage augmenté"
+    sous: "semaine 1 + 22 furtifs étiquetés"
+    lignes:
+      - {k: "taille", v: "3022 sessions"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/03-non-supervise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "03-non-supervise.py", d: "section « Boucle de labellisation »"}
+  - id: reentrainee
+    col: reentrainement
+    type: acteur
+    titre: "Forêt réentraînée"
+    sous: "200 arbres, cinq mesures"
+    lignes:
+      - {k: "a vu", v: "22 exemples de furtifs"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/03-non-supervise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "03-non-supervise.py", d: "section « Boucle de labellisation », ligne « 5 mesures (avec nb_requetes) »"}
+  - id: mesure
+    col: reentrainement
+    type: objet
+    titre: "Mesure sur les 23 furtifs neufs"
+    sous: "des sessions que l'étiquetage n'a pas touchées"
+    lignes:
+      - {k: "5 mesures", v: "22 sur 23 attrapés, 0 humain de la semaine 2 classé bot"}
+      - {k: "4 mesures", v: "21 sur 23, mais 15 humains classés bot"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/03-non-supervise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "03-non-supervise.py", d: "les deux dernières lignes : « furtifs neufs attrapés : 21 sur 23 ; humains de la semaine 2 classés bot : 15 », puis « 22 sur 23 ; … 0 »"}
+liens:
+  - {de: semaine2, a: mesures, type: envoie, etape: 1, label: "cinq colonnes numériques", recit: "On ne garde de la semaine 2 que les cinq mesures numériques, sans aucune étiquette."}
+  - {de: scaler, a: mesures, type: lit, etape: 2, label: "moyenne et écart-type de chaque colonne", recit: "Le StandardScaler calcule la moyenne et l'écart-type de chaque mesure, puis centre et réduit : une linéarité et un intervalle en millisecondes pèsent alors autant dans une distance."}
+  - {de: scaler, a: kmeans, type: envoie, etape: 3, label: "données centrées réduites", recit: "k-means reçoit ces données et coupe l'espace en k groupes autour de centres ; il range chaque session quelque part. Quel que soit k, les 45 furtifs tombent dans un grand groupe de 981 à 1981 sessions : k-means doit ranger chaque session dans l'un de ses k groupes, et une poignée de sessions serrées ne pèse presque rien quand il place ses centres."}
+  - {de: scaler, a: dbscan, type: envoie, etape: 4, label: "données centrées réduites", recit: "DBSCAN reçoit les mêmes données. Il compte, pour chaque session, ses voisines à moins de 0,15 ; il en faut 10 pour être dans une zone dense."}
+  - {de: dbscan, a: groupe, type: cree, etape: 5, label: "1 groupe de 45, 2955 en bruit", recit: "Un seul groupe dense apparaît : 45 sessions. Tout le reste est du bruit, des sessions trop dispersées pour former un groupe."}
+  - {de: groupe, a: portrait, type: cree, etape: 6, label: "moyennes et écarts-types du groupe", recit: "On décrit le groupe : ses mesures ne varient presque pas, toutes ses sessions viennent de France entre 2 h et 4 h. Des humains différents ne se ressemblent pas autant."}
+  - {de: foret-s1, a: groupe, type: lit, etape: 7, label: "0 sur 45 classés bot", recit: "La forêt en place, entraînée sur la semaine 1, classe les 45 sessions humaines. Le supervisé ne voit que ce qu'on lui a montré."}
+  - {de: portrait, a: etiquetage, type: declenche, etape: 8, label: "groupe jugé suspect", recit: "Le portrait convainc l'enquêteur : il étiquette bot la première moitié du groupe, 22 sessions, et garde les 23 autres pour juger plus tard."}
+  - {de: etiquetage, a: apprentissage, type: cree, etape: 9, label: "22 lignes est_bot = 1", recit: "Ces 22 sessions rejoignent la semaine 1 avec l'étiquette bot."}
+  - {de: apprentissage, a: reentrainee, type: envoie, etape: 10, label: "3022 sessions", recit: "La forêt est réentraînée sur ce jeu augmenté."}
+  - {de: reentrainee, a: mesure, type: cree, etape: 11, label: "22 furtifs neufs sur 23", recit: "On la juge sur les 23 furtifs que l'étiquetage n'a pas touchés : elle en attrape 22 avec les cinq mesures, sans classer bot un seul humain de la semaine 2."}
+pannes:
+  - id: sans-mise-echelle
+    titre: "DBSCAN sans mise à l'échelle"
+    casse: ["noeud:scaler"]
+    aval: ["noeud:groupe", "noeud:portrait", "noeud:etiquetage", "noeud:apprentissage", "noeud:reentrainee", "noeud:mesure", "lien:dbscan>groupe", "lien:groupe>portrait", "lien:foret-s1>groupe", "lien:portrait>etiquetage", "lien:etiquetage>apprentissage", "lien:apprentissage>reentrainee", "lien:reentrainee>mesure"]
+    symptome: "Sur les mesures brutes, le même réglage ne trouve rien : « sans StandardScaler, eps = 0.15 : [(-1, 3000)] », toutes les sessions en bruit. Avec un rayon agrandi à 200, le plus gros groupe compte 1105 sessions."
+    diagnostic: "lab/mlops/x.sh -- python -c \"\nimport sys, collections; sys.path.insert(0, 'lab/mlops/scenarios')\nfrom commun import charge, NUMERIQUES\nfrom sklearn.cluster import DBSCAN\nX = charge(2)[NUMERIQUES]\nfor eps in (0.15, 200):\n    c = collections.Counter(DBSCAN(eps=eps, min_samples=10).fit(X).labels_)\n    print('sans StandardScaler, eps =', eps, ':', [(int(k), n) for k, n in c.most_common(3)])\n\""
+    diagnostic_options:
+      - {o: "charge(2)[NUMERIQUES]", d: "les cinq mesures brutes de la semaine 2, sans mise à l'échelle"}
+      - {o: "collections.Counter(…).most_common(3)", d: "les trois étiquettes de groupe les plus fréquentes et leur taille ; -1 désigne le bruit"}
+    explication: "Une distance additionne des écarts de toutes les colonnes. Sans mise à l'échelle, un écart d'une seconde sur l'intervalle pèse 1000, un écart maximal sur la linéarité pèse 1 : la distance ne voit plus que l'intervalle. Un rayon de 0,15 milliseconde n'englobe personne ; un rayon de 200 regroupe des sessions qui ont seulement des intervalles voisins, et les furtifs se perdent dans un groupe de 1105. Centrer et réduire chaque colonne rend leurs écarts comparables."
+  - id: eps-trop-grand
+    titre: "Un rayon trop grand fond tout dans un seul groupe"
+    casse: ["lien:dbscan>groupe"]
+    aval: ["noeud:groupe", "noeud:portrait", "noeud:etiquetage", "noeud:apprentissage", "noeud:reentrainee", "noeud:mesure", "lien:groupe>portrait", "lien:foret-s1>groupe", "lien:portrait>etiquetage", "lien:etiquetage>apprentissage", "lien:apprentissage>reentrainee", "lien:reentrainee>mesure"]
+    symptome: "Les groupes changent du tout au tout avec eps : « eps = 0.15 : bruit 2955 ; groupes 1 ; les plus gros [45] », « eps = 0.5 : bruit 857 ; groupes 3 ; les plus gros [1183, 871, 89] », « eps = 1.0 : bruit 131 ; groupes 1 ; les plus gros [2869] »."
+    diagnostic: "lab/mlops/x.sh -- python -c \"\nimport sys, collections; sys.path.insert(0, 'lab/mlops/scenarios')\nfrom commun import charge, NUMERIQUES\nfrom sklearn.cluster import DBSCAN\nfrom sklearn.preprocessing import StandardScaler\nZ = StandardScaler().fit_transform(charge(2)[NUMERIQUES])\nfor eps in (0.15, 0.3, 0.5, 1.0):\n    c = collections.Counter(DBSCAN(eps=eps, min_samples=10).fit(Z).labels_)\n    print('eps =', eps, ': bruit', c.pop(-1, 0), '; groupes', len(c), '; les plus gros', sorted(c.values(), reverse=True)[:3])\n\""
+    diagnostic_options:
+      - {o: "StandardScaler().fit_transform", d: "centre et réduit les cinq mesures, comme le scénario"}
+      - {o: "for eps in (0.15, 0.3, 0.5, 1.0)", d: "relance DBSCAN avec quatre rayons et compte le bruit, les groupes et la taille des plus gros"}
+    explication: "eps fixe ce que « proche » veut dire. Trop petit, tout est du bruit ; trop grand, les zones denses se touchent et fusionnent : à 0,5, les 45 furtifs sont dans un groupe de 1183 sessions avec 1136 humains « bureau », à 1,0 il ne reste qu'un groupe. Aucune valeur n'est bonne par principe : on balaie plusieurs rayons et l'on regarde ce que chaque groupe contient. Le résultat très propre du scénario tient en partie à son rayon étroit."
+  - id: etiquetage-aveugle
+    titre: "Un groupe impur étiqueté d'un bloc"
+    casse: ["lien:portrait>etiquetage"]
+    aval: []
+    symptome: "Avec eps = 0,3, le groupe qui contient les furtifs compte 51 sessions : « {'bot_furtif': 45, 'bureau': 6} ». L'étiqueter d'un bloc écrit 6 fausses étiquettes bot sur des humains."
+    diagnostic: "lab/mlops/x.sh -- python -c \"\nimport sys, pandas as pd; sys.path.insert(0, 'lab/mlops/scenarios')\nfrom commun import charge, NUMERIQUES\nfrom sklearn.cluster import DBSCAN\nfrom sklearn.preprocessing import StandardScaler\ns2 = charge(2); Z = StandardScaler().fit_transform(s2[NUMERIQUES])\nfor eps in (0.15, 0.3):\n    t = pd.crosstab(DBSCAN(eps=eps, min_samples=10).fit(Z).labels_, s2.profil)\n    print('eps =', eps, ': groupe des furtifs', t.loc[t.bot_furtif.idxmax()][lambda v: v > 0].to_dict())\n\""
+    diagnostic_options:
+      - {o: "pd.crosstab(…, s2.profil)", d: "croise chaque groupe avec le profil, la vérité que seul un jeu simulé possède"}
+      - {o: "t.bot_furtif.idxmax()", d: "le groupe qui contient le plus de furtifs, dont on affiche la composition"}
+    explication: "Un groupe de clustering réunit des sessions proches, pas des sessions de même nature : quelques humains peuvent s'y trouver. En production, la colonne profil n'existe pas ; la défense est d'examiner un échantillon de sessions du groupe, une par une, avant d'étiqueter, et d'écarter celles qui ne collent pas au portrait. Une fausse étiquette bot apprend au modèle à bloquer de vrais utilisateurs."
+  - id: mesure-sur-etiquetes
+    titre: "Mesurer le modèle sur les sessions qu'on lui a données"
+    casse: ["lien:reentrainee>mesure"]
+    symptome: "Jugée sur les furtifs qu'elle a appris, la forêt réentraînée fait un sans-faute : « furtifs examinés et étiquetés, classés bot : 22 sur 22 ». Sur les furtifs neufs : « 22 sur 23 »."
+    diagnostic: "lab/mlops/x.sh -- python -c \"\nimport sys, numpy as np, pandas as pd; sys.path.insert(0, 'lab/mlops/scenarios')\nfrom commun import charge, NUMERIQUES\nfrom sklearn.cluster import DBSCAN\nfrom sklearn.ensemble import RandomForestClassifier\nfrom sklearn.preprocessing import StandardScaler\ns1, s2 = charge(1), charge(2)\nidx = np.flatnonzero(DBSCAN(eps=0.15, min_samples=10).fit(StandardScaler().fit_transform(s2[NUMERIQUES])).labels_ == 0)\nvus, neufs = idx[:len(idx) // 2], idx[len(idx) // 2:]\napp = pd.concat([s1, s2.iloc[vus].assign(est_bot=1)])\nrf = RandomForestClassifier(200, min_samples_leaf=3, random_state=0).fit(app[NUMERIQUES], app.est_bot)\nprint('furtifs examinés et étiquetés, classés bot :', int(rf.predict(s2.iloc[vus][NUMERIQUES]).sum()), 'sur', len(vus))\nprint('furtifs neufs, classés bot :', int(rf.predict(s2.iloc[neufs][NUMERIQUES]).sum()), 'sur', len(neufs))\n\""
+    diagnostic_options:
+      - {o: "idx[:len(idx) // 2], idx[len(idx) // 2:]", d: "coupe le groupe en deux dans l'ordre d'arrivée, comme le scénario : 22 sessions étiquetées, 23 gardées pour juger"}
+      - {o: "RandomForestClassifier(200, min_samples_leaf=3, random_state=0)", d: "la forêt du scénario : 200 arbres, au moins 3 sessions par feuille, graine fixe"}
+    explication: "Une forêt reconnaît presque toujours les sessions sur lesquelles elle a appris : la mesurer là, c'est se noter soi-même. Ici l'écart est mince, 22 sur 22 contre 22 sur 23, parce que les furtifs se ressemblent tous ; sur des bots plus variés, il serait large. Seules des sessions que l'étiquetage n'a pas touchées disent si le modèle a appris le comportement ou seulement ces sessions-là."

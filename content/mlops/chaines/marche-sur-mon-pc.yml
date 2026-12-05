@@ -1,0 +1,192 @@
+id: marche-sur-mon-pc
+titre: "Ça marche sur mon PC : versions, sérialisation, image"
+resume: "Le modèle est sérialisé dans l'image de travail, sous scikit-learn 1.9.1. Le même fichier est ensuite chargé par deux serveurs : l'un un peu en retard, en scikit-learn 1.6.1, l'autre resté sur une pile de 2023. Le premier avertit puis prédit exactement comme le PC ; le second ne charge même pas. La chaîne suit les scénarios 07-serialise.py et 08-charge.py dans les quatre images du labo, et montre pourquoi l'environnement entier fait partie du modèle, jusqu'au danger d'ouvrir un fichier pickle d'origine inconnue."
+verifie: "2026-12-05 dans les quatre images du labo (sysbank-mlops, -proche, -ancien, -ancien-np126 du 2026-12-05) : 08-charge.py relancé avec l'artefact 1.9.1 dans les trois images serveur, versions relevées dans chaque image, démonstration d'un pickle qui exécute du code lancée dans l'image de travail ; 07-serialise.py relancé dans une copie jetable du dossier, à l'intérieur de l'image de travail (709801 octets, empreinte 84f0f552…34df0e, identique à l'artefact du dépôt) ; scikit-learn, Model persistence (InconsistentVersionWarning, limites de sécurité et de maintenance) ; documentation Python, module pickle."
+colonnes:
+  - {id: dev, titre: "Poste de développement", sous_titre: "l'image de travail"}
+  - {id: artefact, titre: "Artefact", sous_titre: "le modèle et sa fiche"}
+  - {id: serveur, titre: "Serveur", sous_titre: "un autre environnement"}
+  - {id: chargement, titre: "Chargement", sous_titre: "le fichier redevient un objet"}
+  - {id: verification, titre: "Vérification", sous_titre: "mêmes prédictions ?"}
+noeuds:
+  - id: requirements
+    col: dev
+    type: config
+    titre: "requirements.txt aux versions exactes"
+    sous: "27 paquets, dépendances comprises"
+    lignes:
+      - {k: "exemple", v: "scikit-learn==1.9.1, numpy==2.5.5"}
+      - {k: "recopié dans", v: "lab/mlops/versions.env"}
+    voir: "grep -iE '^(scikit-learn|numpy|scipy|joblib)==' lab/mlops/requirements.txt"
+    voir_options:
+      - {o: "grep -iE", d: "sans tenir compte de la casse, avec une expression régulière étendue : les lignes des quatre paquets qui comptent pour l'artefact"}
+  - id: base-epinglee
+    col: dev
+    type: config
+    titre: "Base Python épinglée par empreinte"
+    sous: "python:3.12-slim@sha256:5b5fe805…"
+    lignes:
+      - {k: "étiquette", v: "3.12-slim : un nom que l'éditeur de l'image peut faire pointer ailleurs"}
+      - {k: "empreinte", v: "désigne un contenu précis, toujours le même"}
+    voir: "grep PYTHON_IMAGE= lab/mlops/versions.env"
+    voir_options:
+      - {o: "grep PYTHON_IMAGE=", d: "l'image de base et son empreinte, que up.sh passe au Dockerfile"}
+  - id: env-travail
+    col: dev
+    type: objet
+    titre: "Image de travail"
+    sous: "sysbank-mlops:2026-12-05"
+    lignes:
+      - {k: "versions", v: "Python 3.12.16, scikit-learn 1.9.1, numpy 2.5.5"}
+    voir: "lab/mlops/x.sh -- python -c \"import sklearn, numpy, platform; print(platform.python_version(), sklearn.__version__, numpy.__version__)\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "lance la commande dans un conteneur jetable de l'image de travail, dépôt monté sous /labo, sans réseau ; « -- » sépare les options de x.sh de la commande"}
+      - {o: "python -c", d: "affiche les versions de Python, scikit-learn et numpy : « 3.12.16 1.9.1 2.5.5 »"}
+  - id: dump
+    col: artefact
+    type: geste
+    titre: "joblib.dump sous scikit-learn 1.9.1"
+    sous: "07-serialise.py"
+    lignes:
+      - {k: "pickle", v: "le fichier décrit comment reconstruire chaque objet, en nommant ses classes et modules"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/07-serialise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "raccourci de « x.sh -- python » : lance le script dans un conteneur jetable du labo"}
+      - {o: "07-serialise.py", d: "entraîne et sérialise la forêt ; affiche les versions, le fichier, sa taille et son empreinte"}
+  - id: artefact
+    col: artefact
+    type: objet
+    titre: "bot-hunter-sklearn-1.9.1.joblib"
+    sous: "une forêt de 200 arbres"
+    lignes:
+      - {k: "taille", v: "709 801 octets"}
+      - {k: "contient", v: "des références à numpy._core et au format interne des arbres de scikit-learn 1.9.1"}
+    voir: "lab/mlops/x.sh -- sha256sum lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib"
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "sha256sum", d: "l'empreinte du fichier : « 84f0f552e2e4…34df0e », la même à chaque sérialisation dans la même image"}
+  - id: fiche
+    col: artefact
+    type: objet
+    titre: "Fiche de référence"
+    sous: ".reference.json, écrite à côté"
+    lignes:
+      - {k: "versions", v: "sklearn 1.9.1, numpy 2.5.5, python 3.12.16"}
+      - {k: "proba_semaine2", v: "les 3000 probabilités calculées sur le PC"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; r = json.load(open('lab/mlops/modeles/bot-hunter-sklearn-1.9.1.reference.json')); print({k: v for k, v in r.items() if k != 'proba_semaine2'}, len(r['proba_semaine2']))\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "len(r['proba_semaine2'])", d: "la fiche, puis le nombre de probabilités de référence : 3000"}
+  - id: image-proche
+    col: serveur
+    type: objet
+    titre: "Serveur un peu en retard"
+    sous: "sysbank-mlops-proche:2026-12-05"
+    lignes:
+      - {k: "versions", v: "Python 3.12.16, scikit-learn 1.6.1, numpy 2.5.5"}
+    voir: "lab/mlops/x.sh --image proche -- python -c \"import sklearn, numpy, platform; print(platform.python_version(), sklearn.__version__, numpy.__version__)\""
+    voir_options:
+      - {o: "--image proche", d: "lance le conteneur jetable dans l'image « proche » au lieu de l'image de travail"}
+      - {o: "python -c", d: "« 3.12.16 1.6.1 2.5.5 »"}
+  - id: image-ancienne
+    col: serveur
+    type: objet
+    titre: "Serveur resté en 2023"
+    sous: "sysbank-mlops-ancien:2026-12-05"
+    lignes:
+      - {k: "versions", v: "Python 3.11.18, scikit-learn 1.2.2, numpy 1.24.4"}
+      - {k: "variante", v: "ancien-np126 : la même avec numpy 1.26.4"}
+    voir: "lab/mlops/x.sh --image ancien -- python -c \"import sklearn, numpy, platform; print(platform.python_version(), sklearn.__version__, numpy.__version__)\""
+    voir_options:
+      - {o: "--image ancien", d: "l'image qui reproduit un serveur installé en 2023"}
+      - {o: "python -c", d: "« 3.11.18 1.2.2 1.24.4 »"}
+  - id: load
+    col: chargement
+    type: geste
+    titre: "joblib.load"
+    sous: "rejoue les instructions du fichier"
+    lignes:
+      - {k: "importe", v: "chaque module nommé dans le fichier"}
+      - {k: "reconstruit", v: "chaque objet avec les classes installées sur le serveur"}
+    voir: "lab/mlops/py.sh --image proche lab/mlops/scenarios/08-charge.py lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib"
+    voir_options:
+      - {o: "--image proche", d: "charge dans l'image « proche », scikit-learn 1.6.1"}
+      - {o: "08-charge.py fichier", d: "charge l'artefact donné, affiche chaque avertissement et chaque erreur, puis compare les prédictions à la fiche"}
+  - id: avertissement
+    col: chargement
+    type: paquet
+    titre: "InconsistentVersionWarning"
+    sous: "201 fois pour des arbres, 1 fois pour la forêt"
+    lignes:
+      - {k: "message", v: "Trying to unpickle estimator DecisionTreeClassifier from version 1.9.1 when using version 1.6.1. This might lead to breaking code or invalid results. Use at your own risk."}
+      - {k: "nature", v: "un avertissement : le programme continue"}
+    voir: "lab/mlops/py.sh --image proche lab/mlops/scenarios/08-charge.py lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib"
+    voir_options:
+      - {o: "--image proche", d: "charge dans l'image « proche »"}
+      - {o: "08-charge.py", d: "section « Chargement » : chaque avertissement et le nombre de fois où il a été émis"}
+  - id: code-execute
+    col: chargement
+    type: objet
+    titre: "Code exécuté au chargement"
+    sous: "pickle peut appeler n'importe quelle fonction"
+    lignes:
+      - {k: "documentation Python", v: "« The pickle module is not secure. Only unpickle data you trust. »"}
+    voir: "lab/mlops/x.sh -- python -c \"import pickle; piege = type('Piege', (), {'__reduce__': lambda self: (print, ('ce texte est affiché par le chargement du fichier',))})(); open('/tmp/piege.pkl', 'wb').write(pickle.dumps(piege)); import joblib; print('résultat du chargement :', joblib.load('/tmp/piege.pkl'))\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo, sans réseau : la démonstration reste enfermée"}
+      - {o: "__reduce__", d: "méthode qui dit à pickle comment reconstruire l'objet ; ici elle répond « appelle print avec ce texte »"}
+      - {o: "joblib.load('/tmp/piege.pkl')", d: "le chargement appelle print : « ce texte est affiché par le chargement du fichier », puis « résultat du chargement : None »"}
+  - id: comparaison
+    col: verification
+    type: acteur
+    titre: "Comparaison avec la fiche"
+    sous: "les 3000 probabilités, recalculées sur le serveur"
+    lignes:
+      - {k: "image proche", v: "129 sessions classées bot contre 129, écart maximal 0.000000"}
+      - {k: "décisions différentes", v: "0 sur 3000"}
+    voir: "lab/mlops/py.sh --image proche lab/mlops/scenarios/08-charge.py lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib"
+    voir_options:
+      - {o: "--image proche", d: "charge dans l'image « proche »"}
+      - {o: "08-charge.py", d: "section « Prédiction sur la semaine 2 »"}
+liens:
+  - {de: requirements, a: env-travail, type: configure, etape: 1, label: "versions exactes", recit: "L'image de travail installe chaque paquet à la version écrite dans requirements.txt…"}
+  - {de: base-epinglee, a: env-travail, type: configure, etape: 1, label: "système de base fixe", recit: "…sur une base Python désignée par son empreinte : le PC a un environnement connu, reproductible."}
+  - {de: env-travail, a: dump, type: configure, etape: 2, label: "scikit-learn 1.9.1", recit: "Le script d'entraînement tourne dans cette image et sérialise la forêt avec joblib."}
+  - {de: dump, a: artefact, type: cree, etape: 3, label: "709 801 octets", recit: "Le fichier ne contient pas le code des bibliothèques : il nomme les modules et les classes à importer, et les données à leur rendre, dans le format interne de ces versions-là."}
+  - {de: dump, a: fiche, type: cree, etape: 4, label: "versions et probabilités", recit: "La fiche note les versions et les probabilités que ce modèle donne sur la semaine 2, sur le PC. Elle servira de témoin."}
+  - {de: artefact, a: image-proche, type: envoie, etape: 5, label: "copié sur le serveur", recit: "L'artefact est copié sur un premier serveur, construit avec scikit-learn 1.6.1…"}
+  - {de: fiche, a: image-proche, type: envoie, etape: 5, label: "copiée avec lui", recit: "…avec sa fiche."}
+  - {de: image-proche, a: load, type: configure, etape: 6, label: "scikit-learn 1.6.1", recit: "Le serveur charge le fichier avec ses propres versions. joblib.load importe les modules que le fichier nomme et reconstruit chaque objet avec les classes installées ici."}
+  - {de: load, a: code-execute, type: declenche, etape: 7, label: "instructions du fichier", recit: "Pour reconstruire, pickle appelle les fonctions que le fichier désigne. Un fichier honnête n'appelle que des constructeurs ; un fichier piégé peut appeler n'importe quoi."}
+  - {de: load, a: avertissement, type: cree, etape: 7, label: "1.9.1 chargé en 1.6.1", recit: "scikit-learn voit que chaque estimateur vient d'une autre version et émet un InconsistentVersionWarning par estimateur reconstruit, l'estimateur étant, dans scikit-learn, tout objet qui apprend : 201 pour des arbres, les 200 de la forêt et l'arbre modèle qu'elle garde pour en fabriquer d'autres, et 1 pour la forêt. Le chargement continue."}
+  - {de: load, a: comparaison, type: envoie, etape: 8, label: "3000 probabilités", recit: "Le serveur recalcule les probabilités de la semaine 2 et les compare à celles de la fiche : 0 décision différente. Cette fois, ça a marché par chance : rien ne le garantissait."}
+  - {de: image-ancienne, a: load, type: configure, etape: 9, label: "pile de 2023", recit: "Sur un second serveur, resté sur une pile de 2023, on tente le même chargement : voir la panne « pile-ancienne »."}
+pannes:
+  - id: version-differente
+    titre: "Une autre version de scikit-learn : ça marche, cette fois"
+    casse: ["lien:image-proche>load"]
+    aval: []
+    symptome: "« avertissement InconsistentVersionWarning (émis 201 fois) : Trying to unpickle estimator DecisionTreeClassifier from version 1.9.1 when using version 1.6.1. This might lead to breaking code or invalid results. Use at your own risk. » puis « décisions différentes : 0 sur 3000 »."
+    diagnostic: "lab/mlops/py.sh --image proche lab/mlops/scenarios/08-charge.py lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib"
+    diagnostic_options:
+      - {o: "--image proche", d: "charge dans l'image « proche », scikit-learn 1.6.1"}
+      - {o: "08-charge.py", d: "avertissements du chargement, puis comparaison des prédictions avec la fiche"}
+    explication: "Le chargement réussit et les prédictions sont identiques, mais scikit-learn le dit lui-même : rien ne garantit ce résultat, et sa documentation précise qu'aucune façon de charger un modèle d'une autre version n'est prise en charge. Le piège est l'avertissement qu'on ignore parce que « ça marche ». On reconstruit l'environnement du serveur avec les versions de la fiche, ou l'on fait refuser le démarrage quand elles diffèrent (chaîne entrainement-artefact-api), et l'on compare toujours les prédictions à une référence."
+  - id: pile-ancienne
+    titre: "Le serveur de 2023 ne sait même pas lire le fichier"
+    casse: ["lien:image-ancienne>load"]
+    symptome: "Image ancien : « ÉCHEC : ModuleNotFoundError: No module named 'numpy._core' ». Avec numpy monté en 1.26.4 (ancien-np126) : « ÉCHEC : ValueError: node array from the pickle has an incompatible dtype », le format attendu ne connaît pas le champ missing_go_to_left."
+    diagnostic: "lab/mlops/py.sh --image ancien lab/mlops/scenarios/08-charge.py lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib\nlab/mlops/py.sh --image ancien-np126 lab/mlops/scenarios/08-charge.py lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib"
+    diagnostic_options:
+      - {o: "--image ancien", d: "Python 3.11.18, numpy 1.24.4, scikit-learn 1.2.2"}
+      - {o: "--image ancien-np126", d: "la même image avec numpy 1.26.4"}
+    explication: "La première panne ne vient pas de scikit-learn mais de numpy, une dépendance qu'on n'a pas choisie : le fichier nomme le module numpy._core, qui n'existe pas dans numpy 1.24. Une fois numpy réparé, la seconde arrive : après scikit-learn 1.2, les nœuds des arbres ont gagné un champ, missing_go_to_left, que l'ancienne version ne sait pas lire. Le modèle, c'est le fichier plus tout l'environnement qui sait le lire : d'où l'image figée, épinglée, la même du PC au serveur."
+  - id: pickle-non-fiable
+    titre: "Charger un artefact dont on ignore l'origine"
+    casse: ["noeud:code-execute"]
+    aval: []
+    symptome: "Aucun message d'erreur : c'est le danger. Un fichier fabriqué exprès fait afficher « ce texte est affiché par le chargement du fichier » par joblib.load, avant même qu'on utilise le résultat ; un vrai attaquant appellerait autre chose que print."
+    diagnostic: "lab/mlops/x.sh -- sha256sum lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib"
+    diagnostic_options:
+      - {o: "sha256sum", d: "l'empreinte de l'artefact, à comparer à celle notée quand il a été produit (« 84f0f552…34df0e ») avant tout chargement"}
+    explication: "pickle reconstruit un objet en appelant les fonctions que le fichier désigne : charger un pickle, c'est exécuter un programme. La documentation Python le dit sans détour : « The pickle module is not secure. Only unpickle data you trust. » ; celle de scikit-learn rappelle que joblib et pickle héritent de ce risque. On ne charge que des artefacts dont on connaît la provenance, et l'on vérifie leur empreinte contre celle enregistrée au moment de la production."

@@ -141,6 +141,7 @@
     svg.appendChild(defs);
     canvas.appendChild(svg);
     var els = {};
+    var colEls = [];
     cols.forEach(function (c) {
       var col = h('div', { class: 'ch-col', role: 'list', 'aria-label': c.titre }, [
         h('div', { class: 'ch-colhead', 'aria-hidden': 'true' }, [c.titre, c.sous_titre ? h('small', { text: c.sous_titre }) : null])
@@ -162,6 +163,7 @@
         els[k] = b;
       });
       canvas.appendChild(col);
+      colEls.push(col);
     });
     canvas.addEventListener('click', function () { select(null); });
     links.forEach(function (l) {
@@ -461,6 +463,7 @@
       links.forEach(function (l) {
         var A = R[l.de], B = R[l.a];
         var x1 = l.sa === 'r' ? A.r : A.l, x2 = l.sb === 'r' ? B.r : B.l, y1 = l.ya, y2 = l.yb, d, mx, my;
+        var ca = colIdx[nodes[l.de].col], cb = colIdx[nodes[l.a].col];
         if (l.sa === l.sb) {
           var bulge = 34 + Math.min(40, Math.abs(y2 - y1) * 0.12);
           d = 'M' + x1 + ' ' + y1 + ' C' + (x1 + bulge) + ' ' + y1 + ' ' + (x2 + bulge) + ' ' + y2 + ' ' + (x2 + 3) + ' ' + y2;
@@ -477,12 +480,76 @@
             if ((bx - tx) * dir < 0) lo = tt; else hi = tt;
           }
           mx = tx; my = bez(y1, y1, y2, y2, tt);
+          // Une courbe qui passe sous une carte (autre que ses deux bouts) est remplacée par un
+          // tracé orthogonal : gouttière après la source, traversée à une hauteur libre dans
+          // toutes les colonnes intermédiaires, gouttière avant la cible.
+          if (courbeCroise(R, l, x1, dx, ex, y1, y2)) {
+            var o = contourne(R, l, ca, cb, x1, ex, y1, y2, dir);
+            if (o) { d = o.d; mx = o.mx; my = o.my; }
+          }
         }
         l.anchor = (l.sa === l.sb || x2 >= x1) ? 1 : -1;
         l.path.setAttribute('d', d);
         l.mx = mx; l.my = my;
       });
       layoutPills();
+    }
+    function dedans(x, y, r, m) { return x > r.l + m && x < r.r - m && y > r.t + m && y < r.b - m; }
+    function courbeCroise(R, l, x1, dx, ex, y1, y2) {
+      for (var i = 1; i < 80; i++) {
+        var t = i / 80, x = bez(x1, x1 + dx, ex - dx, ex, t), y = bez(y1, y1, y2, y2, t);
+        for (var k in R) if (k !== l.de && k !== l.a && dedans(x, y, R[k], -4)) return true; // halo de 4 px : une courbe qui frôle une carte est aussi déviée
+      }
+      return false;
+    }
+    function contourne(R, l, ca, cb, x1, ex, y1, y2, dir) {
+      var C = colEls.map(rel);
+      // Hauteur libre dans la colonne ci : hors de toute carte, à 8 px près.
+      var tetes = colEls.map(function (e) { var hd = e.querySelector('.ch-colhead'); return hd ? rel(hd).b : C[0].t; });
+      var libre = function (ci, y) {
+        if (y < tetes[ci] + 8) return false; // jamais sur le titre d'une colonne
+        return order.every(function (k) { return colIdx[nodes[k].col] !== ci || !R[k] || y <= R[k].t - 8 || y >= R[k].b + 8; });
+      };
+      // Milieu de l'espace entre la colonne ci et sa voisine, dans le sens donné.
+      var gutter = function (ci, sens) {
+        var a = C[ci], b = C[ci + sens];
+        if (!b) return sens > 0 ? a.r + 14 : a.l - 14;
+        return sens > 0 ? (a.r + b.l) / 2 : (b.r + a.l) / 2;
+      };
+      var gA = gutter(ca, dir), gB = gutter(cb, -dir), inter = [];
+      for (var ci = ca + dir; ci !== cb; ci += dir) inter.push(ci);
+      var cand = [y1, y2];
+      inter.forEach(function (ci) {
+        order.forEach(function (k) { if (colIdx[nodes[k].col] === ci && R[k]) cand.push(R[k].t - 14, R[k].b + 14); });
+      });
+      var best = null;
+      cand.forEach(function (y) {
+        if (y < 4 || !inter.every(function (ci) { return libre(ci, y); })) return;
+        var cout = Math.abs(y - y1) + Math.abs(y - y2);
+        if (best === null || cout < best.c) best = { y: y, c: cout };
+      });
+      if (!best) return null; // aucune hauteur libre : la courbe d'origine est gardée
+      var yc = best.y, pts = [[x1, y1], [gA, y1], [gA, yc], [gB, yc], [gB, y2], [ex, y2]], p2 = [pts[0]];
+      // Sommets confondus ou alignés retirés.
+      for (var i = 1; i < pts.length; i++) {
+        var q = pts[i], pr = p2[p2.length - 1];
+        if (Math.abs(q[0] - pr[0]) < 0.5 && Math.abs(q[1] - pr[1]) < 0.5) continue;
+        if (p2.length >= 2) {
+          var pp = p2[p2.length - 2];
+          if ((Math.abs(pp[0] - pr[0]) < 0.5 && Math.abs(pr[0] - q[0]) < 0.5) || (Math.abs(pp[1] - pr[1]) < 0.5 && Math.abs(pr[1] - q[1]) < 0.5)) { p2[p2.length - 1] = q; continue; }
+        }
+        p2.push(q);
+      }
+      // Coins arrondis (rayon 10 px au plus).
+      var d = 'M' + p2[0][0] + ' ' + p2[0][1];
+      for (var j = 1; j < p2.length - 1; j++) {
+        var P = p2[j], a = p2[j - 1], b = p2[j + 1];
+        var la = Math.hypot(P[0] - a[0], P[1] - a[1]), lb = Math.hypot(b[0] - P[0], b[1] - P[1]), r = Math.min(10, la / 2, lb / 2);
+        d += ' L' + (P[0] + (a[0] - P[0]) * r / la) + ' ' + (P[1] + (a[1] - P[1]) * r / la) +
+             ' Q' + P[0] + ' ' + P[1] + ' ' + (P[0] + (b[0] - P[0]) * r / lb) + ' ' + (P[1] + (b[1] - P[1]) * r / lb);
+      }
+      d += ' L' + p2[p2.length - 1][0] + ' ' + p2[p2.length - 1][1];
+      return { d: d, mx: x1 + dir * Math.min(38, Math.abs(gA - x1) / 2), my: y1 };
     }
     function bez(a, b, c, d, t) { var u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; }
     function layoutPills() {

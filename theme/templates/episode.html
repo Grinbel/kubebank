@@ -1,0 +1,79 @@
+<header class="ch-head ep-head">
+  <p class="eyebrow"><a href="{{ url('parcours') }}">Parcours</a> · épisode {{ ep.rang }} sur {{ ep.total }} · module {{ ep.module }}</p>
+  <h1><span class="ch-num">M{{ ep.module }}</span> {{ ep.titre_html }}</h1>
+  <p class="lead">{{ ep.resume }}</p>
+  <dl class="ep-facts">
+    <div><dt>Prérequis</dt><dd>{% for p in ep.prereq %}{% if p.prevu %}{{ p.titre_html }}{% else %}<a href="{{ url(p.page) }}">M{{ p.module }} · {{ p.titre_html }}</a>{% endif %}{% if not loop.last %}, {% endif %}{% else %}aucun{% endfor %}</dd></div>
+    <div><dt>Lecture</dt><dd>{{ ep.minutes }} min environ</dd></div>
+    <div><dt>Questions armées</dt><dd class="qc-list">{% for n in ep.questions_critiques %}<span class="qc">Q{{ n }}</span>{% endfor %}</dd></div>
+  </dl>
+  <div class="ep-intro">
+    <div class="goals">
+      <h2>À la fin de cet épisode, tu sais</h2>
+      <ul>
+{% for o in ep.objectifs_html %}
+        <li>{{ o }}</li>
+{% endfor %}
+      </ul>
+    </div>
+    <div class="ep-livrable">
+      <h2>Le livrable</h2>
+      <p>{{ ep.livrable_html }}</p>
+    </div>
+  </div>
+</header>
+<div class="ep-layout">
+  <nav class="ep-toc" aria-label="Sections de l'épisode">
+    <h2>Dans cet épisode</h2>
+    <ol>
+{% for s in ep.sections %}
+      <li{% if s.temps %} data-temps="{{ s.key }}"{% endif %}><a href="#{{ s.ancre }}">{% if s.temps %}<span class="ep-n">{{ s.temps }}</span>{% endif %}<span>{{ s.titre }}</span></a></li>
+{% endfor %}
+{% if ep.sources %}
+      <li><a href="#{{ ep.id }}-sources"><span>Sources</span></a></li>
+{% endif %}
+    </ol>
+  </nav>
+  <article class="ep-body">
+    <ol class="ep-steps" aria-label="Les quatre temps de l'épisode">
+{% for s in ep.sections if s.temps %}
+      <li data-temps="{{ s.key }}"><a href="#{{ s.ancre }}"><span class="ep-n">{{ s.temps }}</span>{{ s.titre }}</a></li>
+{% endfor %}
+    </ol>
+{% for s in ep.sections %}
+    <section class="ep-sec ep-s-{{ s.key }}" id="{{ s.ancre }}"{% if s.temps %} data-temps="{{ s.key }}"{% endif %}>
+      <h2>{% if s.temps %}<span class="ep-tag"><span class="ep-n">{{ s.temps }}</span>temps {{ s.temps }} sur 4</span>{% endif %}<span class="ep-h">{{ s.titre }}</span></h2>
+      <div class="prose">{{ s.html|resolve }}</div>
+{% if s.key == 'demander' and ep.questions_critiques %}
+      <ol class="matrice">
+{% for n in ep.questions_critiques %}
+        <li><span class="qc">Q{{ n }}</span><span>{{ matrice[n - 1] if matrice|length >= n else 'question ' ~ n ~ ' de la matrice' }}</span></li>
+{% endfor %}
+      </ol>
+{% endif %}
+    </section>
+{% endfor %}
+{% if ep.sources %}
+    <section class="sec sources block" id="{{ ep.id }}-sources">
+      <h3>Sources</h3>
+      <ul>
+{% for s in ep.sources %}
+        <li><a href="{{ s.url }}" rel="noopener">{{ s.url|replace('https://', '') }}</a><span>{{ s.note }}</span></li>
+{% endfor %}
+      </ul>
+    </section>
+{% endif %}
+    <nav class="ch-next" aria-label="Épisodes voisins">
+{% if ep.prev %}
+      <a href="{{ url(ep.prev.page) }}">← M{{ ep.prev.module }} · {{ ep.prev.titre_html }}</a>
+{% else %}
+      <a href="{{ url('parcours') }}">← Le parcours</a>
+{% endif %}
+{% if ep.next %}
+      <a href="{{ url(ep.next.page) }}">M{{ ep.next.module }} · {{ ep.next.titre_html }} →</a>
+{% else %}
+      <a href="{{ url('parcours') }}">Retour au parcours →</a>
+{% endif %}
+    </nav>
+  </article>
+</div>

@@ -1,0 +1,189 @@
+id: requete-prediction
+titre: "Une requête /predire, de la session à la décision"
+resume: "Un service de la plateforme envoie à l'API les cinq mesures d'une session. uvicorn reçoit la requête HTTP et la passe à la route FastAPI ; pydantic vérifie chaque champ avant que le code ne s'exécute ; la route calcule regularite comme à l'entraînement, range les six valeurs dans l'ordre attendu, et la forêt rend une probabilité que le seuil transforme en décision. La réponse part, et les compteurs de /metriques gardent la trace qui nourrira la surveillance. La chaîne suit lab/mlops/api/app.py ligne à ligne."
+verifie: "2026-12-05 dans le labo : image sysbank-mlops:2026-12-05 (fastapi 0.165.1, pydantic 2.14.4, uvicorn 0.55.0, scikit-learn 1.9.1) ; requêtes envoyées à l'application de lab/mlops/api/app.py par le TestClient de FastAPI dans un conteneur jetable, et par 09-api.sh à l'API servie par uvicorn dans un conteneur ; scénario 10-mauvaise-entree.py relancé ; décisions de l'artefact sur la semaine 2 à trois seuils relevées."
+colonnes:
+  - {id: client, titre: "Client", sous_titre: "le service qui demande"}
+  - {id: serveur, titre: "Serveur web", sous_titre: "HTTP vers Python"}
+  - {id: validation, titre: "Validation", sous_titre: "avant tout calcul"}
+  - {id: preparation, titre: "Préparation", sous_titre: "comme à l'entraînement"}
+  - {id: modele, titre: "Modèle", sous_titre: "probabilité, puis décision"}
+  - {id: sortie, titre: "Réponse et compteurs", sous_titre: "ce qui repart, ce qui reste"}
+noeuds:
+  - id: requete
+    col: client
+    type: paquet
+    titre: "POST /predire"
+    sous: "corps JSON : les cinq mesures d'une session"
+    lignes:
+      - {k: "exemple", v: "clics_par_min 6.5, intervalle_moyen_ms 3344, intervalle_ecart_type_ms 2770, linearite_souris 0.393, nb_requetes 20"}
+      - {k: "profil", v: "une session humaine « bureau » de la semaine 2"}
+    voir: "lab/mlops/x.sh -- python -c \"import sys; sys.path.insert(0, 'lab/mlops/api'); from fastapi.testclient import TestClient; from app import app; c = TestClient(app); r = c.post('/predire', json={'clics_par_min': 6.5, 'intervalle_moyen_ms': 3344, 'intervalle_ecart_type_ms': 2770, 'linearite_souris': 0.393, 'nb_requetes': 20}); print(r.status_code, r.json())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "lance la commande dans un conteneur jetable du labo, dépôt monté sous /labo, sans réseau ; « -- » sépare les options de x.sh de la commande"}
+      - {o: "sys.path.insert(0, 'lab/mlops/api')", d: "permet d'importer app.py ; l'import charge l'artefact comme au démarrage de l'API"}
+      - {o: "TestClient(app)", d: "client de test de FastAPI : envoie la requête à l'application sans serveur ni réseau ; l'avertissement StarletteDeprecationWarning affiché d'abord est sans effet ici"}
+      - {o: "c.post('/predire', json={…})", d: "envoie les cinq mesures et affiche « 200 {'proba_bot': 0.0, 'est_bot': False, 'regularite': 0.828} »"}
+  - id: uvicorn
+    col: serveur
+    type: acteur
+    titre: "uvicorn"
+    sous: "serveur web ASGI, l'interface standard entre un serveur et une application Python ; port 8000"
+    lignes:
+      - {k: "fait", v: "lit la requête HTTP, appelle l'application Python, renvoie sa réponse"}
+      - {k: "journal", v: "une ligne par requête, avec le code de réponse"}
+    voir: "lab/mlops/scenarios/09-api.sh"
+    voir_options:
+      - {o: "09-api.sh", d: "démarre l'API sous uvicorn dans un conteneur, l'interroge depuis un second, affiche le journal d'uvicorn puis nettoie ; la fin montre « INFO: … \"POST /predire HTTP/1.1\" 200 OK »"}
+  - id: route
+    col: serveur
+    type: acteur
+    titre: "Route FastAPI /predire"
+    sous: "def predire(s: Session)"
+    lignes:
+      - {k: "annotation", v: "le type Session du paramètre dit à FastAPI comment lire le corps"}
+      - {k: "exécutée", v: "seulement si la validation réussit"}
+    voir: "grep -n -A3 '@app.post' lab/mlops/api/app.py"
+    voir_options:
+      - {o: "grep -n -A3", d: "affiche la déclaration de la route et les trois lignes qui suivent, avec leurs numéros"}
+  - id: journal
+    col: serveur
+    type: objet
+    titre: "Journal d'accès d'uvicorn"
+    sous: "une ligne par requête"
+    lignes:
+      - {k: "réussite", v: "\"POST /predire HTTP/1.1\" 200 OK"}
+      - {k: "refus", v: "\"POST /predire HTTP/1.1\" 422 Unprocessable Entity ; uvicorn prend ce libellé dans http.HTTPStatus de Python 3.12"}
+    voir: "lab/mlops/x.sh -- bash -c \"uvicorn --app-dir lab/mlops/api app:app --host 127.0.0.1 --port 8000 > /tmp/journal 2>&1 & sleep 4; python -c \\\"import httpx; [httpx.post('http://127.0.0.1:8000/predire', json=j) for j in ({'clics_par_min': 6.5, 'intervalle_moyen_ms': 3344, 'intervalle_ecart_type_ms': 2770, 'linearite_souris': 0.393, 'nb_requetes': 20}, {'clics_par_min': 5})]\\\"; sleep 1; grep POST /tmp/journal\""
+    voir_options:
+      - {o: "lab/mlops/x.sh -- bash -c \"…\"", d: "lance, dans un seul conteneur jetable sans réseau, l'API en arrière-plan puis un client qui lui parle par l'interface locale"}
+      - {o: "> /tmp/journal 2>&1 &", d: "écrit tout ce qu'affiche uvicorn dans un fichier du conteneur et rend la main sans attendre"}
+      - {o: "httpx.post(…) for j in (…)", d: "envoie une session complète, puis une session à qui il manque quatre champs"}
+      - {o: "grep POST /tmp/journal", d: "les deux lignes d'accès : « \"POST /predire HTTP/1.1\" 200 OK » puis « \"POST /predire HTTP/1.1\" 422 Unprocessable Entity »"}
+  - id: schema
+    col: validation
+    type: config
+    titre: "Schéma pydantic Session"
+    sous: "cinq champs, chacun avec son type et ses bornes"
+    lignes:
+      - {k: "pydantic", v: "bibliothèque Python qui vérifie qu'une donnée respecte un schéma ; FastAPI s'en sert pour lire le corps des requêtes"}
+      - {k: "linearite_souris", v: "réel, de 0 à 1"}
+      - {k: "intervalle_moyen_ms", v: "réel strictement positif"}
+      - {k: "nb_requetes", v: "entier, au moins 1"}
+      - {k: "refus", v: "réponse 422 avec le champ et la raison"}
+    voir: "grep -n 'Field(' lab/mlops/api/app.py"
+    voir_options:
+      - {o: "grep -n 'Field('", d: "les cinq champs et leurs bornes : ge (supérieur ou égal), gt (strictement supérieur), le (inférieur ou égal)"}
+  - id: calcul-regularite
+    col: preparation
+    type: geste
+    titre: "Calcul de regularite"
+    sous: "round(écart-type / moyenne, 3)"
+    lignes:
+      - {k: "pourquoi ici", v: "le modèle a appris avec cette colonne ; le client ne l'envoie pas"}
+      - {k: "exemple", v: "2770 / 3344 = 0,828"}
+    voir: "grep -n 'regularite = ' lab/mlops/api/app.py"
+    voir_options:
+      - {o: "grep -n", d: "la ligne de app.py qui calcule la colonne, à comparer avec ajoute_regularite() des scénarios"}
+  - id: tableau
+    col: preparation
+    type: objet
+    titre: "Tableau numpy 1 × 6"
+    sous: "six valeurs dans l'ordre de l'entraînement"
+    lignes:
+      - {k: "ordre", v: "clics, intervalle moyen, écart-type, linéarité, requêtes, regularite"}
+      - {k: "sans noms", v: "seule la position dit quelle valeur est quelle colonne"}
+    voir: "grep -n -A1 'x = np.array' lab/mlops/api/app.py"
+    voir_options:
+      - {o: "grep -n -A1", d: "la construction du tableau, sur deux lignes : l'ordre des valeurs est écrit à la main"}
+  - id: predict
+    col: modele
+    type: acteur
+    titre: "Forêt : predict_proba"
+    sous: "moyenne des probabilités de ses 200 arbres"
+    lignes:
+      - {k: "rend", v: "la probabilité « bot », entre 0 et 1"}
+      - {k: "session humaine", v: "0.0"}
+      - {k: "bot ralenti", v: "0.5735"}
+    voir: "lab/mlops/x.sh -- python -c \"import joblib, numpy as np; m = joblib.load('lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib'); print(m.predict_proba(np.array([[6.5, 3344, 2770, 0.393, 20, 0.828]])))\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "m.predict_proba(…)", d: "les probabilités « humain » et « bot » pour le tableau de la session : « [[1. 0.]] »"}
+  - id: seuil
+    col: modele
+    type: config
+    titre: "Seuil de décision"
+    sous: "variable d'environnement SEUIL, 0.5 par défaut"
+    lignes:
+      - {k: "décision", v: "bot si la probabilité est supérieure ou égale au seuil"}
+      - {k: "où", v: "dans le code de l'API, pas dans l'artefact"}
+    voir: "grep -n 'SEUIL' lab/mlops/api/app.py"
+    voir_options:
+      - {o: "grep -n 'SEUIL'", d: "les lignes qui lisent le seuil et l'appliquent : « SEUIL = float(os.environ.get(\"SEUIL\", \"0.5\")) » et « bot = proba >= SEUIL »"}
+  - id: reponse
+    col: sortie
+    type: paquet
+    titre: "Réponse JSON, code 200"
+    sous: "proba_bot, est_bot, regularite"
+    lignes:
+      - {k: "session humaine", v: "{'proba_bot': 0.0, 'est_bot': False, 'regularite': 0.828}"}
+    voir: "lab/mlops/x.sh -- python -c \"import sys; sys.path.insert(0, 'lab/mlops/api'); from fastapi.testclient import TestClient; from app import app; c = TestClient(app); r = c.post('/predire', json={'clics_par_min': 8.1, 'intervalle_moyen_ms': 9024, 'intervalle_ecart_type_ms': 1047, 'linearite_souris': 0.843, 'nb_requetes': 75}); print(r.status_code, r.json())\""
+    voir_options:
+      - {o: "TestClient(app)", d: "client de test de FastAPI, sans serveur ni réseau"}
+      - {o: "json={…}", d: "un bot ralenti de la semaine 2 : « 200 {'proba_bot': 0.5735, 'est_bot': True, 'regularite': 0.116} »"}
+  - id: compteurs
+    col: sortie
+    type: objet
+    titre: "Compteurs de /metriques"
+    sous: "depuis le démarrage de l'API"
+    lignes:
+      - {k: "requetes", v: "nombre de prédictions faites"}
+      - {k: "part_bots", v: "part classée bot : 0.0433 après la semaine 2 rejouée"}
+      - {k: "moyennes", v: "de chaque colonne, à comparer à la semaine d'entraînement"}
+    voir: "lab/mlops/scenarios/09-api.sh"
+    voir_options:
+      - {o: "09-api.sh", d: "section « GET /metriques » après les 3000 requêtes de la semaine 2 : « {'requetes': 3002, 'part_bots': 0.0433, 'moyennes': {…}} »"}
+liens:
+  - {de: requete, a: uvicorn, type: envoie, etape: 1, label: "POST /predire, corps JSON", recit: "Le service appelant envoie une requête HTTP POST dont le corps, en JSON, contient les cinq mesures de la session."}
+  - {de: uvicorn, a: route, type: envoie, etape: 2, label: "méthode, chemin, corps", recit: "uvicorn lit la requête et la confie à l'application FastAPI, qui la dirige vers la fonction déclarée pour POST /predire."}
+  - {de: route, a: schema, type: lit, etape: 3, label: "5 champs, types, bornes", recit: "Avant d'exécuter la moindre ligne de la fonction, FastAPI fait valider le corps par le schéma pydantic : chaque champ présent, du bon type, dans ses bornes."}
+  - {de: route, a: calcul-regularite, type: declenche, etape: 4, label: "entrée valide", recit: "L'entrée est valide : la fonction s'exécute et calcule regularite, l'écart-type des intervalles divisé par leur moyenne, comme pendant l'entraînement."}
+  - {de: calcul-regularite, a: tableau, type: cree, etape: 5, label: "6 valeurs, ordre fixe", recit: "Elle range les six valeurs dans un tableau, dans l'ordre exact des colonnes de l'entraînement. Le tableau ne porte pas de noms : seule la position compte."}
+  - {de: tableau, a: predict, type: envoie, etape: 6, label: "1 ligne, 6 colonnes", recit: "La forêt reçoit ce tableau. Chacun de ses 200 arbres donne une probabilité, et la forêt en fait la moyenne."}
+  - {de: predict, a: seuil, type: lit, etape: 7, label: "proba ≥ 0,5 ?", recit: "La probabilité est comparée au seuil, 0,5 par défaut : au-dessus ou à égalité, la session est déclarée bot."}
+  - {de: predict, a: reponse, type: cree, etape: 8, label: "proba_bot, est_bot", recit: "La route renvoie la probabilité arrondie, la décision et la regularite calculée."}
+  - {de: predict, a: compteurs, type: cree, etape: 8, label: "+1 requête, +1 bot si décidé", recit: "Avant de répondre, la route met à jour les compteurs : nombre de requêtes, nombre de bots, somme de chaque colonne. /metriques en tire la part de bots et les moyennes que la surveillance compare à la semaine 1."}
+  - {de: uvicorn, a: journal, type: cree, etape: 9, label: "ligne d'accès, code 200", recit: "uvicorn renvoie la réponse au client et écrit une ligne dans son journal, avec le code HTTP."}
+pannes:
+  - id: champ-manquant
+    titre: "Un champ manquant ou hors bornes"
+    casse: ["lien:route>schema"]
+    aval: ["noeud:calcul-regularite", "noeud:tableau", "noeud:predict", "noeud:reponse", "noeud:compteurs", "lien:route>calcul-regularite", "lien:calcul-regularite>tableau", "lien:tableau>predict", "lien:predict>seuil", "lien:predict>reponse", "lien:predict>compteurs"]
+    symptome: "Sans nb_requetes : « 422 [{'type': 'missing', 'loc': ['body', 'nb_requetes'], 'msg': 'Field required', …}] ». Avec une linéarité de 1,7, 09-api.sh affiche « 422 Input should be less than or equal to 1 (champ linearite_souris) ». Après le refus, /metriques compte toujours « 'requetes': 0 »."
+    diagnostic: "lab/mlops/x.sh -- python -c \"import sys; sys.path.insert(0, 'lab/mlops/api'); from fastapi.testclient import TestClient; from app import app; c = TestClient(app); r = c.post('/predire', json={'clics_par_min': 5, 'intervalle_moyen_ms': 4000, 'intervalle_ecart_type_ms': 3000, 'linearite_souris': 0.4}); print(r.status_code, r.json()['detail']); print(c.get('/metriques').json())\""
+    diagnostic_options:
+      - {o: "json={…}", d: "quatre champs seulement : nb_requetes manque"}
+      - {o: "r.json()['detail']", d: "la liste des erreurs de validation : type, emplacement du champ, message"}
+      - {o: "c.get('/metriques')", d: "les compteurs restent à zéro : la fonction de la route n'a jamais été exécutée"}
+    explication: "Le schéma pydantic est un contrat d'entrée : FastAPI refuse la requête avec le code 422 avant d'appeler la fonction, et dit quel champ pose problème. Sans lui, un champ manquant ferait planter le calcul, et une linéarité de 1,7, impossible par définition, serait donnée au modèle qui rendrait une probabilité sans aucun sens, sans erreur. Le refus est la bonne panne : visible, expliquée, et sans effet sur les compteurs de surveillance."
+  - id: preparation-divergente
+    titre: "La préparation du service diffère de celle de l'entraînement"
+    casse: ["noeud:calcul-regularite", "noeud:tableau"]
+    aval: []
+    symptome: "Sans regularite : « ValueError: X has 5 features, but RandomForestClassifier is expecting 6 features as input. ». Pire, colonnes dans le désordre dans un tableau numpy : « aucune erreur levée ; décisions différentes : 131 sur 3000 ; sessions classées bot : 129 (bon ordre) contre 2 (désordre) »."
+    diagnostic: "lab/mlops/py.sh lab/mlops/scenarios/10-mauvaise-entree.py"
+    diagnostic_options:
+      - {o: "lab/mlops/py.sh", d: "raccourci de « x.sh -- python » : lance le script dans un conteneur jetable du labo"}
+      - {o: "10-mauvaise-entree.py", d: "quatre cas : 5 colonnes au lieu de 6, une colonne renommée et des colonnes dans le désordre avec un DataFrame, puis le désordre avec un tableau numpy"}
+    explication: "Le modèle ne connaît que des positions de colonnes ; c'est au service de les remplir exactement comme à l'entraînement. Une colonne en moins se voit tout de suite. Une colonne mal calculée ou deux colonnes échangées ne se voient pas : la forêt rend des probabilités, simplement fausses. On appelle ce décalage training-serving skew. Les défenses : une seule fonction de préparation partagée entre l'entraînement et le service, ou un modèle entraîné sur un DataFrame, dont scikit-learn vérifie les noms et l'ordre des colonnes, comme le montrent les cas 2 et 3 du scénario."
+  - id: seuil-different
+    titre: "Le service n'applique pas le seuil annoncé"
+    casse: ["noeud:seuil"]
+    aval: []
+    symptome: "Lancée avec SEUIL=0.3, l'API annonce « 0.3 » dans /sante. Sur la semaine 2, l'artefact classe bot 132 sessions à 0,3, 129 à 0,5 et 14 seulement à 0,7, soit 127, 125 et 14 bots attrapés sur 181."
+    diagnostic: "lab/mlops/x.sh -- env SEUIL=0.3 python -c \"import sys; sys.path.insert(0, 'lab/mlops/api'); from fastapi.testclient import TestClient; from app import app; print(TestClient(app).get('/sante').json()['seuil'])\"\nlab/mlops/x.sh -- python -c \"import sys, joblib; sys.path.insert(0, 'lab/mlops/scenarios'); from commun import charge, ajoute_regularite, NUMERIQUES; s2 = ajoute_regularite(charge(2)); p = joblib.load('lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib').predict_proba(s2[NUMERIQUES + ['regularite']].to_numpy())[:, 1]; [print('seuil', t, ': classées bot', int((p >= t).sum()), '; bots attrapés', int(((p >= t) & (s2.est_bot == 1)).sum()), 'sur', int(s2.est_bot.sum())) for t in (0.3, 0.5, 0.7)]\""
+    diagnostic_options:
+      - {o: "env SEUIL=0.3", d: "donne la variable d'environnement SEUIL à l'application, comme le ferait le déploiement"}
+      - {o: "get('/sante').json()['seuil']", d: "le seuil réellement appliqué par le service, à comparer au rapport du modèle"}
+      - {o: "for t in (0.3, 0.5, 0.7)", d: "compte, pour trois seuils, les sessions classées bot et les bots attrapés par l'artefact sur la semaine 2"}
+    explication: "Le seuil fait partie du modèle autant que la forêt : c'est lui qui transforme une probabilité en blocage. Ici il vit dans le code de l'API et une variable d'environnement, pas dans l'artefact ; un déploiement qui le change, ou qui l'oublie, modifie le comportement sans toucher au fichier. À 0,7, le service n'attrape plus que 14 bots sur 181. On versionne le seuil avec l'artefact, et /sante l'affiche pour qu'on puisse le vérifier après chaque déploiement."

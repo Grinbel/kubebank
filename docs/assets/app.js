@@ -215,6 +215,7 @@
     if (/^c-/.test(page)) key = "accueil";
     if (/^e-/.test(page)) key = "entretiens";
     if (/^chaine-/.test(page)) key = "chaines";
+    if (/^ep-/.test(page)) key = "parcours";
     var scope = document;
     if (ARTIFACT) {
       document.querySelectorAll("[data-subnav]").forEach(function (row) {
@@ -246,9 +247,11 @@
     }
     var page = labo || (el ? el.closest("main.page") : null);
     if (!page) { page = document.getElementById("accueil"); el = page; }
+    var venue = page.hidden;
     document.querySelectorAll("main.page").forEach(function (m) { m.hidden = m !== page; });
     markNav(page.getAttribute("data-page"), page.getAttribute("data-domain"));
-    if (labo) return;
+    // Arrivée dans un labo depuis une autre page (renvoi d'un épisode) : on repart du haut.
+    if (labo) { if (venue) window.scrollTo(0, 0); return; }
     if (el === page) window.scrollTo(0, 0);
     else el.scrollIntoView();
   }

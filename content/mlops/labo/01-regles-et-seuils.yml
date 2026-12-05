@@ -1,0 +1,240 @@
+# Module L01 du Labo ML (mlops-labo-programme.md, « L01 — Règles et seuils », épisode M1).
+# Format : theme/sim/ml/MODULES.md ; moteur : theme/sim/ml/engine.js (ENGINE.md §4).
+# La solution et les erreurs typiques ne sont jamais publiées (build.py les retire).
+#
+# Chiffres d'appui, relevés par lab/mlops/scenarios/01-regle-if-else.py (mlops-donnees.md §4.2)
+# et rejoués à l'identique par le moteur (les règles sont déterministes) :
+#   R-M1-3 : règle clics_par_min > 40 en semaine 1 : 106 bots sur 121, 48 humains bloqués sur 2879.
+#   R-M1-4 : la même règle en semaine 2 : 14 bots sur 181.
+#   R-M1-7 : meilleure règle à une colonne brute sur la semaine 1 : clics_par_min > 46,9, 39 erreurs.
+# Seuils d'objectif propres au module, calculés par le moteur puis rejoués à l'identique dans le
+# conteneur (pandas et scikit-learn 1.9.1, lab/mlops/py.sh) et par tools/oracle_ml.py (2026-12-05) :
+#   ex. 1 : au moins 85 % des bots et au plus 2 % des humains : tenu pour un seuil de 38 à 45
+#           inclus (sens > ou >=, curseur au pas de 1), soit 8 positions.
+#   ex. 2 : la règle à 40 attrape 14 bots sur 181 en semaine 2 (R-M1-4) : fourchette « 0 à 45 ».
+#   ex. 3 : au plus 45 erreurs : l'optimum fait 39 (seuil 47 au pas de 0,5 ; 46,9 dans l'épisode) ;
+#           la marge de 6 laisse les seuils de 45 à 49,5 (sens >), 10 positions du curseur. Aucune
+#           autre mesure brute ne descend sous 53 erreurs. En semaine 2, chacun de ces seuils
+#           n'attrape que 12 bots sur 181 (conclusion).
+#   ex. 4 : au plus 30 erreurs : la meilleure paire relevée par le moteur (clics_par_min > 37,3 ET
+#           linearite_souris > 0,804) fait 23 erreurs ; au pas des curseurs, 24 (35 et 0,805, sens >) ;
+#           724 couples tiennent l'objectif (clics de 31 à 47,5, linéarité de 0,61 à 0,83). Aucune
+#           règle à une colonne ne descend sous 39, et avec OU non plus (39 au mieux).
+#   ex. 5 : sur la moitié de jugement, au moins 80 % des bots et au plus 1,25 % des humains. Ces
+#           parts sont tenues sur la moitié de réglage pour un seuil de 44 à 47 (pas de 1), et
+#           chacun de ces seuils les tient aussi sur la moitié de jugement (44 à 49) : qui règle
+#           honnêtement réussit. Avec 85 % et 1,5 %, la moitié de réglage n'acceptait que 41 et 42,
+#           et 41 échouait au jugement (25 humains bloqués sur 1440, 1,7 %).
+id: regles-et-seuils
+numero: 1
+titre: "Règles et seuils"
+resume: "Écrire une règle if/else qui attrape les bots, la régler en essayant, la voir casser en semaine 2, et apprendre à choisir son seuil sur un autre jeu que celui qui juge."
+episode: m1-eveil
+exercices:
+  - id: seuil-a-l-oeil
+    titre: "Le seuil à l'œil"
+    type: seuil
+    oracle: true
+    types_erreur: [seuil-sens, seuil-compromis]
+    concept: |
+      Une règle de détection tient en trois morceaux : une colonne (ici la vitesse de clic, en clics par minute), un sens (au-dessus ou en dessous) et un seuil. Toutes les sessions du bon côté du seuil sont classées bot, les autres humaines.
+
+      L'histogramme montre la colonne pour les 3000 sessions de la semaine 1, les humains d'une couleur et les bots d'une autre. La zone teintée est celle que ta règle classe bot. Chaque position du curseur échange des bots ratés contre des humains bloqués : il n'existe pas de seuil gratuit.
+    consigne: "La règle de départ bloque presque tous les humains et laisse passer presque tous les bots. Règle le sens et le seuil pour attraper au moins 85 % des bots de la semaine 1 sans bloquer plus de 2 % des humains."
+    donnees: {jeu: botgen, semaines: [1], colonnes_visibles: [clics_par_min]}
+    depart:
+      regles:
+        - {colonne: clics_par_min, sens: "<=", seuil: 40}
+    modifiable: [regles.0.sens, regles.0.seuil]
+    objectifs:
+      - {id: attrape, type: attrape-min, jeu: "semaine:1", part: 0.85, libelle: "au moins 85 % des bots de la semaine 1 attrapés"}
+      - {id: bloque, type: bloque-max, jeu: "semaine:1", part: 0.02, libelle: "au plus 2 % des humains de la semaine 1 bloqués"}
+    solution:
+      modifications: {regles: {0: {sens: ">", seuil: 42}}}
+    erreurs_typiques:
+      - nom: "seuil bougé, sens oublié"
+        reponse: {modifications: {regles: {0: {seuil: 60}}}}
+        code: ML_SEUIL_SENS
+        ou: {genre: seuil, curseur: "regle:0"}
+      - nom: "sens corrigé, seuil trop bas : on bloque des humains"
+        reponse: {modifications: {regles: {0: {sens: ">", seuil: 20}}}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {curseur: "regle:0", cote: trop-bas}
+      - nom: "sens corrigé, seuil trop haut : des bots passent"
+        reponse: {modifications: {regles: {0: {sens: ">", seuil: 60}}}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {curseur: "regle:0", cote: trop-haut}
+
+  - id: lundi-les-bots-ralentissent
+    titre: "Lundi, les bots ralentissent"
+    type: calcul
+    oracle: true
+    types_erreur: [colonne-fragile]
+    concept: |
+      Une règle se règle sur des données passées et sert sur des données futures. Entre les deux, l'adversaire peut changer de comportement : un bot qui se sait repéré à sa vitesse n'a qu'à ralentir.
+
+      Avant de regarder, prédis. Écrire sa prédiction d'abord, c'est se donner une chance d'être surpris, donc d'apprendre quelque chose.
+    consigne: "On garde la règle `clics_par_min > 40`, qui attrapait 106 bots sur 121 en semaine 1. En semaine 2, les bots changent de stratégie. Combien des 181 bots de la semaine 2 la règle attrape-t-elle ?"
+    visuel:
+      type: histogramme
+      colonne: clics_par_min
+      semaines: [1, 2]
+      regle: {colonne: clics_par_min, sens: ">", seuil: 40}
+      apres_indice: 2
+      legende: "La vitesse de clic des deux semaines, avec la règle `clics_par_min > 40`."
+    champs:
+      - id: s2
+        libelle: "Bots attrapés en semaine 2, sur 181"
+        question: prediction
+        saisie: choix
+        type_erreur: colonne-fragile
+        entree:
+          configuration:
+            donnees: {jeu: botgen, semaines: [2]}
+            modele:
+              type: regles
+              regles: [{colonne: clics_par_min, sens: ">", seuil: 40}]
+            test: null
+          chemin: entrainement.bots_attrapes
+          choix:
+            - {id: q1, min: 0, max: 45, libelle: "entre 0 et 45"}
+            - {id: q2, min: 46, max: 90, libelle: "entre 46 et 90"}
+            - {id: q3, min: 91, max: 135, libelle: "entre 91 et 135"}
+            - {id: q4, min: 136, max: 181, libelle: "entre 136 et 181"}
+    indices:
+      ML_COLONNE_FRAGILE:
+        - "Ta prédiction suppose que les bots de la semaine 2 se comportent comme ceux de la semaine 1."
+        - "Une règle ne voit qu'une colonne ; si l'adversaire peut changer cette colonne à volonté, la règle ne tient que tant qu'il ne le fait pas."
+        - "Sur l'histogramme des deux semaines, de quel côté du seuil la bosse des bots se trouve-t-elle maintenant ?"
+    solution: {s2: q1}
+    erreurs_typiques:
+      - {nom: "la règle tient comme en semaine 1", reponse: {s2: q4}, code: ML_COLONNE_FRAGILE, ou: {id: s2}}
+      - {nom: "elle perd un peu de terrain", reponse: {s2: q3}, code: ML_COLONNE_FRAGILE, ou: {id: s2}}
+
+  - id: mieux-que-l-oeil
+    titre: "Mieux que l'œil"
+    type: seuil
+    oracle: true
+    types_erreur: [seuil-compromis, seuil-sens]
+    concept: |
+      Plutôt que de viser une part de bots et une part d'humains, on peut compter les erreurs : un bot raté est une erreur, un humain bloqué aussi. La meilleure règle est celle qui en fait le moins.
+
+      Cette règle ne se devine pas, elle se trouve en essayant : pour chaque colonne, on balaie les seuils possibles et on compte. Une machine fait ça mieux que l'œil ; ici, tu le fais à la main avec le curseur. Le compteur sous l'histogramme te donne le nombre d'erreurs à chaque position.
+    consigne: "Ta règle de départ, `clics_par_min > 40`, fait 63 erreurs en semaine 1. Change la colonne, le sens ou le seuil pour descendre à 45 erreurs au plus. Une seule règle, sur une des cinq mesures brutes."
+    donnees:
+      jeu: botgen
+      semaines: [1]
+      colonnes_visibles: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+    depart:
+      regles:
+        - {colonne: clics_par_min, sens: ">", seuil: 40}
+    modifiable: [regles.0.colonne, regles.0.sens, regles.0.seuil]
+    palette: {pas: 0.5}
+    objectifs:
+      - {id: erreurs, type: erreurs-max, jeu: "semaine:1", n: 45, libelle: "au plus 45 erreurs en semaine 1 (bots ratés + humains bloqués)"}
+    indices:
+      ML_SEUIL_COMPROMIS:
+        - "Ta règle fait encore trop d'erreurs : regarde quel genre d'erreur domine dans le compteur."
+        - "Le nombre d'erreurs passe par un minimum quand on balaie le seuil ; de part et d'autre, une des deux sortes d'erreurs grossit."
+        - "Si les humains bloqués dominent, dans quel sens faut-il pousser le curseur, et jusqu'où avant que les bots ratés ne prennent le relais ?"
+    solution:
+      modifications: {regles: {0: {seuil: 47}}}
+    erreurs_typiques:
+      - nom: "seuil de départ gardé"
+        reponse: {modifications: {regles: {0: {seuil: 40}}}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {curseur: "regle:0", cote: trop-bas}
+      - nom: "seuil poussé trop loin"
+        reponse: {modifications: {regles: {0: {seuil: 60}}}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {curseur: "regle:0", cote: trop-haut}
+      - nom: "une autre colonne qui ne peut pas faire mieux"
+        reponse: {modifications: {regles: {0: {colonne: nb_requetes, seuil: 193}}}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {genre: colonne, groupe: retenues}
+      - nom: "sens inversé"
+        reponse: {modifications: {regles: {0: {sens: "<=", seuil: 47}}}}
+        code: ML_SEUIL_SENS
+    conclusion: "Ta règle fait mieux que celle choisie à l'œil sur la semaine 1. Essayée sur la semaine 2, pourtant, elle n'attrape plus que 12 des 181 bots, comme la règle apprise de l'épisode. Chercher le meilleur seuil sur une semaine ne protège pas d'un adversaire qui change de comportement la semaine suivante, et aucune règle sur une seule mesure brute ne tient les deux semaines."
+
+  - id: deux-regles-un-et
+    titre: "Deux règles, un ET"
+    type: seuil
+    oracle: true
+    types_erreur: [seuil-compromis, seuil-sens]
+    concept: |
+      Une seule colonne plafonne vite : la meilleure règle sur la vitesse de clic fait encore 39 erreurs. On peut combiner deux conditions. Avec ET, une session n'est classée bot que si elle passe les deux règles : chaque règle ajoutée retire des sessions de la zone bot. Avec OU, il suffit d'en passer une : chaque règle ajoutée en remet.
+
+      Deux règles reliées par ET, c'est déjà un petit arbre de décision : une première question, puis une seconde pour les sessions qui ont répondu oui.
+
+      Ici, la seconde règle porte sur la linéarité des trajectoires de souris, entre 0 (trajectoire tortueuse) et 1 (ligne droite parfaite).
+    consigne: "La seconde règle, `linearite_souris > 0`, est vraie pour toutes les sessions : elle ne retire personne de la zone bot, donc ne sert à rien. Règle les deux règles et le connecteur pour descendre à 30 erreurs au plus en semaine 1."
+    donnees:
+      jeu: botgen
+      semaines: [1]
+      colonnes_visibles: [clics_par_min, linearite_souris]
+    depart:
+      connecteur: et
+      regles:
+        - {colonne: clics_par_min, sens: ">", seuil: 40}
+        - {colonne: linearite_souris, sens: ">", seuil: 0}
+    modifiable: [regles.*.sens, regles.*.seuil, connecteur]
+    palette: {pas: 0.5, pas_par_colonne: {linearite_souris: 0.005}}
+    objectifs:
+      - {id: erreurs, type: erreurs-max, jeu: "semaine:1", n: 30, libelle: "au plus 30 erreurs en semaine 1"}
+    indices:
+      ML_SEUIL_COMPROMIS:
+        - "Le curseur surligné est celui qui laisse passer l'erreur dominante."
+        - "Avec ET, une session doit passer les deux règles pour être bloquée, et la seconde peut donc retirer de la zone bot des humains que la première y met ; avec OU, elle ne peut qu'en ajouter."
+        - "Parmi les humains que la première règle bloque, qu'est-ce qui les distingue des bots sur la seconde colonne ?"
+    solution:
+      modifications: {regles: {0: {seuil: 37.5}, 1: {seuil: 0.8}}}
+    erreurs_typiques:
+      - nom: "seconde règle laissée inutile"
+        reponse: {modifications: {regles: {0: {seuil: 47}}}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {curseur: "regle:0", cote: trop-haut}
+      - nom: "OU à la place de ET"
+        reponse: {modifications: {connecteur: ou, regles: {0: {seuil: 37.5}, 1: {seuil: 0.8}}}}
+        code: ML_CONNECTEUR_INADAPTE
+        ou: {champ: connecteur}
+      - nom: "seconde règle à l'envers"
+        reponse: {modifications: {regles: {0: {seuil: 37.5}, 1: {sens: "<=", seuil: 0.8}}}}
+        code: ML_SEUIL_SENS
+        ou: {curseur: "regle:1"}
+
+  - id: ou-as-tu-choisi-ton-seuil
+    titre: "Où as-tu choisi ton seuil ?"
+    type: seuil
+    oracle: true
+    types_erreur: [seuil-choisi-sur-test]
+    concept: |
+      La semaine 1 est coupée en deux moitiés tirées au hasard, avec la même part de bots dans chacune, à un bot près. La première sert à régler le seuil : c'est le jeu de réglage. La seconde sert à juger la règle une fois le seuil choisi : c'est le jeu de jugement.
+
+      Si tu règles le seuil en regardant le jeu de jugement, le score qu'il donne ensuite n'est plus une mesure : c'est le résultat d'un ajustement. Il annonce ce que la règle ferait sur des sessions qu'elle a déjà vues, pas sur des sessions neuves. Ce découpage, réglage d'un côté et jugement de l'autre, revient dans tous les épisodes suivants.
+    consigne: "Choisis un seuil pour `clics_par_min` qui attrape au moins 80 % des bots et bloque au plus 1,25 % des humains, ces deux parts étant mesurées sur la moitié de jugement. Le sélecteur au-dessus de l'histogramme décide quelle moitié tu regardes pendant le réglage."
+    donnees: {jeu: botgen, semaines: [1], colonnes_visibles: [clics_par_min]}
+    jeux:
+      reglage: {semaines: [1], moitie: {numero: 1, graine: 0}, libelle: "moitié de réglage"}
+      jugement: {semaines: [1], moitie: {numero: 2, graine: 0}, libelle: "moitié de jugement"}
+    jeu_cache: jugement
+    depart:
+      reglage_sur: jugement
+      regles:
+        - {colonne: clics_par_min, sens: ">", seuil: 30}
+    modifiable: [regles.0.seuil, reglage_sur]
+    objectifs:
+      - {id: protocole, type: choisi-sur, jeu: reglage, libelle: "le seuil est réglé sur la moitié de réglage"}
+      - {id: attrape, type: attrape-min, jeu: jugement, part: 0.80, libelle: "au moins 80 % des bots de la moitié de jugement attrapés"}
+      - {id: bloque, type: bloque-max, jeu: jugement, part: 0.0125, libelle: "au plus 1,25 % des humains de la moitié de jugement bloqués"}
+    solution:
+      modifications: {reglage_sur: reglage, regles: {0: {seuil: 45}}}
+    erreurs_typiques:
+      - nom: "bon seuil, trouvé en regardant le jeu de jugement"
+        reponse: {modifications: {regles: {0: {seuil: 45}}}}
+        code: ML_SEUIL_CHOISI_SUR_TEST
+        ou: {etape: reglage, jeu: jugement}
+      - nom: "bon jeu, seuil trop bas"
+        reponse: {modifications: {reglage_sur: reglage}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {cote: trop-bas}

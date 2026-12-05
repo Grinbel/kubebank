@@ -1,0 +1,191 @@
+id: derive-reentrainement
+titre: "De la dérive à l'alerte, puis au réentraînement"
+resume: "Le modèle déployé, une forêt sur les cinq mesures et regularite, juge chaque jour les sessions de la semaine 2. Deux signaux arrivent tout de suite, sans étiquette : la part de sessions classées bot et la dérive de chaque colonne par rapport à la semaine 1. Le rappel, lui, attend les étiquettes de la modération. Des règles écrites d'avance lisent ces signaux et déclenchent l'alerte ; on réentraîne alors sur une fenêtre qui contient le comportement nouveau, et l'on compare le candidat au modèle en place sur des jours qu'aucun des deux n'a vus. La chaîne suit les scénarios 12-surveillance.py et 06-derive.py."
+verifie: "2026-12-05 dans le conteneur du labo sysbank-mlops:2026-12-05 (Python 3.12.16, scikit-learn 1.9.1, SciPy 1.18.1) : scénarios 12-surveillance.py (artefact bot-hunter-sklearn-1.9.1.joblib rechargé) et 06-derive.py relancés ; définition du PSI lue dans la fonction psi() de 06-derive.py et de 12-surveillance.py ; décisions de l'artefact sur les sessions tactiles relevées ; SciPy, scipy.stats.ks_2samp."
+colonnes:
+  - {id: production, titre: "Production du jour", sous_titre: "le modèle juge les sessions"}
+  - {id: immediat, titre: "Signaux immédiats", sous_titre: "sans attendre d'étiquette"}
+  - {id: retarde, titre: "Signal retardé", sous_titre: "quand les étiquettes arrivent"}
+  - {id: alerte, titre: "Alerte", sous_titre: "des règles fixées avant de regarder"}
+  - {id: reentrainement, titre: "Réentraînement", sous_titre: "apprendre le comportement nouveau"}
+  - {id: comparaison, titre: "Comparaison", sous_titre: "avant de remplacer le modèle"}
+noeuds:
+  - id: sessions
+    col: production
+    type: paquet
+    titre: "Sessions du jour"
+    sous: "403 à 483 par jour, du 9 au 15 novembre"
+    lignes:
+      - {k: "nouveau", v: "bots ralentis, bots furtifs, deux fois et demie plus d'humains au doigt (1050 sessions tactiles contre 420)"}
+    voir: "lab/mlops/x.sh -- python -c \"import sys; sys.path.insert(0, 'lab/mlops/scenarios'); from commun import charge; print(charge(2).debut.str[:10].value_counts().sort_index().to_string())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "lance la commande dans un conteneur jetable du labo, dépôt monté sous /labo, sans réseau ; « -- » sépare les options de x.sh de la commande"}
+      - {o: "debut.str[:10].value_counts().sort_index()", d: "garde la date de l'horodatage de début et compte les sessions de chaque jour"}
+  - id: modele
+    col: production
+    type: acteur
+    titre: "Modèle déployé"
+    sous: "forêt, cinq mesures + regularite, entraînée sur la semaine 1"
+    lignes:
+      - {k: "artefact", v: "bot-hunter-sklearn-1.9.1.joblib"}
+      - {k: "semaine 1", v: "4,0 % des sessions classées bot"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; r = json.load(open('lab/mlops/modeles/bot-hunter-sklearn-1.9.1.reference.json')); print(r['sklearn'], r['variables'])\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "reference.json", d: "la fiche écrite à côté de l'artefact par 07-serialise.py : version de scikit-learn et colonnes attendues"}
+  - id: part-bot
+    col: immediat
+    type: objet
+    titre: "Part de sessions classées bot"
+    sous: "la sortie du modèle, chaque jour"
+    lignes:
+      - {k: "semaine 1", v: "4,0 %"}
+      - {k: "semaine 2", v: "de 3,7 % à 5,0 % selon le jour"}
+      - {k: "étiquettes", v: "de 5,2 % à 6,9 % de bots selon le jour"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/12-surveillance.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "raccourci de « x.sh -- python » : lance le script dans un conteneur jetable du labo"}
+      - {o: "12-surveillance.py", d: "colonnes « classée bot » et « étiquetée » du tableau jour par jour"}
+  - id: psi
+    col: immediat
+    type: acteur
+    titre: "PSI et KS par colonne"
+    sous: "comparer la distribution du jour à celle de la semaine 1"
+    lignes:
+      - {k: "distribution", v: "comment les valeurs d'une colonne se répartissent"}
+      - {k: "PSI", v: "on coupe la semaine 1 en 10 tranches de même effectif ; pour chaque tranche, l'écart entre la part du jour et celle de la semaine 1, multiplié par le logarithme de leur rapport ; on additionne ; au-delà de 0,25, dérive forte"}
+      - {k: "KS", v: "le plus grand écart entre les deux courbes de parts cumulées"}
+      - {k: "semaine 2", v: "PSI max chaque jour sur linearite_souris : 0,185 à 0,313"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/06-derive.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "06-derive.py", d: "première section : PSI, lecture et KS de chaque colonne sur toute la semaine 2 ; « linearite_souris 0.237 modérée 0.214 1.51e-60 »"}
+  - id: moderation
+    col: retarde
+    type: externe
+    titre: "Étiquettes de la modération"
+    sous: "arrivent des jours après la session"
+    lignes:
+      - {k: "coût", v: "du temps humain, donc en retard et partielles en vrai"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; d = {c['nom']: c['sens'] for c in json.load(open('content/mlops/donnees/schema.json'))['colonnes']}; print(d['est_bot'])\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "python -c", d: "affiche le sens de la colonne est_bot : posée par l'équipe de modération"}
+  - id: rappel
+    col: retarde
+    type: objet
+    titre: "Rappel du jour"
+    sous: "part des bots étiquetés que le modèle a attrapés"
+    lignes:
+      - {k: "semaine 2", v: "de 56,2 % à 76,9 % selon le jour"}
+      - {k: "manque", v: "les furtifs : leurs mesures sont humaines"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/12-surveillance.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "12-surveillance.py", d: "colonne « rappel » du tableau jour par jour"}
+  - id: regle
+    col: alerte
+    type: config
+    titre: "Règles d'alerte écrites d'avance"
+    sous: "fixées avant de regarder la semaine 2"
+    lignes:
+      - {k: "A1", v: "PSI d'une colonne > 0,25"}
+      - {k: "A2", v: "part classée bot hors de 2 % à 6 %"}
+      - {k: "A3", v: "écart de plus d'un point entre part classée et part étiquetée"}
+      - {k: "A4", v: "rappel du jour < 80 %"}
+    voir: "lab/mlops/x.sh -- python -c \"import ast; print(ast.get_docstring(ast.parse(open('lab/mlops/scenarios/12-surveillance.py').read())))\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "ast.get_docstring(ast.parse(…))", d: "affiche le texte d'en-tête du script, où les quatre règles sont écrites"}
+  - id: alerte
+    col: alerte
+    type: paquet
+    titre: "Alertes de la semaine"
+    sous: "jours sur 7 où chaque règle se déclenche"
+    lignes:
+      - {k: "A1", v: "3 jours"}
+      - {k: "A2", v: "0 jour"}
+      - {k: "A3", v: "6 jours"}
+      - {k: "A4", v: "7 jours"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/12-surveillance.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "12-surveillance.py", d: "section « Bilan des 7 jours »"}
+  - id: fenetre
+    col: reentrainement
+    type: config
+    titre: "Fenêtre de réentraînement"
+    sous: "semaine 1 + les 9, 10 et 11 novembre"
+    lignes:
+      - {k: "pourquoi", v: "les trois jours contiennent des bots lents et furtifs, étiquetés"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/06-derive.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "06-derive.py", d: "ligne « réentraînement : semaine 1 + 3 premiers jours de s2, jugé sur les 4 suivants »"}
+  - id: candidat
+    col: reentrainement
+    type: objet
+    titre: "Modèle candidat"
+    sous: "même forêt, mêmes colonnes, données récentes en plus"
+    lignes:
+      - {k: "réglages", v: "200 arbres, au moins 3 sessions par feuille, graine 0"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/06-derive.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "06-derive.py", d: "ligne « modèle M4 réentraîné » de la dernière section"}
+  - id: comparaison
+    col: comparaison
+    type: geste
+    titre: "Comparaison sur les 12 au 15 novembre"
+    sous: "des jours qu'aucun des deux modèles n'a vus"
+    lignes:
+      - {k: "F1", v: "note de 0 à 1 qui combine le rappel et la précision, cette dernière étant la part des alertes qui visent vraiment un bot"}
+      - {k: "en place", v: "F1 0,814, rappel 69,9 %, furtifs 0 sur 23"}
+      - {k: "candidat", v: "F1 0,950, rappel 93,2 %, furtifs 23 sur 23"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/06-derive.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "06-derive.py", d: "les quatre dernières lignes : « modèle M4 semaine 1 seule … F1 0.814 », « furtifs attrapés : 0 sur 23 », puis « modèle M4 réentraîné … F1 0.950 », « 23 sur 23 »"}
+liens:
+  - {de: sessions, a: modele, type: envoie, etape: 1, label: "mesures de chaque session", recit: "Chaque jour, les sessions passent par le modèle déployé, qui décide pour chacune : bot ou humain."}
+  - {de: modele, a: part-bot, type: cree, etape: 2, label: "décisions du jour", recit: "La part de sessions classées bot se calcule aussitôt, sans attendre personne. En semaine 1, elle valait 4,0 %."}
+  - {de: psi, a: sessions, type: lit, etape: 3, label: "chaque colonne contre la semaine 1", recit: "En parallèle, on compare la répartition de chaque colonne du jour à celle de la semaine 1. C'est la linéarité qui bouge le plus : de plus en plus de sessions ont des trajets presque droits."}
+  - {de: moderation, a: rappel, type: envoie, etape: 4, label: "étiquettes, des jours plus tard", recit: "Plus tard, la modération étiquette les sessions du jour. On peut enfin compter les bots que le modèle a attrapés : c'est le rappel."}
+  - {de: part-bot, a: regle, type: envoie, etape: 5, label: "A2 : 3,7 % à 5,0 %", recit: "Les règles lisent la part classée bot : elle reste chaque jour entre 2 et 6 %, A2 ne se déclenche jamais."}
+  - {de: psi, a: regle, type: envoie, etape: 5, label: "A1 : PSI max 0,185 à 0,313", recit: "Elles lisent le PSI : il dépasse 0,25 trois jours sur sept, toujours sur la linéarité."}
+  - {de: rappel, a: regle, type: envoie, etape: 6, label: "A4 : rappel sous 80 %", recit: "Quand les étiquettes arrivent, elles lisent le rappel : sous 80 % chaque jour. A3 compare aussi la part classée bot à la part étiquetée, six jours sur sept l'écart dépasse un point."}
+  - {de: regle, a: alerte, type: cree, etape: 7, label: "A1 3 j, A2 0 j, A3 6 j, A4 7 j", recit: "Le bilan de la semaine : les règles fondées sur les étiquettes sonnent tous les jours, celle sur la part classée bot jamais."}
+  - {de: alerte, a: fenetre, type: declenche, etape: 8, label: "réentraîner", recit: "L'alerte déclenche un réentraînement. On choisit une fenêtre qui contient le comportement nouveau, étiqueté : la semaine 1 et les trois premiers jours de la semaine 2."}
+  - {de: fenetre, a: candidat, type: cree, etape: 9, label: "même forêt, données récentes", recit: "On entraîne un candidat avec exactement les mêmes réglages que le modèle en place : seule la fenêtre de données change."}
+  - {de: candidat, a: comparaison, type: envoie, etape: 10, label: "F1 0,950 contre 0,814", recit: "Le candidat est jugé sur les quatre jours suivants, du 12 au 15 novembre, qu'il n'a jamais vus, exactement comme le modèle en place sur les mêmes jours. Il attrape les 23 furtifs, l'ancien aucun : il mérite de le remplacer."}
+pannes:
+  - id: alerte-faux-positif
+    titre: "Une alerte de dérive qui ne signale aucune panne"
+    casse: ["lien:psi>regle"]
+    aval: []
+    symptome: "A1 se déclenche « 3 jour(s) sur 7 », toujours sur linearite_souris (PSI 0,313 le 9 novembre). Sur la semaine entière, la tranche des linéarités supérieures à 0,984 passe de 10,2 % à 26,1 % des sessions."
+    diagnostic: "lab/mlops/py.sh lab/mlops/scenarios/06-derive.py\nlab/mlops/x.sh -- python -c \"import sys, joblib; sys.path.insert(0, 'lab/mlops/scenarios'); from commun import charge, ajoute_regularite, NUMERIQUES; s2 = ajoute_regularite(charge(2)); m = joblib.load('lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib'); print(s2.assign(bot=m.predict(s2[NUMERIQUES + ['regularite']].to_numpy())).groupby('profil').bot.mean().round(3))\""
+    diagnostic_options:
+      - {o: "06-derive.py", d: "section « Le détail pour linearite_souris : part des sessions par tranche (déciles de la semaine 1) »"}
+      - {o: "joblib.load(…)", d: "recharge l'artefact déployé ; la commande affiche, pour chaque profil de la semaine 2, la part classée bot : 0.0 pour tactile"}
+    explication: "Une application mobile est sortie : les humains au doigt passent de 14 % à 35 % des sessions, et leur pointeur saute en ligne droite. La distribution de la linéarité change vraiment, mais le modèle les gère très bien : il ne classe bot aucune des 1050 sessions tactiles de la semaine 2. Une dérive des données n'est pas une panne du modèle : c'est une raison d'aller regarder, pas de réentraîner à l'aveugle. Une règle de dérive seule réveille l'équipe pour rien."
+  - id: alerte-muette
+    titre: "Les signaux sans étiquette ne voient pas les bots qui manquent"
+    casse: ["lien:part-bot>regle"]
+    aval: []
+    symptome: "A2 : « 0 jour(s) sur 7 », la part classée bot reste entre 3,7 % et 5,0 % ; pendant ce temps A4 sonne 7 jours sur 7, rappel de 56,2 % à 76,9 %. Sur toutes les sessions, clics_par_min a un PSI de 0,011 (« stable ») ; chez les seules sessions étiquetées bot, il vaut 4,226."
+    diagnostic: "lab/mlops/py.sh lab/mlops/scenarios/12-surveillance.py\nlab/mlops/py.sh lab/mlops/scenarios/06-derive.py"
+    diagnostic_options:
+      - {o: "12-surveillance.py", d: "le tableau jour par jour et le « Bilan des 7 jours »"}
+      - {o: "06-derive.py", d: "sections « Dérive des variables … toutes sessions » et « Dérive restreinte aux sessions étiquetées bot »"}
+    explication: "Les bots ne font que 6 % du trafic : même quand ils divisent leur vitesse de clic médiane par plus de six (61,1 à 9,3 clics par minute), la répartition globale de la vitesse ne bouge pas. Et le modèle déployé attrape les bots lents grâce à regularite, donc sa part de sessions classées bot reste normale ; ce qu'il rate, les 45 furtifs, ne laisse aucune trace dans ses sorties. Seules des étiquettes fraîches, même sur un échantillon, révèlent ce que le modèle ne voit pas."
+  - id: fenetre-sans-nouveaute
+    titre: "Réentraîner sur des données qui ne contiennent rien de nouveau"
+    casse: ["noeud:fenetre"]
+    aval: ["lien:candidat>comparaison"]
+    symptome: "Réentraîné sur la semaine 1 seule, le candidat est identique au modèle en place : « modèle M4 semaine 1 seule exactitude 98.1 % précision 97.3 % rappel 69.9 % F1 0.814 » et « furtifs attrapés : 0 sur 23 »."
+    diagnostic: "lab/mlops/py.sh lab/mlops/scenarios/06-derive.py"
+    diagnostic_options:
+      - {o: "lab/mlops/py.sh", d: "lance le script dans un conteneur jetable du labo"}
+      - {o: "06-derive.py", d: "dernière section : les deux lignes « modèle M4 semaine 1 seule » et « modèle M4 réentraîné », chacune suivie du nombre de furtifs attrapés"}
+    explication: "Réentraîner ne répare rien par soi-même : avec les mêmes données, mêmes réglages et même graine, on obtient le même modèle. Ce qui fait passer le F1 de 0,814 à 0,950, ce sont les trois jours de la semaine 2 et leurs étiquettes, qui montrent enfin des furtifs et des bots lents. La fenêtre doit contenir le comportement nouveau, étiqueté ; sans étiquettes récentes, pas de réentraînement utile."

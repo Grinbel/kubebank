@@ -60,7 +60,87 @@ XREF_RE = re.compile(r"\[\[([a-z0-9-]+)\]\]")
 FLAG_RE = re.compile(r"(?<![\w$./=:{-])(--?[A-Za-z][\w-]*)")
 FENCE_RE = re.compile(r"^(```+|~~~+)(.*)$")
 CODE_LABELS = {"bash": "commande", "console": "sortie observée", "yaml": "yaml", "json": "json",
-               "text": "", "ini": "ini", "toml": "toml", "go": "go", "dockerfile": "dockerfile"}
+               "text": "", "ini": "ini", "toml": "toml", "go": "go", "dockerfile": "dockerfile",
+               "python": "python"}
+
+# Parcours (domaine MLOps, PLAN-mlops §2) : un épisode par fichier parcours/<id>.md (l'ordre vient
+# du champ « episodes » de domaine.yml, pas du nom de fichier), sections
+# fixes dans cet ordre, toutes obligatoires. Les quatre premières sont les quatre temps du
+# cycle Expérience → Choc → Théorie → Correction, que la page rend visibles.
+EP_SECTIONS = [
+    ("experience", "L'expérience"),
+    ("choc", "Le choc"),
+    ("theorie", "La théorie"),
+    ("correction", "La correction"),
+    ("livrable", "Le livrable"),
+    ("demander", "Ce que tu sais maintenant demander"),
+    ("sources", "Sources"),
+]
+EP_SECTION_KEY = {title: key for key, title in EP_SECTIONS}
+EP_TEMPS = ("experience", "choc", "theorie", "correction")
+EP_KEYS = {"id", "module", "titre", "resume", "objectifs", "prerequis", "livrable", "questions_critiques"}
+EP_FILE_RE = re.compile(r"^([a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
+EP_MODULE_RE = re.compile(r"^[1-9][A-Z]?$")
+
+# Scènes (clôture ```scene, PLAN-mlops §0.4, programme mlops-parcours-programme.md §0.5) : une
+# visualisation décrite en YAML, dessinée par theme/sim/ml/scene.js avec le moteur
+# theme/sim/ml/engine.js. Le contrat (types, champs obligatoires et facultatifs, valeurs) est
+# dans CONTRIBUTING.md, section « Domaine MLOps » ; il est contrôlé ici, champ par champ.
+# Règle commune : semaine, couleur et normalisation acceptent une valeur, ou une liste de
+# valeurs que le lecteur fait alterner par un bouton (la première est l'état de départ).
+SCENE_COMMUNS_REQUIS = ("type", "caption", "description")
+SCENE_COMMUNS = {"type", "caption", "description", "id", "hauteur", "lie_a", "semaine", "filtre",
+                 "filtres", "revele"}
+SCENE_TYPES = {
+    "histogramme": {"libelle": "histogramme", "requis": ("donnees", "x"),
+                    "facultatifs": {"couleur", "normalisation", "cote", "extreme", "curseurs", "log"},
+                    "curseurs": {"seuil"}},
+    "nuage-2d": {"libelle": "nuage de points", "requis": ("donnees", "x", "y"),
+                 "facultatifs": {"couleur", "log", "surligne", "modele", "normalisation"},
+                 "curseurs": set()},
+    "frontiere-2d": {"libelle": "frontière de décision", "requis": ("donnees", "x", "y", "modele|modeles"),
+                     "facultatifs": {"couleur", "log", "surligne", "normalisation", "curseurs"},
+                     "curseurs": {"C", "max_depth", "n_estimators", "k", "seuil"}},
+    "clusters-2d": {"libelle": "clusters", "requis": ("donnees", "x", "y", "modele"),
+                    "facultatifs": {"couleur", "log", "surligne", "normalisation", "curseurs", "pas_a_pas"},
+                    "curseurs": {"k", "eps", "min_samples"}},
+    "matrice-seuil": {"libelle": "matrice de confusion et seuil", "requis": ("donnees", "modele"),
+                      "facultatifs": {"curseurs"}, "curseurs": {"seuil"}},
+    "courbe": {"libelle": "courbe", "requis": ("mesure",),
+               "facultatifs": {"donnees", "modele", "balayage", "tailles", "series", "x", "curseurs"},
+               "curseurs": {"position", "seuil", "seuil_alerte"}},
+    "derive": {"libelle": "dérive entre deux semaines", "requis": ("donnees", "x"),
+               "facultatifs": {"tranches", "reference", "curseurs"}, "curseurs": {"tranches"}},
+    "vue-3d": {"libelle": "vue en trois dimensions", "requis": ("donnees", "x", "y", "z"),
+               "facultatifs": {"couleur", "normalisation", "surligne"}, "curseurs": set()},
+    "barres": {"libelle": "barres d'importance", "requis": ("donnees", "modele|modeles", "importance"),
+               "facultatifs": {"normalisation"}, "curseurs": set()},
+}
+# Modèles qu'une scène fait entraîner par le moteur : type → hyperparamètres admis.
+SCENE_MODELES = {
+    "logistique": {"C", "class_weight"},
+    "arbre": {"max_depth", "min_samples_leaf", "class_weight"},
+    "foret": {"n_estimators", "max_depth", "min_samples_leaf", "class_weight"},
+    "knn": {"k"},
+    "kmeans": {"k", "init"},
+    "dbscan": {"eps", "min_samples"},
+}
+SCENE_MODELE_COMMUNS = {"type", "colonnes", "entraine_sur", "libelle"}
+SCENE_SUPERVISES = ("logistique", "arbre", "foret", "knn")
+SCENE_MESURES = ("validation", "apprentissage", "pr", "roc", "chronique")
+SCENE_SERIES = ("psi", "part_bot", "rappel")
+SCENE_IMPORTANCES = {"coefficients": ("logistique",), "impurete": ("arbre", "foret"),
+                     "permutation": SCENE_SUPERVISES}
+SCENE_NORMALISATIONS = ("aucune", "standard", "minmax")
+SCENE_CURSEUR_KEYS = {"param", "libelle", "min", "max", "pas", "valeur", "valeurs"}
+SCENE_DOSSIER = "sim/ml/"
+# Jeux de données cités par une scène : (domaine, nom) → {"nom", "path", "json"}. Rempli au
+# rendu, relu à l'écriture pour embarquer chaque jeu une seule fois par page.
+DONNEES = {}
+# Colonnes construites par le moteur, par domaine : {domaine: {nom: [colonnes sources]}}
+# (champ colonnes_construites de domaine.yml, contrôlé contre CONSTRUITES de engine.js).
+CONSTRUITES = {}
+CONSTRUITES_RE = re.compile(r"\bCONSTRUITES\s*=\s*\[([^\]]*)\]")
 
 
 class Problems:
@@ -195,6 +275,12 @@ class Renderer:
         self.formatter = HtmlFormatter(nowrap=True)
         self.path = None
         self.titles = {}
+        # Scènes : domaine du rendu (dossier des données), identifiants déjà pris dans le
+        # domaine (ils deviennent des ancres, uniques même dans la page unique), compteur.
+        self.dom = None
+        self.scene_ids = {}
+        self.scene_liens = []
+        self.nscenes = 0
 
     def fence(self, tokens, idx, options, env):
         tok = tokens[idx]
@@ -206,6 +292,8 @@ class Renderer:
             except diagram.DiagramError as exc:
                 self.problems.error(self.path, f"schéma : {exc}")
                 return ""
+        if lang == "scene":
+            return self.scene(code)
         if lang == "text":
             return f'<div class="code code-text"><pre>{html.escape(code)}</pre></div>\n'
         if lang == "console":
@@ -221,6 +309,452 @@ class Renderer:
         return (f'<div class="code code-{lang}"><div class="code-bar"><span>{label}</span>{copy}</div>'
                 f'<pre><code>{body}</code></pre></div>\n')
 
+    def scene(self, code):
+        """Clôture ```scene : contrôle le YAML (contrat SCENE_TYPES, CONTRIBUTING.md) et rend
+        une figure que theme/sim/ml/scene.js dessine. Sans JavaScript, la figure garde sa
+        légende, sa description et une phrase qui annonce la scène interactive."""
+        path = self.path
+        err = lambda m: self.problems.error(path, f"scène : {m}")
+        warn = lambda m: self.problems.warn(path, f"scène : {m}")
+        try:
+            spec = yaml.safe_load(code)
+        except yaml.YAMLError as exc:
+            err(f"YAML invalide : {exc}")
+            return ""
+        if not isinstance(spec, dict):
+            err("une scène est un dictionnaire YAML (type, caption, description, …)")
+            return ""
+        typ = spec.get("type")
+        if typ not in SCENE_TYPES:
+            err(f"type « {typ} » inconnu ; types admis : {', '.join(SCENE_TYPES)}")
+            return ""
+        regle = SCENE_TYPES[typ]
+        where = f"{typ}{' « ' + str(spec['id']) + ' »' if spec.get('id') else ''}"
+        err = lambda m: self.problems.error(path, f"scène {where} : {m}")
+        warn = lambda m: self.problems.warn(path, f"scène {where} : {m}")
+        admis = SCENE_COMMUNS | regle["facultatifs"] | {r for req in regle["requis"] for r in req.split("|")}
+        inconnus = sorted(set(map(str, spec)) - admis)
+        if inconnus:
+            err(f"champ(s) non admis pour ce type : {', '.join(inconnus)} ; champs admis : {', '.join(sorted(admis))}")
+        for key in SCENE_COMMUNS_REQUIS + regle["requis"]:
+            alts = key.split("|")
+            present = [k for k in alts if k in spec]
+            if not present:
+                err(f"champ « {' » ou « '.join(alts)} » obligatoire pour ce type")
+            elif len(present) > 1:
+                err(f"« {alts[0]} » et « {alts[1]} » s'excluent : un seul des deux")
+        texte = lambda v: isinstance(v, str) and bool(v.strip())
+        for key in ("caption", "description"):
+            if key in spec and not texte(spec[key]):
+                err(f"« {key} » est une phrase non vide")
+            elif key in spec and URL_RE.search(spec[key]):
+                err(f"URL dans « {key} » : les liens se citent dans Sources, marqués #link")
+
+        # Données, et colonnes connues pour contrôler les noms de colonnes.
+        noms, cols = [], None
+        if "donnees" in spec:
+            noms, cols = self.scene_donnees(spec["donnees"], err)
+            if noms:
+                spec["donnees"] = noms if isinstance(spec["donnees"], list) else noms[0]
+
+        construites = CONSTRUITES.get(self.dom["id"] if self.dom else "", {})
+
+        def colonne(val, key):
+            if not texte(val):
+                err(f"« {key} » est un nom de colonne")
+            elif cols is None:
+                return
+            elif val in construites:
+                manque = [c for c in construites[val] if c not in cols]
+                if manque:
+                    warn(f"« {key}: {val} » est construite à partir de {', '.join(construites[val])}, "
+                         f"absente(s) de {', '.join(noms)} : {', '.join(manque)}")
+            elif val not in cols:
+                warn(f"« {key}: {val} » n'est pas une colonne de {', '.join(noms)} (colonnes : {', '.join(cols)} ; "
+                     f"construites par le moteur : {', '.join(construites) or 'aucune'})")
+
+        for key in ("x", "y", "z"):
+            if key in spec:
+                colonne(spec[key], key)
+
+        def alterne(key, valide, quoi):
+            """Une valeur, ou une liste de 2 valeurs ou plus, distinctes (bouton qui alterne)."""
+            v = spec[key]
+            vals = v if isinstance(v, list) else [v]
+            if isinstance(v, list) and (len(v) < 2 or len(set(map(str, v))) != len(v)):
+                err(f"« {key} » en liste alterne entre au moins deux valeurs distinctes")
+            for x in vals:
+                if not valide(x):
+                    err(f"« {key} » : {x!r} n'est pas {quoi}")
+
+        if "semaine" in spec:
+            alterne("semaine", lambda x: isinstance(x, int) and not isinstance(x, bool) and x >= 1,
+                    "un numéro de semaine (entier à partir de 1)")
+        if "couleur" in spec:
+            alterne("couleur", texte, "un nom de colonne ou « aucune »")
+            for c in spec["couleur"] if isinstance(spec["couleur"], list) else [spec["couleur"]]:
+                if texte(c) and c != "aucune":
+                    colonne(c, "couleur")
+        if "normalisation" in spec:
+            alterne("normalisation", lambda x: x in SCENE_NORMALISATIONS, " ou ".join(SCENE_NORMALISATIONS))
+        if "log" in spec:
+            axes = [a for a in ("x", "y", "z") if a in spec]
+            if not isinstance(spec["log"], list) or not spec["log"] or any(a not in axes for a in spec["log"]):
+                err(f"« log » liste les axes en échelle logarithmique, parmi ceux de la scène : {', '.join(axes)}")
+        if "filtre" in spec:
+            self.scene_filtre(spec["filtre"], "filtre", err, colonne)
+        if "filtres" in spec:
+            f = spec["filtres"]
+            if not isinstance(f, list) or len(f) < 2:
+                err("« filtres » est une liste d'au moins deux choix {libelle, filtre}")
+            else:
+                for i, c in enumerate(f, 1):
+                    if not isinstance(c, dict) or set(c) - {"libelle", "filtre"} or not texte(c.get("libelle")) \
+                            or not isinstance(c.get("filtre"), dict):
+                        err(f"filtres, choix {i} : attendu {{libelle: texte, filtre: {{colonne: valeur}}}} "
+                            "(un filtre vide {} montre tout)")
+                    else:
+                        self.scene_filtre(c["filtre"], f"filtres, choix {i}", err, colonne, vide=True)
+        if "surligne" in spec:
+            s = spec["surligne"]
+            if not isinstance(s, dict) or set(s) - {"filtre", "libelle", "bouton"} or not texte(s.get("libelle")) \
+                    or "filtre" not in s or ("bouton" in s and not isinstance(s["bouton"], bool)):
+                err("« surligne » vaut {filtre: {colonne: valeur}, libelle: texte, bouton: true|false}")
+            else:
+                self.scene_filtre(s["filtre"], "surligne", err, colonne)
+        if "revele" in spec:
+            rv = spec["revele"]
+            if not isinstance(rv, dict) or set(rv) - {"bouton", "texte", "couleur", "surligne"} \
+                    or not texte(rv.get("bouton")) or not ({"texte", "couleur", "surligne"} & set(rv)):
+                err("« revele » vaut {bouton: libellé, puis texte, couleur et/ou surligne} : ce qui apparaît "
+                    "quand le lecteur appuie, après avoir prédit")
+            else:
+                if "texte" in rv and not texte(rv["texte"]):
+                    err("revele.texte est une phrase non vide")
+                if "couleur" in rv:
+                    colonne(rv["couleur"], "revele.couleur")
+                if "surligne" in rv:
+                    self.scene_filtre(rv["surligne"], "revele.surligne", err, colonne)
+        if "cote" in spec and spec["cote"] not in ("droite", "gauche"):
+            err("« cote » dit de quel côté du seuil la règle crie au bot : droite ou gauche")
+        if "extreme" in spec:
+            e = spec["extreme"]
+            if not isinstance(e, dict) or set(e) != {"valeur", "bouton"} or not texte(e.get("bouton")) \
+                    or not isinstance(e.get("valeur"), (int, float)) or isinstance(e.get("valeur"), bool):
+                err("« extreme » vaut {valeur: nombre, bouton: libellé} : la valeur extrême ajoutée par un bouton")
+        if "pas_a_pas" in spec and not isinstance(spec["pas_a_pas"], bool):
+            err("« pas_a_pas » vaut true ou false")
+        if "tranches" in spec and not (isinstance(spec["tranches"], int) and not isinstance(spec["tranches"], bool)
+                                       and 2 <= spec["tranches"] <= 50):
+            err("« tranches » est le nombre de tranches du PSI, un entier de 2 à 50")
+        if "reference" in spec and not (isinstance(spec["reference"], int) and not isinstance(spec["reference"], bool)
+                                        and spec["reference"] >= 1):
+            err("« reference » est la semaine de référence (ses quantiles fixent les tranches)")
+        if "hauteur" in spec and not (isinstance(spec["hauteur"], int) and not isinstance(spec["hauteur"], bool)
+                                      and 160 <= spec["hauteur"] <= 720):
+            err("« hauteur » est un nombre entier de pixels entre 160 et 720")
+
+        # Modèles.
+        types_ok = ("kmeans", "dbscan") if typ == "clusters-2d" else SCENE_SUPERVISES
+        modeles = []
+        if "modele" in spec:
+            modeles = [spec["modele"]]
+        elif "modeles" in spec:
+            m = spec["modeles"]
+            maxi = 2 if typ == "frontiere-2d" else 3
+            if not isinstance(m, list) or not 2 <= len(m) <= maxi:
+                err(f"« modeles » est une liste de 2 à {maxi} modèles, montrés côte à côte")
+                m = m if isinstance(m, list) else []
+            modeles = m
+            for i, x in enumerate(m, 1):
+                if isinstance(x, dict) and not texte(x.get("libelle")):
+                    err(f"modeles, modèle {i} : « libelle » obligatoire pour distinguer les panneaux")
+        for i, m in enumerate(modeles, 1):
+            self.scene_modele(m, types_ok, err, colonne, f"modèle {i}" if len(modeles) > 1 else "modele")
+        types_presents = [m.get("type") for m in modeles if isinstance(m, dict)]
+        if typ == "clusters-2d":
+            if spec.get("pas_a_pas") and "kmeans" not in types_presents:
+                err("« pas_a_pas » ne vaut que pour k-means")
+
+        # Courbes.
+        if typ == "courbe":
+            mesure = spec.get("mesure")
+            if mesure not in SCENE_MESURES:
+                err(f"« mesure » vaut {', '.join(SCENE_MESURES)}")
+            if mesure in ("validation", "apprentissage", "pr", "roc"):
+                for key in ("donnees", "modele"):
+                    if key not in spec:
+                        err(f"une courbe « {mesure} » exige « {key} »")
+            if mesure == "validation":
+                bal = spec.get("balayage")
+                hp = SCENE_MODELES.get(types_presents[0], set()) if types_presents else set()
+                if not isinstance(bal, dict) or set(bal) != {"param", "valeurs"} or bal.get("param") not in hp \
+                        or not isinstance(bal.get("valeurs"), list) or len(bal["valeurs"]) < 2 \
+                        or not all(v is None or (isinstance(v, (int, float)) and not isinstance(v, bool))
+                                   for v in bal["valeurs"]):
+                    err("une courbe de validation exige « balayage » {param: hyperparamètre du modèle "
+                        f"({', '.join(sorted(hp)) or '?'}), valeurs: [au moins deux nombres, null = sans limite]}}")
+            elif "balayage" in spec:
+                err("« balayage » ne sert qu'à mesure: validation")
+            if "tailles" in spec:
+                ts = spec["tailles"]
+                if mesure != "apprentissage":
+                    err("« tailles » ne sert qu'à mesure: apprentissage")
+                elif not isinstance(ts, list) or len(ts) < 2 or not all(
+                        isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v <= 1 for v in ts):
+                    err("« tailles » liste les parts du jeu d'apprentissage, des nombres entre 0 et 1")
+            if mesure == "chronique":
+                se = spec.get("series")
+                if not isinstance(se, list) or not se or any(s not in SCENE_SERIES for s in se):
+                    err(f"une chronique exige « series », une liste parmi {', '.join(SCENE_SERIES)}")
+                else:
+                    if "donnees" not in spec:
+                        err("une chronique exige « donnees »")
+                    if "psi" in se and "x" not in spec:
+                        err("la série psi exige « x », la colonne dont on suit la dérive")
+                    if {"part_bot", "rappel"} & set(se) and "modele" not in spec:
+                        err("les séries part_bot et rappel exigent « modele », le modèle surveillé")
+            elif "series" in spec:
+                err("« series » ne sert qu'à mesure: chronique")
+
+        # Importances.
+        if typ == "barres" and "importance" in spec:
+            imp = spec["importance"]
+            vals = imp if isinstance(imp, list) else [imp]
+            if not vals or any(v not in SCENE_IMPORTANCES for v in vals):
+                err(f"« importance » vaut {', '.join(SCENE_IMPORTANCES)}, ou une liste de ces valeurs")
+            else:
+                for v in vals:
+                    if types_presents and not any(t in SCENE_IMPORTANCES[v] for t in types_presents):
+                        err(f"l'importance « {v} » demande un modèle {' ou '.join(SCENE_IMPORTANCES[v])}")
+
+        self.scene_curseurs(spec.get("curseurs"), regle["curseurs"], err, typ)
+        self.scene_semaines(spec, typ, noms, modeles, err)
+        self.scene_filtres_vides(spec, noms, warn)
+
+        sid = spec.get("id")
+        id_attr = ""
+        taken = self.scene_ids.setdefault(self.dom["id"] if self.dom else "", {})
+        if sid is not None:
+            sid = str(sid)
+            if not ID_RE.match(sid):
+                err(f"id invalide « {sid} » (minuscules, chiffres et tirets)")
+            elif sid in taken:
+                err(f"id « {sid} » déjà pris par une scène de {rel(taken[sid])} (unique dans le domaine)")
+            else:
+                taken[sid] = path
+                id_attr = f' id="scene-{sid}"'
+        if "lie_a" in spec:
+            if not (texte(spec["lie_a"]) and ID_RE.match(spec["lie_a"])) or spec["lie_a"] == sid:
+                err("« lie_a » est l'id d'une autre scène de la même page, dont le curseur est partagé")
+            else:
+                self.scene_liens.append((path, spec["lie_a"], where))
+        data_attr = f' data-donnees="{html.escape(" ".join(noms))}"' if noms else ""
+        self.nscenes += 1
+        attrs = html.escape(json.dumps(spec, ensure_ascii=False, default=str), quote=True)
+        desc = spec.get("description") if texte(spec.get("description")) else ""
+        cap = spec.get("caption") if texte(spec.get("caption")) else ""
+        return (f"<figure class=\"scene scene-{typ}\"{id_attr} data-scene='{attrs}' data-scene-type=\"{typ}\"{data_attr}>"
+                f'<div class="scene-stage" data-scene-stage><div class="scene-repli"><span class="scene-kind">'
+                f'Scène interactive · {regle["libelle"]}</span><p class="scene-desc">{html.escape(desc)}</p>'
+                f'<p class="scene-js">Elle se manipule avec JavaScript.</p></div></div>'
+                f'<figcaption>{self.md.renderInline(cap)}</figcaption></figure>\n')
+
+    def scene_tables(self, noms):
+        """Tables (colonnes, lignes) des jeux cités, pour ceux qui sont en lignes."""
+        did = self.dom["id"] if self.dom else ""
+        out = []
+        for nom in noms:
+            entree = DONNEES.get((did, nom))
+            if entree is not None:
+                cols, lignes = table_de(entree["data"])
+                if cols is not None:
+                    out.append((cols, lignes))
+        return out
+
+    def scene_semaines(self, spec, typ, noms, modeles, err):
+        """Toute semaine dont la scène a besoin doit être dans ses données : semaines affichées,
+        semaine d'apprentissage des modèles, référence d'une dérive, semaine 1 d'une chronique
+        (référence du PSI) ; une dérive et une chronique comparent au moins deux semaines."""
+        tables = self.scene_tables(noms)
+        if not tables or len(tables) != len(noms) or not all("semaine" in c for c, _ in tables):
+            return
+        dispo = {r[c.index("semaine")] for c, lignes in tables for r in lignes}
+        besoins = []
+        sem = spec.get("semaine")
+        for s in sem if isinstance(sem, list) else [sem]:
+            if isinstance(s, int) and not isinstance(s, bool):
+                besoins.append((s, "affichée (« semaine »)"))
+        for m in modeles:
+            if isinstance(m, dict) and isinstance(m.get("entraine_sur"), int):
+                besoins.append((m["entraine_sur"], "d'apprentissage du modèle (« entraine_sur »)"))
+        if typ == "derive":
+            ref = spec.get("reference", 1)
+            if isinstance(ref, int):
+                besoins.append((ref, "de référence de la dérive (« reference »)"))
+        if spec.get("mesure") == "chronique":
+            besoins.append((1, "de référence de la chronique (PSI et modèle surveillé)"))
+        for s, quoi in besoins:
+            if s not in dispo:
+                err(f"la semaine {s} {quoi} n'est pas dans « donnees » ({', '.join(noms)} : "
+                    f"semaine(s) {', '.join(map(str, sorted(dispo)))}) ; ajoute le jeu de cette semaine")
+        if (typ == "derive" or spec.get("mesure") == "chronique") and len(dispo) < 2:
+            err(f"une scène {'derive' if typ == 'derive' else 'chronique'} compare deux semaines : "
+                f"« donnees » n'en couvre qu'une ({', '.join(noms)})")
+
+    def scene_filtres_vides(self, spec, noms, warn):
+        """Un filtre (filtre, filtres, surligne, revele.surligne) qui ne sélectionne aucune ligne
+        des jeux cités est presque toujours une faute de frappe ou de type (session_id entier)."""
+        tables = self.scene_tables(noms)
+        if not tables:
+            return
+        construites = CONSTRUITES.get(self.dom["id"] if self.dom else "", {})
+        filtres = [("filtre", spec.get("filtre"))]
+        filtres += [(f"filtres « {c.get('libelle')} »", c.get("filtre")) for c in spec.get("filtres") or [] if isinstance(c, dict)]
+        if isinstance(spec.get("surligne"), dict):
+            filtres.append(("surligne", spec["surligne"].get("filtre")))
+        if isinstance(spec.get("revele"), dict):
+            filtres.append(("revele.surligne", spec["revele"].get("surligne")))
+        egal = lambda v, w: v == w and isinstance(v, str) == isinstance(w, str)
+        for where, f in filtres:
+            if not isinstance(f, dict) or not f or any(k in construites for k in f):
+                continue
+            if not all(k in cols for k in f for cols, _ in tables):
+                continue
+            n = 0
+            for cols, lignes in tables:
+                idx = {k: cols.index(k) for k in f}
+                for r in lignes:
+                    if all(any(egal(r[idx[k]], w) for w in (v if isinstance(v, list) else [v])) for k, v in f.items()):
+                        n += 1
+            if n == 0:
+                types = {k: sorted({type(r[cols.index(k)]).__name__ for cols, lignes in tables for r in lignes[:200]}) for k in f}
+                warn(f"« {where} » {f} ne sélectionne aucune ligne de {', '.join(noms)} "
+                     f"(types des colonnes : {', '.join(f'{k} {"/".join(v)}' for k, v in types.items())})")
+
+    @staticmethod
+    def scene_filtre(f, where, err, colonne, vide=False):
+        scal = lambda v: isinstance(v, (str, int, float, bool))
+        if not isinstance(f, dict) or (not f and not vide):
+            err(f"« {where} » est un dictionnaire {{colonne: valeur ou liste de valeurs}}")
+            return
+        for k, v in f.items():
+            colonne(k, f"{where} (colonne)")
+            if not (scal(v) or (isinstance(v, list) and v and all(scal(x) for x in v))):
+                err(f"« {where} » : la valeur de « {k} » est une valeur ou une liste de valeurs")
+
+    @staticmethod
+    def scene_modele(m, types_ok, err, colonne, where):
+        if not isinstance(m, dict):
+            err(f"« {where} » est un dictionnaire {{type, hyperparamètres…}}")
+            return
+        t = m.get("type")
+        if t not in types_ok:
+            err(f"{where} : type « {t} » non admis ici ; types admis : {', '.join(types_ok)}")
+            return
+        extra = sorted(set(map(str, m)) - SCENE_MODELE_COMMUNS - SCENE_MODELES[t])
+        if extra:
+            err(f"{where} : champ(s) non admis pour {t} : {', '.join(extra)} ; admis : "
+                + ", ".join(sorted(SCENE_MODELE_COMMUNS | SCENE_MODELES[t])))
+        ent = lambda v, lo=1: isinstance(v, int) and not isinstance(v, bool) and v >= lo
+        pos = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+        checks = {"C": (pos, "un nombre positif"), "max_depth": (lambda v: v is None or ent(v), "un entier ≥ 1, ou null (sans limite)"),
+                  "n_estimators": (ent, "un entier ≥ 1"), "min_samples_leaf": (ent, "un entier ≥ 1"),
+                  "k": (ent, "un entier ≥ 1"), "eps": (pos, "un nombre positif"), "min_samples": (ent, "un entier ≥ 1"),
+                  "class_weight": (lambda v: v in (None, "balanced"), "null ou balanced"),
+                  "init": (lambda v: v in ("k-means++", "premiers") or (isinstance(v, list) and v), "k-means++, premiers ou une liste de centres"),
+                  "entraine_sur": (ent, "un numéro de semaine"),
+                  "libelle": (lambda v: isinstance(v, str) and v.strip(), "un texte")}
+        for k, v in m.items():
+            if k in checks and not checks[k][0](v):
+                err(f"{where} : « {k} » doit être {checks[k][1]}")
+        if "colonnes" in m:
+            if not isinstance(m["colonnes"], list) or not m["colonnes"]:
+                err(f"{where} : « colonnes » liste les colonnes d'entrée du modèle")
+            else:
+                for c in m["colonnes"]:
+                    colonne(c, f"{where}.colonnes")
+
+    @staticmethod
+    def scene_curseurs(curseurs, params, err, typ):
+        if curseurs is None:
+            return
+        if not params:
+            err(f"le type {typ} n'a pas de curseur")
+            return
+        if not isinstance(curseurs, list) or not curseurs:
+            err("« curseurs » est une liste non vide de {param, libelle, min, max, pas, valeur} ou {param, libelle, valeurs, valeur}")
+            return
+        nombre = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+        vus = set()
+        for i, c in enumerate(curseurs, 1):
+            where = f"curseur {i}"
+            if not isinstance(c, dict):
+                err(f"{where} : attendu un dictionnaire")
+                continue
+            extra = sorted(set(map(str, c)) - SCENE_CURSEUR_KEYS)
+            if extra:
+                err(f"{where} : champ(s) inconnu(s) {', '.join(extra)} ; champs admis : " + ", ".join(sorted(SCENE_CURSEUR_KEYS)))
+            if c.get("param") not in params:
+                err(f"{where} : « param » vaut, pour le type {typ} : {', '.join(sorted(params))}")
+            elif c["param"] in vus:
+                err(f"{where} : deux curseurs sur « {c['param']} »")
+            vus.add(c.get("param"))
+            if not (isinstance(c.get("libelle"), str) and c["libelle"].strip()):
+                err(f"{where} : « libelle » obligatoire, c'est ce que le lecteur d'écran annonce")
+            if "valeurs" in c:
+                vals = c["valeurs"]
+                if {"min", "max", "pas"} & set(c):
+                    err(f"{where} : « valeurs » (positions fixes) exclut min, max et pas")
+                if not isinstance(vals, list) or len(vals) < 2 or not all(v is None or nombre(v) for v in vals):
+                    err(f"{where} : « valeurs » liste au moins deux positions (nombres, null = sans limite)")
+                elif "valeur" in c and c["valeur"] not in vals:
+                    err(f"{where} : « valeur » (position de départ) est l'une des « valeurs »")
+                continue
+            lo, hi = c.get("min"), c.get("max")
+            if not (nombre(lo) and nombre(hi) and lo < hi):
+                err(f"{where} : « min » et « max » sont deux nombres, min < max (ou « valeurs » pour des positions fixes)")
+                continue
+            if "pas" in c and not (nombre(c["pas"]) and c["pas"] > 0):
+                err(f"{where} : « pas » est un nombre positif")
+            if "valeur" in c and not (nombre(c["valeur"]) and lo <= c["valeur"] <= hi):
+                err(f"{where} : « valeur » (position de départ) est un nombre entre min et max")
+
+    def scene_donnees(self, donnees, err):
+        """Un nom ou une liste de noms de fichiers de content/<domaine>/donnees/, avec ou sans
+        « .json ». Rend (noms sans extension, colonnes communes connues ou None), et garde le
+        JSON de chaque jeu pour l'embarquer dans la page."""
+        liste = donnees if isinstance(donnees, list) else [donnees]
+        if not liste or len(liste) > 4 or not all(isinstance(n, str) and n.strip() for n in liste):
+            err("« donnees » nomme un fichier de content/<domaine>/donnees/, ou une liste de 1 à 4 fichiers")
+            return [], None
+        did = self.dom["id"] if self.dom else ""
+        ddir = (self.dom["dir"] if self.dom else CONTENT) / "donnees"
+        noms, sets = [], []
+        for nom in liste:
+            nom = nom.strip()
+            nom = nom[:-5] if nom.endswith(".json") else nom
+            f = ddir / f"{nom}.json"
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", nom) or not f.is_file():
+                dispo = sorted(p.stem for p in ddir.glob("*.json")) if ddir.is_dir() else []
+                err(f"jeu de données « {nom} » introuvable dans {rel(ddir)}/"
+                    + (f" ; disponibles : {', '.join(dispo)}" if dispo else " (dossier vide ou absent)"))
+                continue
+            if (did, nom) not in DONNEES:
+                try:
+                    data = json.loads(f.read_text(encoding="utf-8"))
+                except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+                    err(f"{rel(f)} n'est pas un JSON valide : {exc}")
+                    continue
+                DONNEES[(did, nom)] = {"nom": nom, "path": f, "data": data,
+                                       "json": Markup(json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))}
+            noms.append(nom)
+            sets.append(colonnes_de(DONNEES[(did, nom)]["data"]))
+        # Colonnes connues : l'union des jeux, si chacun déclare les siennes ; sinon inconnues.
+        if not sets or any(s is None for s in sets):
+            return noms, None
+        return noms, list(dict.fromkeys(c for s in sets for c in s))
+
     def inline(self, text):
         return Markup(self.md.renderInline(text))
 
@@ -230,7 +764,7 @@ class Renderer:
         def xref(m):
             qid = m.group(1)
             if qid not in self.titles:
-                self.problems.error(path, f"renvoi [[{qid}]] vers une question qui n'existe pas")
+                self.problems.error(path, f"renvoi [[{qid}]] vers une question, un épisode ou un module du Labo ML qui n'existe pas")
                 return m.group(0)
             return f"KBXREF{qid.replace('-', 'Z9Z')}KBEND"
         parts, fence = [], None
@@ -253,6 +787,38 @@ class Renderer:
         if shift:
             out = re.sub(r"<(/?)h([1-5])>", lambda m: f"<{m.group(1)}h{min(6, int(m.group(2)) + shift)}>", out)
         return Markup(out)
+
+
+def colonnes_de(data):
+    """Colonnes d'un jeu de données si sa forme les donne : liste d'objets, ou objet qui porte
+    « colonnes » (liste de noms) ou une liste d'objets sous « lignes », « sessions » ou
+    « donnees ». Rend None si la forme ne permet pas de le savoir."""
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        return list(data[0])
+    if isinstance(data, dict):
+        if isinstance(data.get("colonnes"), list) and all(isinstance(c, str) for c in data["colonnes"]):
+            return data["colonnes"]
+        for key in ("lignes", "sessions", "donnees"):
+            rows = data.get(key)
+            if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+                return list(rows[0])
+    return None
+
+
+def table_de(data):
+    """(noms de colonnes, lignes en listes) d'un jeu en lignes ({colonnes, lignes} ou liste
+    d'objets), sinon (None, None)."""
+    if isinstance(data, dict) and isinstance(data.get("colonnes"), list) and isinstance(data.get("lignes"), list) \
+            and all(isinstance(c, str) for c in data["colonnes"]):
+        noms = data["colonnes"]
+        if all(isinstance(r, list) for r in data["lignes"]):
+            return noms, data["lignes"]
+        if all(isinstance(r, dict) for r in data["lignes"]):
+            return noms, [[r.get(c) for c in noms] for r in data["lignes"]]
+    elif isinstance(data, list) and data and all(isinstance(r, dict) for r in data):
+        noms = list(data[0])
+        return noms, [[r.get(c) for c in noms] for r in data]
+    return None, None
 
 
 def parse_sources(text, path, problems, allowed):
@@ -319,6 +885,7 @@ def strip_fences_only(text):
 ETATS = ("actif", "a-venir")
 PAGE_LABELS = {
     "accueil": "Chapitres",
+    "parcours": "Parcours",
     "questions": "Toutes les questions",
     "labo": "Simulateur réseau",
     "chaines": "Chaînes",
@@ -340,8 +907,8 @@ COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 # docs/assets/ (engine.js, ui.js, sim.css). theme/sim/core.js, commun à tous, va dans
 # docs/assets/sim/core.js. Libellé et chapeau par défaut de la page labo, si domaine.yml ne
 # donne pas labo_libelle ou labo_chapeau.
-LABO_MOTEURS = {"reseau": "sim/", "linux": "sim/linux/"}
-LABO_LIBELLES = {"reseau": "Simulateur réseau", "linux": "Simulateur Linux"}
+LABO_MOTEURS = {"reseau": "sim/", "linux": "sim/linux/", "ml": "sim/ml/"}
+LABO_LIBELLES = {"reseau": "Simulateur réseau", "linux": "Simulateur Linux", "ml": "Labo ML"}
 LABO_CHAPEAUX = {
     "reseau": "Tu construis, tu configures, tu envoies un paquet. Quand l'objectif échoue, le "
               "simulateur montre où le trajet casse et quel type d'erreur tu as commise, avec des "
@@ -349,6 +916,10 @@ LABO_CHAPEAUX = {
     "linux": "Tu modifies un système simulé et tu observes ce qu'il fait. Quand l'objectif échoue, "
              "le simulateur montre où ça casse et quel type d'erreur tu as commise, avec des "
              "indices de plus en plus précis, sans jamais donner la valeur attendue.",
+    "ml": "Tu répares un modèle : tu choisis les features, le découpage, la normalisation, le seuil "
+          "ou la régularisation, et le modèle est recalculé sous tes yeux. Quand l'objectif échoue, "
+          "le labo montre où le raisonnement casse et quel type d'erreur tu as commise, avec des "
+          "indices de plus en plus précis, sans jamais donner la valeur attendue.",
 }
 # Identifiants internes d'une chaîne (colonnes, nœuds, pannes) : sans espace, « : » ni « > »,
 # qui servent de séparateurs dans « noeud:id » et « lien:de>a ».
@@ -484,6 +1055,237 @@ def load_questions_raw(dom, problems, titles, ids):
     dom["chapters"], dom["raw_questions"] = chapters, raw
 
 
+def load_parcours_raw(dom, problems, titles, ids):
+    """Première passe du parcours : en-têtes des épisodes et réservation de leurs id (uniques
+    dans tout le site, comme ceux des questions ; [[id]] mène à l'épisode)."""
+    pdir = dom["dir"] / "parcours"
+    raw = []
+    for f in sorted(pdir.glob("*.md")) if pdir.is_dir() else []:
+        if f.name.startswith("_"):
+            continue
+        meta, body = read_front(f, problems)
+        eid = str(meta.get("id", ""))
+        m = EP_FILE_RE.match(f.name)
+        if not ID_RE.match(eid):
+            problems.error(f, f"id invalide « {eid} » (minuscules, chiffres et tirets)")
+        elif eid in ids:
+            problems.error(f, f"id « {eid} » déjà pris par {rel(ids[eid])} (les id sont uniques dans tout le site)")
+        else:
+            ids[eid] = f
+            titles[eid] = str(meta.get("titre", eid))
+        if not m or m.group(1) != eid:
+            problems.error(f, f"le fichier d'un épisode s'appelle <id>.md, ici {eid or '<id>'}.md")
+        raw.append({"path": f, "meta": meta, "body": body, "id": eid, "dom": dom})
+    dom["raw_episodes"] = raw
+
+
+def labo_route(moteur):
+    """Préfixe des routes internes d'un simulateur : #/m/… pour le réseau, #/<moteur>/… sinon."""
+    return "/m/" if moteur == "reseau" else f"/{moteur}/"
+
+
+def load_labo_raw(dom, problems, titles, ids):
+    """Première passe des modules du Labo ML : leur id rejoint les id du site, si bien qu'un
+    épisode ou une question écrit [[id-du-module]] pour ouvrir le module dans le labo (titre du
+    lien : celui du module). Les erreurs de forme du module sont signalées par load_labo."""
+    if dom.get("labo_moteur") != "ml":
+        return
+    ldir = dom["dir"] / "labo"
+    for f in sorted(ldir.glob("*.yml")) if ldir.is_dir() else []:
+        try:
+            data = yaml.safe_load(f.read_text(encoding="utf-8"))
+        except yaml.YAMLError:
+            continue
+        if not isinstance(data, dict):
+            continue
+        mid, titre = str(data.get("id") or ""), data.get("titre")
+        if not ID_RE.match(mid) or not titre:
+            continue
+        if mid in ids:
+            problems.error(f, f"id de module « {mid} » déjà pris par {rel(ids[mid])} (les id sont uniques dans tout le site)")
+        else:
+            ids[mid] = f
+            titles[mid] = str(titre)
+
+
+def episodes_prevus(dom, problems):
+    """Le champ « episodes » de domaine.yml : {id: titre provisoire}, dans l'ordre de lecture."""
+    prevus = dom.get("episodes")
+    if prevus is None:
+        return {}
+    if not isinstance(prevus, dict):
+        problems.error(dom["path"], "« episodes » est un dictionnaire {id: titre provisoire}, dans l'ordre du parcours")
+        return {}
+    out = {}
+    for k, v in prevus.items():
+        if not ID_RE.match(str(k)) or not isinstance(v, str) or not v.strip():
+            problems.error(dom["path"], f"episodes : entrée mal formée « {k} » (attendu id: \"titre\")")
+            continue
+        out[str(k)] = v.strip()
+    return out
+
+
+def load_construites(dom, problems):
+    """colonnes_construites de domaine.yml : {nom: [colonnes sources]}. Si le moteur ML existe,
+    la liste des noms doit être celle de sa table CONSTRUITES."""
+    raw = dom.get("colonnes_construites")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        problems.error(dom["path"], "« colonnes_construites » est un dictionnaire {nom: [colonnes sources]}")
+        return {}
+    out = {}
+    for nom, src in raw.items():
+        if not isinstance(src, list) or not src or not all(isinstance(c, str) and c.strip() for c in src):
+            problems.error(dom["path"], f"colonnes_construites : « {nom} » liste ses colonnes sources (au moins une)")
+            continue
+        out[str(nom)] = [str(c) for c in src]
+    moteur = THEME / SCENE_DOSSIER / "engine.js"
+    if out and moteur.exists():
+        m = CONSTRUITES_RE.search(moteur.read_text(encoding="utf-8"))
+        if m:
+            noms = set(re.findall(r"['\"]([^'\"]+)['\"]", m.group(1)))
+            if noms != set(out):
+                problems.warn(dom["path"], "colonnes_construites ne correspond pas à CONSTRUITES de "
+                                           f"{rel(moteur)} : domaine.yml {sorted(out)}, moteur {sorted(noms)}")
+    return out
+
+
+def build_parcours(dom, r, problems, allowed):
+    """Seconde passe : contrôle et rendu des épisodes, puis la frise (épisodes écrits et
+    épisodes annoncés dans domaine.yml), les prérequis et les liens précédent / suivant."""
+    matrice = dom.get("matrice_critique")
+    if matrice is not None and (not isinstance(matrice, list) or not matrice
+                                or not all(isinstance(x, str) and x.strip() for x in matrice)):
+        problems.error(dom["path"], "« matrice_critique » est une liste de questions (des textes)")
+        matrice = None
+    dom["matrice"] = [str(x) for x in matrice or []]
+    nmat = len(dom["matrice"]) or 6
+    prevus = episodes_prevus(dom, problems)
+    written = []
+    for ep in dom.get("raw_episodes") or []:
+        build_episode(ep, r, problems, allowed, nmat)
+        written.append(ep)
+    by_id = {ep["id"]: ep for ep in written}
+    frise = []
+    if prevus:
+        for eid, titre in prevus.items():
+            mm = re.match(r"^m(\d+[a-z]?)-", eid)
+            frise.append(by_id.get(eid) or {"id": eid, "titre": titre, "titre_html": r.inline(titre), "prevu": True,
+                                            "module": mm.group(1).upper() if mm else None})
+        for ep in written:
+            if ep["id"] not in prevus:
+                problems.error(ep["path"], f"épisode « {ep['id']} » absent de « episodes » dans domaine.yml : "
+                                           "tout fichier parcours/<id>.md doit être un id de « episodes », qui "
+                                           "fixe l'ordre du parcours")
+    else:
+        frise = list(written)
+    pos = {e["id"]: i for i, e in enumerate(frise)}
+    for i, e in enumerate(frise, 1):
+        e["rang"], e["total"] = i, len(frise)
+    for ep in written:
+        ep["prereq"] = []
+        for pid in ep["prerequis"]:
+            if pid not in pos:
+                problems.error(ep["path"], f"prérequis « {pid} » inconnu : ni épisode écrit ni épisode annoncé dans domaine.yml")
+            elif pid == ep["id"] or (ep["id"] in pos and pos[pid] >= pos[ep["id"]]):
+                problems.error(ep["path"], f"prérequis « {pid} » : un prérequis vient avant l'épisode dans le parcours")
+            else:
+                ep["prereq"].append(frise[pos[pid]])
+    ordered = [e for e in frise if not e.get("prevu")] if prevus else written
+    for i, ep in enumerate(ordered):
+        ep["prev"] = ordered[i - 1] if i > 0 else None
+        ep["next"] = ordered[i + 1] if i + 1 < len(ordered) else None
+    dom["parcours"], dom["frise"] = ordered, frise if written else []
+
+
+def build_episode(ep, r, problems, allowed, nmat):
+    path, meta = ep["path"], ep["meta"]
+    extra = sorted(set(map(str, meta)) - EP_KEYS)
+    if extra:
+        problems.error(path, f"champ(s) inconnu(s) dans l'en-tête : {', '.join(extra)} ; champs d'un épisode : "
+                             + ", ".join(sorted(EP_KEYS)))
+    for key in ("titre", "resume", "livrable"):
+        if not (isinstance(meta.get(key), str) and meta[key].strip()):
+            problems.error(path, f"champ « {key} » manquant ou vide dans l'en-tête")
+    ep["titre"] = str(meta.get("titre", ep["id"]))
+    ep["titre_html"] = r.inline(ep["titre"])
+    ep["titre_plain"] = plain(ep["titre"])
+    ep["resume"] = str(meta.get("resume", ""))
+    ep["livrable_txt"] = str(meta.get("livrable", ""))
+    ep["livrable_html"] = r.inline(ep["livrable_txt"])
+    ep["page"] = f"ep-{ep['id']}"
+    module = meta.get("module")
+    if module is None or isinstance(module, bool) or not EP_MODULE_RE.match(str(module)):
+        problems.error(path, "champ « module » manquant ou mal formé : le numéro du module, 1 à 9, suivi au besoin "
+                             "d'une lettre majuscule (2A, 2B)")
+    ep["module"] = str(module or "?")
+    objectifs = meta.get("objectifs")
+    if not isinstance(objectifs, list) or not 3 <= len(objectifs) <= 5:
+        problems.error(path, "« objectifs » est une liste de trois à cinq objectifs")
+        objectifs = objectifs if isinstance(objectifs, list) else []
+    ep["objectifs_html"] = [r.inline(objectif_texte(o, path, problems)) for o in objectifs]
+    prerequis = meta.get("prerequis", [])
+    if prerequis is None:
+        prerequis = []
+    if not isinstance(prerequis, list):
+        problems.error(path, "« prerequis » est une liste d'id d'épisodes (vide pour le premier)")
+        prerequis = []
+    ep["prerequis"] = [str(x) for x in prerequis]
+    qc = meta.get("questions_critiques")
+    ok = (isinstance(qc, list) and 1 <= len(qc) <= nmat and len(set(map(str, qc))) == len(qc)
+          and all(isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= nmat for n in qc))
+    if not ok:
+        problems.error(path, f"« questions_critiques » est une liste de 1 à {nmat} numéros distincts de la matrice "
+                             f"d'esprit critique, chacun entre 1 et {nmat}")
+        qc = [n for n in qc if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= nmat] if isinstance(qc, list) else []
+    ep["questions_critiques"] = sorted(set(qc))
+
+    found, order = {}, []
+    for title, text in split_sections(ep["body"]):
+        if title is None:
+            if text.strip():
+                problems.error(path, "du texte précède la première section « ## »")
+            continue
+        key = EP_SECTION_KEY.get(title)
+        if key is None:
+            problems.error(path, f"section inconnue « {title} » ; sections d'un épisode, dans l'ordre : "
+                                 + ", ".join(t for _, t in EP_SECTIONS))
+            continue
+        if key in found:
+            problems.error(path, f"section « {title} » en double")
+        found[key] = text
+        order.append(key)
+    if order != [k for k, _ in EP_SECTIONS if k in found]:
+        problems.error(path, "sections dans le désordre ; ordre attendu : " + ", ".join(t for _, t in EP_SECTIONS))
+    for key, title in EP_SECTIONS:
+        if not found.get(key, "").strip():
+            problems.error(path, f"section obligatoire absente ou vide : « {title} »")
+    langs = [lang for lang, _ in fences(found.get("experience", ""))]
+    if "python" not in langs or "console" not in langs:
+        problems.error(path, "« L'expérience » contient au moins un bloc python (le code lancé dans le conteneur "
+                             "de labo) et un bloc console (sa sortie, recopiée telle quelle)")
+    if not any(lang == "scene" for _, text in found.items() for lang, _ in fences(text)):
+        problems.error(path, "un épisode montre au moins une scène (bloc ```scene)")
+
+    ep["sections"], ep["sources"] = [], []
+    words = 0
+    for key, title in EP_SECTIONS:
+        text = found.get(key)
+        if text is None or not text.strip():
+            continue
+        if key == "sources":
+            ep["sources"] = parse_sources(text, path, problems, allowed)
+            continue
+        check_prose(text, path, problems, title)
+        check_flags(text, path, problems, title)
+        words += len(re.findall(r"\w+", strip_code(text)))
+        rendered = link_glossary(r.render(text, path, shift=0), r.glossary)
+        ep["sections"].append({"key": key, "titre": title, "html": rendered, "ancre": f"{ep['id']}-{key}",
+                               "temps": EP_TEMPS.index(key) + 1 if key in EP_TEMPS else None})
+    ep["minutes"] = max(1, round(words / 200))
+
+
 def load_domain(dom, problems, titles):
     """Seconde passe : rendu des questions, entretiens, pages, glossaire, chaînes, labo."""
     ddir = dom["dir"]
@@ -498,8 +1300,11 @@ def load_domain(dom, problems, titles):
         ch["intro"] = r.render(ch["body"], ch["path"])
         ch["titre_html"] = r.inline(ch["titre"])
         ch["objectifs_html"] = [r.inline(o) for o in ch["objectifs"]]
+    r.dom = dom
+    CONSTRUITES[dom["id"]] = load_construites(dom, problems)
     for q in dom["raw_questions"]:
         build_question(q, r, problems, allowed, dom)
+    build_parcours(dom, r, problems, allowed)
     for ch in chapters:
         ch["questions"].sort(key=lambda q: (q["niveau"], q["file"]))
         for i, q in enumerate(ch["questions"], 1):
@@ -558,6 +1363,12 @@ def load_domain(dom, problems, titles):
     dom.update(questions=questions, interviews=interviews, pages=pages,
                chaines=load_chains(ddir / "chaines", problems, r),
                labo=load_labo(ddir / "labo", problems))
+    labo_renvois_controle(ddir / "labo", dom["labo"], titles, problems)
+    dom["nscenes"] = r.nscenes
+    ids_scenes = r.scene_ids.get(dom["id"], {})
+    for path, cible, where in r.scene_liens:
+        if ids_scenes.get(cible) != path:
+            problems.error(path, f"scène {where} : « lie_a: {cible} » ne désigne aucune scène de ce fichier")
     labo_defauts(dom)
 
 
@@ -604,7 +1415,7 @@ def load_glossary(path, problems):
                 problems.error(path, f"forme « {form} » déclarée deux fois dans le glossaire")
             forms[form.lower()] = entry
     entries.sort(key=lambda e: slugify(e["terme"]))
-    alternation = "|".join(re.escape(f) for f in sorted(forms, key=len, reverse=True))
+    alternation = "|".join(re.escape(f).replace(r"\ ", r"\s+") for f in sorted(forms, key=len, reverse=True))
     regex = re.compile(r"(?<![\w-])(" + alternation + r")(?![\w-])", re.I) if forms else None
     return {"entries": entries, "regex": regex, "forms": forms, "path": path}
 
@@ -627,7 +1438,7 @@ def link_glossary(markup, glossary):
             continue
 
         def repl(m):
-            entry = glossary["forms"][m.group(1).lower()]
+            entry = glossary["forms"][re.sub(r"\s+", " ", m.group(1).lower())]
             if entry["slug"] in seen:
                 return m.group(0)
             seen.add(entry["slug"])
@@ -914,6 +1725,37 @@ def load_labo(ldir, problems):
 LABO_SECRETS = ("solution", "erreurs_typiques", "preuve_moteur")
 
 
+def labo_renvois(modules):
+    """Les [[id]] cités dans la partie publiée des modules de labo (textes de consigne, concept,
+    indices, conclusion…), dans l'ordre de première apparition, avec le module qui les cite."""
+    vus = {}
+
+    def visite(v, mid):
+        if isinstance(v, str):
+            for qid in XREF_RE.findall(v):
+                vus.setdefault(qid, mid)
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                if k not in LABO_SECRETS:
+                    visite(x, mid)
+        elif isinstance(v, list):
+            for x in v:
+                visite(x, mid)
+    for m in modules:
+        visite(m, m.get("id"))
+    return vus
+
+
+def labo_renvois_controle(ldir, modules, titles, problems):
+    """Un [[id]] d'un module de labo doit désigner une question ou un épisode du site, comme
+    dans les questions ; l'interface en fait un lien (theme/sim/ml/MODULES.md §8)."""
+    for qid, mid in labo_renvois(modules).items():
+        if qid not in titles:
+            m = next((x for x in modules if x.get("id") == mid), {})
+            f = next(iter(sorted(ldir.glob(f"*-{mid}.yml"))), ldir) if ldir.is_dir() else ldir
+            problems.error(f, f"renvoi [[{qid}]] vers une question, un épisode ou un module du Labo ML qui n'existe pas (module « {m.get('titre', mid)} »)")
+
+
 LABO_GROUPES = re.compile(r"^[0-9]{1,3}([ \u00a0\u202f\u2009][0-9]{3})+$")
 
 
@@ -982,7 +1824,7 @@ def link_report():
     return None
 
 
-def collect_sources(chapters, interviews, pages):
+def collect_sources(chapters, interviews, pages, episodes=()):
     groups = []
     for ch in chapters:
         seen = {}
@@ -991,6 +1833,12 @@ def collect_sources(chapters, interviews, pages):
                 seen.setdefault(s["url"], {"url": s["url"], "note": s["note"], "refs": []})["refs"].append(q)
         if seen:
             groups.append({"titre": f"{ch['num']}. {ch['titre']}", "items": list(seen.values())})
+    seen = {}
+    for ep in episodes:
+        for s in ep["sources"]:
+            seen.setdefault(s["url"], {"url": s["url"], "note": s["note"], "refs": []})["refs"].append(ep)
+    if seen:
+        groups.insert(0, {"titre": "Le parcours", "items": list(seen.values())})
     extra = {}
     for it in list(interviews) + list(pages):
         for s in it["sources"]:
@@ -1000,9 +1848,9 @@ def collect_sources(chapters, interviews, pages):
     return groups
 
 
-def all_links(questions, interviews, pages):
+def all_links(questions, interviews, pages, episodes=()):
     out = []
-    for q in questions:
+    for q in list(questions) + list(episodes):
         out += [(s["url"], rel(q["path"])) for s in q["sources"]]
     for it in list(interviews) + list(pages):
         out += [(s["url"], rel(it["path"])) for s in it["sources"]]
@@ -1012,6 +1860,7 @@ def all_links(questions, interviews, pages):
 def domain_nav(dom):
     """Pages de la sous-navigation d'un domaine actif : seulement celles qui ont du contenu."""
     has = {
+        "parcours": bool(dom.get("parcours")),
         "questions": bool(dom["questions"]),
         "labo": bool(dom["labo"]),
         "chaines": bool(dom["chaines"]),
@@ -1019,11 +1868,12 @@ def domain_nav(dom):
         "simulateur": bool(dom["questions"]),
         "glossaire": bool(dom["glossaire"]["entries"]),
         "methode": any(p["page"] == "methode" for p in dom["pages"]),
-        "sources": bool(dom["questions"] or dom["interviews"] or dom["pages"]),
+        "sources": bool(dom["questions"] or dom["interviews"] or dom["pages"] or dom.get("parcours")),
     }
     nav = [("accueil", "Chapitres" if dom["questions"] else "Programme")]
     nav += [(p, dom["labo_libelle"] if p == "labo" else PAGE_LABELS[p]) for p in dom["nav_pages"] if has.get(p)]
-    return nav
+    # Le parcours, quand un domaine en a un, est la première page de sa sous-navigation.
+    return sorted(nav, key=lambda item: item[0] != "parcours")
 
 
 def domain_views(dom):
@@ -1032,6 +1882,9 @@ def domain_views(dom):
         return [("accueil", "avenir.html", {}, dom["titre"])]
     nav = {p for p, _ in domain_nav(dom)}
     views = [("accueil", "home.html", {}, dom["titre"])]
+    if "parcours" in nav:
+        views.append(("parcours", "parcours.html", {}, "Parcours"))
+        views += [(ep["page"], "episode.html", {"ep": ep}, ep["titre_plain"]) for ep in dom["parcours"]]
     views += [(ch["page"], "chapter.html", {"ch": ch}, f"{ch['num']}. {plain(ch['titre'])}") for ch in dom["chapters"]]
     if "questions" in nav:
         views.append(("questions", "questions.html", {}, "Toutes les questions"))
@@ -1077,7 +1930,121 @@ def theme_assets():
         # Un fichier écrit comme module ES (export/import en tête de ligne) se charge en type="module".
         m["module"] = any(v and ES_MODULE_RE.search(v) for v in (m["engine"], m["ui"]))
         out["moteurs"][mid] = m
+    # Scènes : moteur ML, dessin des scènes et leur feuille de style, chacun facultatif.
+    d = THEME / SCENE_DOSSIER
+    sc = {"engine": lire(d / "engine.js"), "scene": lire(d / "scene.js"), "css": lire(d / "scene.css")}
+    sc["module"] = any(v and ES_MODULE_RE.search(v) for v in (sc["engine"], sc["scene"]))
+    out["scenes"] = sc
     return out
+
+
+SCENE_FIG = '<figure class="scene'
+SCENE_SPEC_RE = re.compile(r"data-scene='([^']*)'")
+# Colonnes toujours embarquées quand le jeu les a : l'étiquette, le profil et la semaine servent
+# aux couleurs, aux modèles et aux bascules de semaine.
+DONNEES_TOUJOURS = ("est_bot", "profil", "semaine")
+
+
+def colonnes_scene(spec):
+    """Colonnes qu'une scène lit : axes, couleurs, filtres, surlignage, colonnes des modèles
+    (par défaut x et y), plus debut pour une chronique. None : toutes (un modèle sans
+    « colonnes » dans une scène sans axes)."""
+    cols = set(DONNEES_TOUJOURS)
+    cols.update(spec[k] for k in ("x", "y", "z") if isinstance(spec.get(k), str))
+    for c in spec.get("couleur") if isinstance(spec.get("couleur"), list) else [spec.get("couleur")]:
+        if isinstance(c, str) and c != "aucune":
+            cols.add(c)
+    rv = spec.get("revele") if isinstance(spec.get("revele"), dict) else {}
+    if isinstance(rv.get("couleur"), str):
+        cols.add(rv["couleur"])
+    filtres = [spec.get("filtre"), rv.get("surligne")]
+    filtres += [c.get("filtre") for c in spec.get("filtres") or [] if isinstance(c, dict)]
+    if isinstance(spec.get("surligne"), dict):
+        filtres.append(spec["surligne"].get("filtre"))
+    for f in filtres:
+        if isinstance(f, dict):
+            cols.update(map(str, f))
+    modeles = spec.get("modeles") if isinstance(spec.get("modeles"), list) else [spec.get("modele")]
+    axes = [spec[k] for k in ("x", "y") if isinstance(spec.get(k), str)]
+    for m in modeles:
+        if not isinstance(m, dict):
+            continue
+        if isinstance(m.get("colonnes"), list):
+            cols.update(map(str, m["colonnes"]))
+        elif axes:
+            cols.update(axes)
+        else:
+            return None
+    if spec.get("mesure") == "chronique":
+        cols.add("debut")
+    return cols
+
+
+def donnees_embarquees(entree, cols):
+    """JSON embarqué d'un jeu : pour un jeu en lignes ({colonnes, lignes} ou liste d'objets),
+    le format colonnaire {"format": "colonnes", "source", "n", "colonnes": {nom: [valeurs]}}
+    réduit aux colonnes cols (toutes si None), dans l'ordre du fichier. Les nombres gardent
+    la forme la plus courte qui redonne exactement la valeur lue, donc sans perte. Un jeu d'une
+    autre forme (plan2d.json) est embarqué tel quel. Voir .cache/sysbank/mlops-format-donnees.md."""
+    data = entree["data"]
+    noms, lignes = table_de(data)
+    if noms is None:
+        out = data
+    else:
+        garde = [i for i, c in enumerate(noms) if cols is None or c in cols]
+        out = {"format": "colonnes", "source": entree["nom"], "n": len(lignes),
+               "colonnes": {noms[i]: [r[i] if i < len(r) else None for r in lignes] for i in garde}}
+    return Markup(json.dumps(out, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
+SCENE_DATA_RE = re.compile(r'data-donnees="([^"]+)"')
+# Jeux que la page du Labo ML embarque toujours, toutes colonnes (theme/sim/ml/MODULES.md §1).
+LABO_ML_DONNEES = ("semaine1", "semaine2")
+
+
+def scene_ctx(html_text, dom_ids, assets, labo_sim=None):
+    """Ce qu'une page (ou la page unique) doit charger pour ses scènes : rien si elle n'en a
+    pas ; sinon theme/sim/core.js, engine.js et scene.js du moteur ML s'ils existent (sans
+    recharger ce que la page labo charge déjà) et chaque jeu de données cité, une fois.
+    html_text : le HTML principal ; dom_ids : les domaines dont il peut citer des données.
+    La page du Labo ML (labo_sim de moteur ml) charge aussi scene.js et embarque toujours les
+    jeux de LABO_ML_DONNEES en entier : ses exercices jugent sur toutes les colonnes."""
+    labo_ml = bool(labo_sim and labo_sim.get("ok") and labo_sim.get("moteur") == "ml")
+    if SCENE_FIG not in html_text and not labo_ml:
+        return None
+    sc = assets["scenes"]
+    # Colonnes utilisées par les scènes de la page, jeu par jeu : seules celles-là sont embarquées.
+    besoins = {}
+    for attr in SCENE_SPEC_RE.findall(html_text):
+        try:
+            spec = json.loads(html.unescape(attr))
+        except json.JSONDecodeError:
+            continue
+        noms_spec = spec.get("donnees") or []
+        for nom in noms_spec if isinstance(noms_spec, list) else [noms_spec]:
+            cols = colonnes_scene(spec)
+            if cols is None or besoins.get(nom, set()) is None:
+                besoins[nom] = None
+            else:
+                besoins.setdefault(nom, set()).update(cols)
+    if labo_ml:
+        for nom in LABO_ML_DONNEES:
+            besoins[nom] = None
+    construites = {}
+    for did in dom_ids:
+        construites.update(CONSTRUITES.get(did, {}))
+    for cols in besoins.values():
+        if cols is not None:
+            for c in list(cols):
+                cols.update(construites.get(c, []))
+    donnees = []
+    for nom in besoins:
+        for did in dom_ids:
+            if (did, nom) in DONNEES:
+                donnees.append({"nom": nom, "json": donnees_embarquees(DONNEES[(did, nom)], besoins[nom])})
+                break
+    labo_any = bool(labo_sim and labo_sim.get("ok"))
+    return {"core": assets["sim_core"] is not None and not labo_any, "engine": sc["engine"] is not None and not labo_ml,
+            "scene": sc["scene"] is not None, "css": sc["css"] is not None, "module": sc["module"],
+            "dossier": SCENE_DOSSIER, "donnees": donnees}
 
 
 def sim_ctx(dom, assets):
@@ -1110,6 +2077,9 @@ def make_env(target, site, domains, dom=None):
     env = Environment(loader=FileSystemLoader(str(THEME / "templates")),
                       autoescape=select_autoescape(["html"]), trim_blocks=True, lstrip_blocks=True)
     qwhere = {q["id"]: (d["id"], q["chapter"]["page"]) for d in domains if d["etat"] == "actif" for q in d["questions"]}
+    ewhere = {ep["id"]: (d["id"], ep["page"]) for d in domains if d["etat"] == "actif" for ep in d.get("parcours") or []}
+    lwhere = {m["id"]: (d["id"], labo_route(d["labo_moteur"])) for d in domains
+              if d["etat"] == "actif" and d.get("labo_moteur") == "ml" for m in d.get("labo") or []}
     summaries = [summary(d) for d in domains]
     cur = dom["id"] if dom else None
     root = "../" if (target == "site" and dom) else ""
@@ -1137,9 +2107,25 @@ def make_env(target, site, domains, dom=None):
         d = d or cur
         return f"g-{d}-{slug}" if target == "artifact" else f"g-{slug}"
 
+    def anchor(page, frag, d=None):
+        """Lien vers une ancre d'une page : page.html#frag sur le site, #frag dans la page unique
+        (les ancres y sont uniques dans tout le fichier)."""
+        return f"#{frag}" if target == "artifact" else f"{url(page, d=d)}#{frag}"
+
+    def labo_href(mid):
+        """Lien vers un module du Labo ML : labo.html#/ml/<id> sur le site, #/ml/<id> dans la
+        page unique (app.js y garde la page du labo grâce à data-labo-route)."""
+        d, route = lwhere[mid]
+        return f"#{route}{mid}" if target == "artifact" else f"{url('labo', d=d)}#{route}{mid}"
+
     def resolve(markup):
         def sub(m):
             qid = m.group(1)
+            if qid in ewhere:
+                d, page = ewhere[qid]
+                return f'href="{url(page, d=d)}"'
+            if qid in lwhere:
+                return f'href="{labo_href(qid)}"'
             if qid not in qwhere:
                 return m.group(0)
             d, page = qwhere[qid]
@@ -1156,7 +2142,28 @@ def make_env(target, site, domains, dom=None):
         label = f"niveau {lo} sur 5" if lo == hi else f"niveaux {lo} à {hi} sur 5"
         return Markup(f'<span class="gauge lv{hi}" role="img" aria-label="{label}">{cells}</span>')
 
-    env.globals.update(url=url, pkey=pkey, gid=gid, gauge=gauge, target=target, LEVELS=LEVELS,
+    titres_renvoi = {q["id"]: q["titre_plain"] for d in domains if d["etat"] == "actif" for q in d["questions"]}
+    titres_renvoi.update({ep["id"]: ep["titre_plain"] for d in domains if d["etat"] == "actif" for ep in d.get("parcours") or []})
+    titres_renvoi.update({m["id"]: str(m["titre"]) for d in domains if d["etat"] == "actif"
+                          and d.get("labo_moteur") == "ml" for m in d.get("labo") or []})
+
+    def renvois_json(ids):
+        """Table des renvois [[id]] d'un labo, résolus pour la cible : {id: {t: titre, href}}.
+        Le site et la page unique ont chacun leurs URL ; l'interface ne fait que la lire."""
+        out = {}
+        for qid in ids or []:
+            if qid in ewhere:
+                d, page = ewhere[qid]
+                out[qid] = {"t": titres_renvoi.get(qid, qid), "href": url(page, d=d)}
+            elif qid in qwhere:
+                d, page = qwhere[qid]
+                out[qid] = {"t": titres_renvoi.get(qid, qid), "href": url(page, qid, d)}
+            elif qid in lwhere:
+                out[qid] = {"t": titres_renvoi.get(qid, qid), "href": labo_href(qid)}
+        return Markup(json.dumps(out, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/"))
+
+    env.globals.update(renvois_json=renvois_json)
+    env.globals.update(url=url, anchor=anchor, pkey=pkey, gid=gid, gauge=gauge, target=target, LEVELS=LEVELS,
                        VERIFIE=VERIFIE, root=root, site=site, domains=summaries, PAGE_LABELS=PAGE_LABELS)
     env.filters["resolve"] = resolve
     return env
@@ -1186,10 +2193,12 @@ def domain_ctx(dom, today, report, assets):
     ctx.update(chapters=dom["chapters"], questions=questions, interviews=dom["interviews"],
                pages=dom["pages"], chaines=dom["chaines"], labo=dom["labo"],
                ranked=sorted(questions, key=lambda q: (q["niveau"], q["chapter"]["num"], q["num"])),
-               sources=collect_sources(dom["chapters"], dom["interviews"], dom["pages"]),
-               nlinks=len({u for u, _ in all_links(questions, dom["interviews"], dom["pages"])}),
+               parcours=dom.get("parcours") or [], frise=dom.get("frise") or [], matrice=dom.get("matrice") or [],
+               sources=collect_sources(dom["chapters"], dom["interviews"], dom["pages"], dom.get("parcours") or []),
+               nlinks=len({u for u, _ in all_links(questions, dom["interviews"], dom["pages"], dom.get("parcours") or [])}),
                nav=domain_nav(dom), labo_sim=sim_ctx(dom, assets),
-               labo_json=Markup(json.dumps(public_labo(dom["labo"]), ensure_ascii=False, default=str).replace("</", "<\\/")))
+               labo_json=Markup(json.dumps(public_labo(dom["labo"]), ensure_ascii=False, default=str).replace("</", "<\\/")),
+               labo_renvois=list(labo_renvois(dom["labo"])))
     return ctx
 
 
@@ -1197,7 +2206,9 @@ def summary(dom):
     """Ce que le portail et les onglets affichent d'un domaine."""
     s = {"id": dom["id"], "onglet": dom["onglet"], "titre": dom["titre"], "etat": dom["etat"],
          "accent": dom["accent"], "accent_sombre": dom["accent_sombre"], "icone": dom["icone"],
-         "description": dom["description"], "programme": dom.get("programme") or []}
+         "description": dom["description"], "programme": dom.get("programme") or [],
+         "nep": len(dom.get("parcours") or []), "nfrise": len(dom.get("frise") or []),
+         "cible": "parcours" if dom["etat"] == "actif" and dom.get("parcours") else "accueil"}
     if dom["etat"] == "actif":
         s.update(nq=len(dom["questions"]), nch=len(dom["chapters"]), ne=len(dom["interviews"]),
                  nchaines=len(dom["chaines"]), nlabo=len(dom["labo"]),
@@ -1221,7 +2232,8 @@ REDIRECT = """<!doctype html>
 
 def write_page(env, path, page, tpl, title, ctx, extra, dom, assets):
     main = env.get_template(tpl).render(page=page, assets=assets, **ctx, **extra)
-    doc = env.get_template("site.html").render(page=page, title=title, main=Markup(main), assets=assets,
+    scenes = scene_ctx(main, [dom["id"]] if dom else [], assets, ctx.get("labo_sim") if page == "labo" else None)
+    doc = env.get_template("site.html").render(page=page, title=title, main=Markup(main), assets=assets, scenes=scenes,
                                                **ctx, **{k: v for k, v in extra.items() if k == "chain"})
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(doc, encoding="utf-8")
@@ -1258,6 +2270,18 @@ def build(site, domains):
                 cible = OUT / "assets" / m["dossier"] / nom
                 cible.parent.mkdir(parents=True, exist_ok=True)
                 cible.write_text(m[cle], encoding="utf-8")
+    # Scènes : noyau commun, moteur ML et dessin des scènes, si un domaine en montre.
+    if any(d.get("nscenes") for d in actifs):
+        sc = assets["scenes"]
+        for nom, texte in (("core.js", assets["sim_core"]),):
+            if texte is not None:
+                (OUT / "assets" / "sim").mkdir(parents=True, exist_ok=True)
+                (OUT / "assets" / "sim" / nom).write_text(texte, encoding="utf-8")
+        for nom, cle in (("engine.js", "engine"), ("scene.js", "scene"), ("scene.css", "css")):
+            if sc[cle] is not None:
+                cible = OUT / "assets" / SCENE_DOSSIER / nom
+                cible.parent.mkdir(parents=True, exist_ok=True)
+                cible.write_text(sc[cle], encoding="utf-8")
     (OUT / ".nojekyll").write_text("", encoding="utf-8")
 
     npages = 0
@@ -1309,7 +2333,17 @@ def build(site, domains):
     # propres identifiants (labo-data / labo-<moteur>-data).
     sim_inline = [{"id": m["id"], "ok": m["ok"], "module": m["module"], "css": inline(m["css"]),
                    "engine": inline(m["engine"]), "ui": inline(m["ui"])} for m in sim_utilises(domains, assets)]
-    single = env.get_template("artifact.html").render(
+    # Scènes de la page unique : scripts et jeux de données une seule fois pour tout le fichier.
+    scenes = scene_ctx("".join(str(s["main"]) for s in sections), [d["id"] for d in actifs], assets,
+                       {"ok": any(m["ok"] for m in sim_inline),
+                        "moteur": "ml" if any(m["ok"] and m["id"] == "ml" for m in sim_inline) else None})
+    if scenes:
+        sc = assets["scenes"]
+        scenes.update(core_text=inline(assets["sim_core"]), engine_text=inline(sc["engine"]),
+                      scene_text=inline(sc["scene"]), css_text=inline(sc["css"]))
+        if scenes["core"] is False and not any(m["ok"] for m in sim_inline) and assets["sim_core"] is not None:
+            scenes["core"] = True
+    single = env.get_template("artifact.html").render(scenes=scenes,
         sections=sections, navs=navs, css=Markup(css), js=Markup(js), assets=assets,
         asset_text={k: inline(v) for k, v in assets.items() if k != "moteurs"},
         sim_moteurs=sim_inline, sim_core=inline(assets["sim_core"]),
@@ -1324,13 +2358,22 @@ def load_all(problems):
     for dom in domains:
         if dom.get("etat") == "actif":
             load_questions_raw(dom, problems, titles, ids)
+            load_parcours_raw(dom, problems, titles, ids)
+            load_labo_raw(dom, problems, titles, ids)
     for dom in domains:
         if dom.get("etat") == "actif":
             load_domain(dom, problems, titles)
         else:
-            for sub in ("chaines", "labo", "entretiens"):
+            for sub in ("chaines", "labo", "entretiens", "parcours"):
                 if (dom["dir"] / sub).is_dir():
                     problems.warn(dom["dir"] / sub, "domaine à venir : ce dossier n'est pas publié tant que etat vaut a-venir")
+    # Les scènes se dessinent avec theme/sim/ml/scene.js et engine.js (vagues 2 et 3) : tant
+    # qu'ils manquent, les pages s'affichent avec le repli, et on le signale une fois.
+    if any(d.get("nscenes") for d in domains):
+        manque = [n for n in ("engine.js", "scene.js") if not (THEME / SCENE_DOSSIER / n).exists()]
+        if manque:
+            problems.warn(THEME / SCENE_DOSSIER, f"{' et '.join(manque)} absent(s) : les scènes s'affichent en repli "
+                                                 "(légende et mention « scène interactive »)")
     return site, domains
 
 
@@ -1345,7 +2388,7 @@ def main():
     if args.links:
         urls = set()
         for d in actifs:
-            urls |= {u for u, _ in all_links(d["questions"], d["interviews"], d["pages"])}
+            urls |= {u for u, _ in all_links(d["questions"], d["interviews"], d["pages"], d.get("parcours") or [])}
         for url in sorted(urls):
             print(url)
         return 0
@@ -1356,6 +2399,7 @@ def main():
     counts = " ; ".join(
         f"{d['id']} : {len(d['chapters'])} chapitres, {len(d['questions'])} questions, "
         f"{len(d['interviews'])} entretiens, {len(d['chaines'])} chaînes, {len(d['labo'])} modules de labo"
+        + (f", {len(d['parcours'])} épisode(s) de parcours" if d.get("parcours") else "")
         for d in actifs)
     avenir = [d["id"] for d in domains if d.get("etat") == "a-venir"]
     if avenir:

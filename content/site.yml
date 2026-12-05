@@ -3,11 +3,11 @@
 nom: sysbank
 description: >-
   Site pédagogique pour boucher les trous d'un ingénieur cloud : Kubernetes, réseau, Linux,
-  stockage et sécurité, avec des réponses vérifiées, des schémas et des simulateurs.
+  stockage, sécurité et MLOps, avec des réponses vérifiées, des schémas et des simulateurs.
 accroche: >-
-  Un ingénieur cloud doit tenir sur cinq terrains à la fois. Chaque onglet en couvre un, des
+  Un ingénieur cloud doit tenir sur six terrains à la fois. Chaque onglet en couvre un, des
   fondamentaux jusqu'aux pannes de production, avec des schémas, des exercices qui montrent
   où l'on se trompe et des réponses vérifiées sur machine ou dans la documentation officielle.
 depot: https://github.com/Grinbel/sysbank
 polices: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400..700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&display=swap"
-domaines: [kubernetes, reseau, linux, stockage, securite]
+domaines: [kubernetes, reseau, linux, stockage, securite, mlops]

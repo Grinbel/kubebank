@@ -1,0 +1,99 @@
+id: mlops
+onglet: MLOps
+etat: actif
+accent: "#4d7c0f"
+accent_sombre: "#a3e635"
+icone: "ƒ(x)"
+# Pages possibles, dans l'ordre de la sous-navigation. Le parcours passe en tête : c'est le
+# cœur du domaine (PLAN-mlops §0.3), et la carte du portail y mène. Une page sans contenu
+# n'apparaît pas.
+pages: [parcours, questions, labo, chaines, entretiens, simulateur, glossaire, methode, sources]
+# Simulateur de la page « labo » : moteur ML (theme/sim/ml/), voir PLAN-mlops §1 et §4.
+labo_moteur: ml
+labo_libelle: "Labo ML"
+commande_table: "ls content/mlops/"
+titre: MLOps
+sujet: MLOps
+recherche: "fuite de données, F1, dérive"
+description: >-
+  Le machine learning expliqué à un informaticien qui programme sans bagage statistique : on
+  construit un détecteur de bots, on le voit échouer, on comprend pourquoi, puis on le répare
+  et on le met en production.
+accroche: >-
+  Tu sais écrire un if et lire un fichier, mais un modèle qui apprend tout seul te paraît
+  opaque. Ici, chaque idée arrive au moment où ton propre code casse : tu lances un détecteur
+  de bots, tu le regardes rater sur des chiffres réels, et la théorie vient expliquer l'échec
+  avant que tu le corriges.
+
+# Le parcours : les six épisodes dans l'ordre de lecture, avec le titre provisoire affiché tant
+# que l'épisode n'est pas écrit (content/mlops/parcours/<id>.md, sans préfixe NN : l'ordre est celui-ci), repris du programme
+# .cache/sysbank/mlops-parcours-programme.md. Un épisode écrit prend le titre de son en-tête.
+episodes:
+  m1-eveil: "L'éveil : ta règle attrapait 106 bots sur 121, puis 14 sur 181"
+  m2a-supervise: "Le duel : la droite qui s'explique contre la forêt qui gagne"
+  m2b-non-supervise: "Les 45 sessions identiques que personne n'avait vues"
+  m3-performance: "Le miroir aux alouettes : 99 % d'exactitude, 15 bots sur 181"
+  m4-donnees: "Le carburant : le F1 parfait qui trichait, et la colonne qui a tout changé"
+  m5-usine: "L'usine : ça marchait sur mon PC, puis les bots ont changé"
+parcours_titre: "Six épisodes, un seul détecteur de bots."
+parcours_chapeau: >-
+  Chaque épisode suit le même cycle. Tu obtiens d'abord un résultat qui marche, puis un cas
+  réel le fait échouer, la théorie arrive comme la seule explication de cet échec, et tu
+  répares le modèle avec elle. Le jeu de données est le même du premier au dernier épisode.
+# Les six questions d'esprit critique que le parcours apprend à poser (document source, §5).
+# Un épisode cite celles qu'il arme dans « questions_critiques », par leur numéro.
+matrice_critique:
+  - "Quelle est la distribution de mes classes ? Mon accuracy est-elle un mensonge ?"
+  - "Ai-je une fuite de données qui rend mes résultats trop beaux pour être vrais ?"
+  - "Mon modèle a-t-il appris la tendance, ou a-t-il mémorisé le jeu de données ?"
+  - "Quel algorithme choisir : la simplicité et l'interprétabilité, ou la puissance brute ?"
+  - "Comment le non-supervisé peut-il révéler des évolutions que mon modèle supervisé ignore ?"
+  - "Comment saurai-je, dans trois mois, que mon modèle est devenu obsolète ?"
+
+# Colonnes que le moteur ML construit au chargement (theme/sim/ml/engine.js, table CONSTRUITES),
+# avec les colonnes du jeu dont il les calcule. build.py les accepte dans les scènes sans
+# avertir, embarque leurs colonnes sources, et vérifie que la liste des noms est celle du moteur.
+colonnes_construites:
+  regularite: [intervalle_ecart_type_ms, intervalle_moyen_ms]
+  jour: [debut]
+
+sources_admises:
+  - scikit-learn.org
+  - numpy.org
+  - pandas.pydata.org
+  - docs.scipy.org
+  - scipy.org
+  - fastapi.tiangolo.com
+  - docs.docker.com
+  - docs.python.org
+  - peps.python.org
+  - pypi.org
+  - developers.google.com
+  - research.google
+  - proceedings.neurips.cc
+  - papers.nips.cc
+  - jmlr.org
+  - link.springer.com
+  - arxiv.org
+  - doi.org
+  - github.com
+  - mlflow.org
+  - kubernetes.io
+  - joblib.readthedocs.io
+  - www.uvicorn.org
+
+# Questions d'esprit critique : un chapitre par module du parcours, noms et parties repris du
+# plan .cache/sysbank/mlops-syllabus.md. Un chapitre listé sans question est annoncé « en
+# préparation » avec le titre donné dans « prevu ».
+parties:
+  - {titre: "Fondations", chapitres: [01-induction]}
+  - {titre: "La boîte à outils", chapitres: [02-supervise, 03-non-supervise]}
+  - {titre: "Mesurer et préparer", chapitres: [04-evaluation, 05-donnees]}
+  - {titre: "Production", chapitres: [06-usine]}
+prevu:
+  01-induction: "Règles, données, apprentissage"
+  02-supervise: "Prédire avec étiquettes : du modèle simple au modèle puissant"
+  03-non-supervise: "Découvrir sans étiquettes"
+  04-evaluation: "Mesurer honnêtement"
+  05-donnees: "Préparer les données sans se tromper"
+  06-usine: "Déployer, surveiller, réentraîner"

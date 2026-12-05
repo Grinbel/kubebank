@@ -1,0 +1,31 @@
+{% from '_frise.html' import frise_parcours, cycle_explique with context %}
+<header class="ch-head par-head">
+  <p class="eyebrow"><span class="dom-dot" aria-hidden="true"></span>{{ dom.titre }} · parcours</p>
+  <h1>{{ dom.parcours_titre or 'Le parcours' }}</h1>
+{% if dom.parcours_chapeau %}
+  <p class="lead">{{ dom.parcours_chapeau }}</p>
+{% endif %}
+</header>
+
+<section class="block" aria-labelledby="cycle-titre">
+  <h2 id="cycle-titre">Le cycle de chaque épisode</h2>
+  {{ cycle_explique() }}
+</section>
+
+<section class="block" aria-labelledby="frise-titre">
+  <h2 id="frise-titre">Les épisodes</h2>
+  <p>Chaque épisode reprend le détecteur là où le précédent l'a laissé. Les prérequis disent ce qu'il faut avoir lu avant, le livrable ce que tu as en main à la fin.</p>
+  {{ frise_parcours(frise) }}
+</section>
+
+{% if matrice %}
+<section class="block" aria-labelledby="matrice-titre">
+  <h2 id="matrice-titre">Les six questions que tu sauras poser</h2>
+  <p>À la fin du parcours, devant un nouveau projet, tu poses ces questions avant de croire un chiffre. Chaque épisode en arme une partie, signalée par son numéro.</p>
+  <ol class="matrice">
+{% for m in matrice %}
+    <li><span class="qc">Q{{ loop.index }}</span><span>{{ m }}</span></li>
+{% endfor %}
+  </ol>
+</section>
+{% endif %}

@@ -1,0 +1,343 @@
+# Module L04 du Labo ML (mlops-labo-programme.md, « L04 — Métriques et seuil de décision »,
+# épisode M3). Format : theme/sim/ml/MODULES.md ; moteur : theme/sim/ml/engine.js (ENGINE.md §4).
+# La solution et les erreurs typiques ne sont jamais publiées (build.py les retire).
+#
+# Chiffres d'appui. Ceux de l'épisode m3-performance (découpage 70/30 stratifié de la semaine 1,
+# graine 42 : 2100 sessions dont 85 bots pour apprendre, 900 dont 36 bots au test) ont été
+# rejoués par le moteur, puis par scikit-learn 1.9.1 dans le conteneur du labo
+# (.cache/work/lab45/verif_sk.py, 2026-12-05) ; les deux donnent les mêmes nombres.
+#   ex. 1 : modèle « toujours humain » : test 900 sessions dont 36 bots, exactitude 0,960 ;
+#           semaine 2 3000 sessions dont 181 bots, exactitude 0,9397 ; rappel 0 ;
+#           precision_score rend 0.0 avec UndefinedMetricWarning (« Precision is ill-defined and
+#           being set to 0.0 due to no predicted samples »), relevé dans le conteneur.
+#   ex. 2 : arbre sans limite sur le test : confusion_matrix = [[858, 6], [1, 35]]. Le
+#           programme proposait la matrice de la semaine 2 ; celle du test est prise ici parce
+#           que l'exercice 3 affiche la matrice de la semaine 2, cases nommées, et la
+#           donnerait.
+#   ex. 3 : arbre sans limite sur la semaine 2 : [[2808, 11], [166, 15]], précision 0,5769,
+#           rappel 0,0829, F1 0,1449, moyenne simple 0,330 (chiffres de l'épisode).
+#   ex. 4 : forêt de 100 arbres, min_samples_leaf 3, graine 0 (forêt « régularisée » du
+#           programme, modèle par défaut du moteur pour un seuil de probabilité), apprise sur
+#           les jours 2 à 5 de la semaine 1 (1628 sessions, 66 bots). Les jours 6 à 8 sont
+#           coupés en deux moitiés stratifiées (train_test_split 0,5, graine 0) : réglage 686
+#           sessions dont 28 bots, jugement 686 dont 27 bots. Trois jeux disjoints, parce que
+#           le seuil ne se règle ni sur les sessions apprises ni sur celles qui jugent.
+#           Balayage au pas de 0,01, convention stricte (bot si probabilité > seuil),
+#           identique dans le moteur et dans scikit-learn :
+#             réglage  : au plus 1 % d'humains (6 sur 658) dès 0,12 ; rappel ≥ 85 % (24 sur
+#                        28) jusqu'à 0,64 ; 25 sur 28 de 0,60 à 0,64, 23 sur 28 à 0,65.
+#             jugement : au plus 1 % d'humains (6 sur 659) dès 0,09 ; rappel ≥ 85 % (23 sur
+#                        27) jusqu'à 0,67 ; 22 sur 27 à 0,68.
+#           Objectifs : au plus 1 % d'humains bloqués (la règle de l'épisode) et au moins 85 %
+#           des bots, mesurés sur la moitié de jugement. Tout seuil que la moitié de réglage
+#           valide (0,12 à 0,64) passe aussi au jugement (0,09 à 0,67) : un lecteur honnête
+#           n'est pas puni par le hasard du découpage. Départ 0,02 : 45 humains bloqués sur
+#           659 au jugement. 85 % plutôt que les 90,6 % de l'épisode : avec 27 bots, un bot
+#           vaut près de 4 points de rappel, et 90 % fermerait la plage à 0,53.
+#           Aucune probabilité de ces deux moitiés ne tombe sur un seuil de la grille 0,01
+#           hors 0 : le curseur au pas de 0,01 ne bute jamais sur une égalité.
+#   ex. 5 : sur le test de la semaine 1, modèle A = arbre de profondeur 4 sur
+#           intervalle_ecart_type_ms seul : aire ROC 0,8946, précision moyenne 0,6845 ;
+#           modèle B = StandardScaler puis régression logistique sur intervalle_moyen_ms seul :
+#           aire ROC 0,9182, précision moyenne 0,2173 (moteur et scikit-learn identiques).
+#           Au rappel de 31 bots sur 36, B bloque 93 humains sur 864 (seuil 0,1457), A en
+#           bloque 20 (seuil 0,2609) : précisions 0,250 et 0,608.
+#
+# Ce que l'oracle rejoue (tools/oracle_ml.py, passage du 2026-12-05 sur L04 et L05, 0
+# divergence) : les champs metrique et case-matrice (ex. 1, 2, 3, 5) et les objectifs de
+# l'exercice à seuil de probabilité (ex. 4, forêt rejouée par scikit-learn). Les champs à
+# choix de l'ex. 5 se jugent par empreinte ; leurs chiffres d'appui (aires, points ROC) sont
+# rejoués par verif_sk.py.
+id: metriques-et-seuil
+numero: 4
+titre: "Métriques et seuil de décision"
+resume: "Démasquer le modèle qui dit toujours humain, lire une matrice de confusion brute, calculer précision, rappel et F1, placer un seuil selon le prix d'un humain bloqué, et choisir entre deux modèles avec la bonne courbe."
+episode: m3-performance
+exercices:
+  - id: toujours-humain
+    titre: "Le modèle qui dit toujours humain"
+    type: calcul
+    oracle: true
+    types_erreur: [accuracy-desequilibre]
+    concept: |
+      Le modèle naïf ne regarde rien : il répond « humain » pour chaque session. Dans [[m3-performance]], il servait d'étalon, parce qu'un score ne veut rien dire tant qu'on ne sait pas ce que fait ce modèle-là sur les mêmes données.
+
+      L'exactitude (accuracy en anglais) est la part de bonnes réponses. Le rappel est la part des vrais bots que le modèle a bloqués. La précision est la part de bots parmi les sessions que le modèle a bloquées : elle divise le nombre de bots bloqués par le nombre de sessions bloquées.
+
+      Calcule les trois à la main avant de regarder un écran. Pour la précision, demande-toi ce que vaut la fraction quand le modèle n'a bloqué personne : la case attend ce que dit la définition, pas le nombre qu'une bibliothèque affiche à sa place (la conclusion y revient).
+    consigne: "Le test de la semaine 1 compte 900 sessions dont 36 bots ; la semaine 2 compte 3000 sessions dont 181 bots. Calcule l'exactitude du modèle qui répond toujours « humain » sur chacun des deux jeux, puis son rappel et sa précision sur la semaine 2, à trois décimales."
+    champs:
+      - id: exactitude_test
+        libelle: "Exactitude sur le test de la semaine 1"
+        question: metrique
+        entree: {matrice: {vp: 0, fp: 0, fn: 36, vn: 864}, nom: accuracy-naif}
+        affiche_entree: false
+        type_erreur: accuracy-desequilibre
+        indices:
+          - "Ce champ compte les bonnes réponses du modèle, pas les bots."
+          - "Un modèle qui répond toujours humain a raison sur chaque humain et tort sur chaque bot."
+          - "Combien de sessions du test sont des humains, et quelle part des 900 cela fait-il ?"
+      - id: exactitude_s2
+        libelle: "Exactitude sur la semaine 2"
+        question: metrique
+        entree: {matrice: {vp: 0, fp: 0, fn: 181, vn: 2819}, nom: accuracy-naif}
+        affiche_entree: false
+        type_erreur: accuracy-desequilibre
+        indices:
+          - "Ce champ compte les bonnes réponses du modèle sur la semaine 2, pas les bots."
+          - "La semaine 2 a plus de bots que la semaine 1 : le modèle naïf y a donc un peu plus souvent tort."
+          - "Sur les 3000 sessions de la semaine 2, combien sont des humains ?"
+      - id: rappel_s2
+        libelle: "Rappel sur la semaine 2"
+        question: metrique
+        entree: {matrice: {vp: 0, fp: 0, fn: 181, vn: 2819}, nom: rappel-naif}
+        affiche_entree: false
+        type_erreur: accuracy-desequilibre
+        indices:
+          - "Le rappel ne regarde que les vrais bots."
+          - "Le rappel divise les bots bloqués par tous les bots présents."
+          - "Combien des 181 bots un modèle qui ne bloque jamais personne a-t-il bloqués ?"
+      - id: precision_s2
+        libelle: "Précision sur la semaine 2"
+        question: metrique
+        saisie: choix
+        choix:
+          - ["0", "0"]
+          - ["0,94", "0,94"]
+          - ["indefinie", "indéfinie"]
+          - ["1", "1"]
+        entree: {matrice: {vp: 0, fp: 0, fn: 181, vn: 2819}, nom: precision-naif}
+        affiche_entree: false
+        type_erreur: accuracy-desequilibre
+        indices:
+          - "La précision part des sessions que le modèle a bloquées, pas des bots."
+          - "Écris la précision comme une fraction : en haut les bots bloqués, en bas toutes les sessions bloquées."
+          - "Combien de sessions ce modèle a-t-il bloquées en tout, et que vaut une fraction dont le dénominateur est ce nombre-là ?"
+    solution: {exactitude_test: "0,960", exactitude_s2: "0,940", rappel_s2: "0", precision_s2: "indefinie"}
+    erreurs_typiques:
+      - nom: "exactitude prise pour la part de bots"
+        reponse: {exactitude_test: "0,04", exactitude_s2: "0,06", rappel_s2: "0", precision_s2: "indefinie"}
+        code: ML_ACCURACY_DESEQUILIBRE
+        ou: {id: exactitude_test}
+      - nom: "précision comptée comme zéro, comme l'affiche scikit-learn"
+        reponse: {exactitude_test: "0,960", exactitude_s2: "0,940", rappel_s2: "0", precision_s2: "0"}
+        code: ML_ACCURACY_DESEQUILIBRE
+        ou: {id: precision_s2}
+      - nom: "rappel confondu avec l'exactitude"
+        reponse: {exactitude_test: "0,960", exactitude_s2: "0,940", rappel_s2: "0,94", precision_s2: "indefinie"}
+        code: ML_ACCURACY_DESEQUILIBRE
+        ou: {id: rappel_s2}
+      - nom: "précision confondue avec l'exactitude"
+        reponse: {exactitude_test: "0,960", exactitude_s2: "0,940", rappel_s2: "0", precision_s2: "0,94"}
+        code: ML_ACCURACY_DESEQUILIBRE
+        ou: {id: precision_s2}
+    conclusion: "Un modèle qui n'attrape aucun bot fait 96 % d'exactitude sur le test et 94 % sur la semaine 2. Son rappel nul le démasque tout de suite. Sa précision n'existe pas, puisqu'il ne bloque personne : scikit-learn rend alors 0 et affiche l'avertissement `UndefinedMetricWarning`, et le paramètre `zero_division` permet de choisir la valeur rendue. Un 0 affiché n'est donc pas toujours une mesure."
+
+  - id: lire-la-matrice
+    titre: "Lire la matrice brute"
+    type: calcul
+    oracle: true
+    types_erreur: [confusion-inversee]
+    concept: |
+      Une matrice de confusion range les sessions dans quatre cases selon deux questions : qu'était la session en vrai, et qu'a répondu le modèle ? Dans [[m3-performance]], tu l'as lue avec ses cases nommées. Ici, tu la reçois comme `confusion_matrix` de scikit-learn l'affiche : deux lignes de deux nombres, sans aucune étiquette.
+
+      La convention de scikit-learn est fixe : les lignes sont la vérité, les colonnes sont la prédiction, et la classe 0 (humain) vient avant la classe 1 (bot). D'autres livres et d'autres outils prennent la convention inverse, et c'est là que naissent les erreurs de lecture.
+    consigne: "scikit-learn affiche la matrice de confusion de l'arbre sans limite sur les 900 sessions du test : `[[858   6] [  1  35]]`. Combien de bots l'arbre a-t-il laissés passer, et combien d'humains a-t-il bloqués ?"
+    champs:
+      - id: bots_rates
+        libelle: "Bots laissés passer (faux négatifs)"
+        question: case-matrice
+        entree: {matrice: [[858, 6], [1, 35]], case: fn}
+        type_erreur: confusion-inversee
+      - id: humains_bloques
+        libelle: "Humains bloqués (faux positifs)"
+        question: case-matrice
+        entree: {matrice: [[858, 6], [1, 35]], case: fp}
+        type_erreur: confusion-inversee
+    indices:
+      ML_CONFUSION_INVERSEE:
+        - "Tu as lu la bonne paire de cases, mais pas dans le bon sens."
+        - "Dans scikit-learn, une ligne regroupe les sessions d'une même vérité, et une colonne celles d'une même réponse du modèle."
+        - "Dans quelle ligne se trouvent les vrais bots, et dans quelle colonne les sessions que le modèle a laissées passer ?"
+    solution: {bots_rates: "1", humains_bloques: "6"}
+    erreurs_typiques:
+      - nom: "lignes et colonnes inversées"
+        reponse: {bots_rates: "6", humains_bloques: "1"}
+        code: ML_CONFUSION_INVERSEE
+      - nom: "bots attrapés pris pour les bots ratés"
+        reponse: {bots_rates: "35", humains_bloques: "6"}
+        code: ML_CONFUSION_INVERSEE
+        ou: {id: bots_rates}
+    conclusion: "La case en bas à gauche compte les vrais bots que le modèle a pris pour des humains : un seul ici. La case en haut à droite compte les vrais humains bloqués : six. Avant de lire une matrice venue d'un autre outil, vérifie toujours laquelle des deux conventions il suit."
+
+  - id: precision-rappel-f1
+    titre: "Précision, rappel, F1"
+    type: calcul
+    oracle: true
+    types_erreur: [precision-rappel-echange, moyenne-simple, calcul-metrique]
+    concept: |
+      Trois nombres résument la colonne et la ligne des bots. La précision répond à « quand je bloque, ai-je raison ? » : bots attrapés divisés par toutes les sessions bloquées. Le rappel répond à « parmi les bots, combien en ai-je attrapé ? » : bots attrapés divisés par tous les vrais bots.
+
+      Le F1 réunit les deux : deux fois leur produit, divisé par leur somme. On l'appelle la moyenne harmonique. Elle s'effondre dès que l'un des deux nombres s'effondre, ce que ne fait pas la moyenne ordinaire.
+
+      La matrice est celle de l'arbre sans limite sur la semaine 2, le choc de [[m3-performance]].
+    consigne: "Avec la matrice de l'arbre sans limite sur la semaine 2, calcule sa précision, son rappel et son F1, à trois décimales."
+    champs:
+      - {id: precision, libelle: "Précision", question: metrique, entree: {matrice: {vp: 15, fp: 11, fn: 166, vn: 2808}, nom: precision}}
+      - {id: rappel, libelle: "Rappel", question: metrique, entree: {matrice: {vp: 15, fp: 11, fn: 166, vn: 2808}, nom: rappel}, affiche_entree: false}
+      - {id: f1, libelle: "F1", question: metrique, entree: {matrice: {vp: 15, fp: 11, fn: 166, vn: 2808}, nom: f1}, affiche_entree: false}
+    indices:
+      ML_PRECISION_RAPPEL_ECHANGE:
+        - "Le haut de ta fraction est juste ; c'est le bas qui appartient à l'autre métrique."
+        - "La précision part des sessions bloquées, le rappel part des vrais bots."
+        - "Pour ce champ, divises-tu par ce que le modèle a dit, ou par ce qui était vrai ?"
+      ML_MOYENNE_SIMPLE:
+        - "Le F1 n'est pas la moyenne que l'on calcule d'habitude."
+        - "Le F1 doit rester bas quand l'un des deux nombres est bas, même si l'autre est correct."
+        - "Que donne deux fois le produit de la précision et du rappel, divisé par leur somme ?"
+      ML_CALCUL_METRIQUE:
+        - "Une case de la matrice entre en trop, ou manque, dans ce calcul."
+        - "Écris la métrique en mots avant de compter : ce qui est en haut de la fraction, ce qui est en bas."
+        - "Quelles cases forment le dénominateur de cette métrique, et seulement elles ?"
+    solution: {precision: "0,577", rappel: "0,083", f1: "0,145"}
+    erreurs_typiques:
+      - nom: "précision et rappel échangés"
+        reponse: {precision: "0,083", rappel: "0,577", f1: "0,145"}
+        code: ML_PRECISION_RAPPEL_ECHANGE
+        ou: {id: precision}
+      - nom: "moyenne simple à la place du F1"
+        reponse: {precision: "0,577", rappel: "0,083", f1: "0,330"}
+        code: ML_MOYENNE_SIMPLE
+        ou: {id: f1}
+      - nom: "F1 sans la division par la somme"
+        reponse: {precision: "0,577", rappel: "0,083", f1: "0,096"}
+        code: ML_CALCUL_METRIQUE
+        ou: {id: f1}
+    conclusion: "Sur 26 sessions bloquées, 15 sont des bots : la précision de 0,577 reste honorable. Sur 181 bots, 15 sont attrapés : le rappel de 0,083 est catastrophique. La moyenne simple, 0,330, ferait croire à un modèle médiocre ; le F1 de 0,145 dit qu'il est mauvais, parce qu'il suit le plus faible des deux nombres."
+
+  - id: prix-d-un-humain-bloque
+    titre: "Le prix d'un humain bloqué"
+    type: seuil
+    oracle: true
+    types_erreur: [seuil-compromis, seuil-choisi-sur-test]
+    concept: |
+      Un modèle comme la forêt aléatoire ne répond pas seulement « bot » ou « humain » : il donne une probabilité de bot, entre 0 et 1. Le seuil de décision transforme cette probabilité en blocage : la session est bloquée quand sa probabilité dépasse strictement le seuil. Baisser le seuil attrape plus de bots et bloque plus d'humains ; le monter fait l'inverse.
+
+      Le seuil se choisit selon ce que coûte chaque erreur. Bloquer un humain, c'est perdre un client et créer un ticket au support ; laisser passer un bot, c'est une fraude de plus. Comme dans [[m3-performance]], la règle s'écrit avant de regarder les chiffres : au plus 1 % d'humains bloqués, et le plus de bots possible.
+
+      La forêt a appris sur les jours 2 à 5 de la semaine 1. Les jours 6 à 8 sont coupés en deux moitiés tirées au hasard, avec la même part de bots : la moitié de réglage sert à choisir le seuil, la moitié de jugement sert à le noter. Le menu « Tu regardes » permet d'afficher l'une ou l'autre, mais régler le seuil en regardant celle qui note fausserait la note. Chaque moitié n'a qu'une trentaine de bots : un seuil collé à la limite sur l'une peut la franchir sur l'autre.
+    consigne: "Ton collègue a mis le seuil très bas pour ne rater aucun bot. Choisis un seuil qui bloque au plus 1 % des humains et attrape au moins 85 % des bots, ces deux parts étant mesurées sur la moitié de jugement."
+    donnees: {jeu: botgen, semaines: [1]}
+    jeux:
+      entrainement: {semaines: [1], jours: [2, 5], libelle: "jours 2 à 5 (appris par la forêt)"}
+      reglage: {semaines: [1], jours: [6, 8], moitie: {numero: 1, graine: 0}, libelle: "moitié de réglage (jours 6 à 8)"}
+      jugement: {semaines: [1], jours: [6, 8], moitie: {numero: 2, graine: 0}, libelle: "moitié de jugement (jours 6 à 8)"}
+    jeu_entrainement: entrainement
+    jeu_cache: jugement
+    depart:
+      reglage_sur: reglage
+      seuil_probabilite: 0.02
+      modele: {type: foret, n_estimators: 100, min_samples_leaf: 3}
+    modifiable: [seuil_probabilite, reglage_sur]
+    objectifs:
+      - {id: protocole, type: choisi-sur, jeu: reglage, libelle: "le seuil est réglé sur la moitié de réglage"}
+      - {id: bloque, type: bloque-max, jeu: jugement, part: 0.01, libelle: "au plus 1 % des humains de la moitié de jugement bloqués"}
+      - {id: rappel, type: rappel-min, jeu: jugement, valeur: 0.85, libelle: "au moins 85 % des bots de la moitié de jugement attrapés"}
+    indices:
+      ML_SEUIL_COMPROMIS:
+        - "Le curseur est du côté où l'une des deux contraintes casse."
+        - "Monter le seuil relâche des humains et laisse aussi filer des bots ; le descendre fait l'inverse."
+        - "Sur la moitié de réglage, quelle plage de seuils respecte les deux contraintes à la fois, et où se trouve son milieu ?"
+      ML_SEUIL_CHOISI_SUR_TEST:
+        - "Le problème n'est pas la valeur du seuil, c'est le jeu que tu regardais pour la choisir."
+        - "Un seuil choisi en regardant les sessions apprises ou celles qui jugent donne un score qui ne mesure plus rien."
+        - "Lequel des trois jeux n'a servi ni à entraîner la forêt ni à la noter ?"
+    solution:
+      modifications: {seuil_probabilite: 0.3}
+    erreurs_typiques:
+      - nom: "seuil poussé trop haut : des bots passent"
+        reponse: {modifications: {seuil_probabilite: 0.8}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {curseur: seuil_probabilite, cote: trop-haut}
+      - nom: "seuil à peine monté : encore trop d'humains bloqués"
+        reponse: {modifications: {seuil_probabilite: 0.07}}
+        code: ML_SEUIL_COMPROMIS
+        ou: {curseur: seuil_probabilite, cote: trop-bas}
+      - nom: "bon seuil, trouvé en regardant la moitié de jugement"
+        reponse: {modifications: {reglage_sur: jugement, seuil_probabilite: 0.3}}
+        code: ML_SEUIL_CHOISI_SUR_TEST
+        ou: {etape: reglage, jeu: jugement}
+      - nom: "seuil réglé sur les jours appris par la forêt"
+        reponse: {modifications: {reglage_sur: entrainement, seuil_probabilite: 0.3}}
+        code: ML_SEUIL_CHOISI_SUR_TEST
+        ou: {etape: reglage, jeu: entrainement}
+    conclusion: "Sur la moitié de réglage, tout seuil entre 0,12 et 0,64 tient les deux contraintes, et la moitié de jugement confirme ce choix. Prendre le milieu de la plage plutôt que son bord, c'est se garder une marge contre le hasard du découpage. Le seuil n'est pas une propriété du modèle : il traduit en chiffres le prix que l'on donne à chaque erreur."
+
+  - id: roc-ou-pr
+    titre: "ROC ou précision-rappel ?"
+    type: calcul
+    oracle: true
+    types_erreur: [metrique-inadaptee, precision-rappel-echange]
+    concept: |
+      Une courbe résume un modèle pour tous les seuils à la fois. La courbe ROC trace la part des bots attrapés (le rappel) contre la part des humains bloqués. La courbe précision-rappel trace la précision contre le rappel. Chacune se résume par l'aire qu'elle laisse sous elle : l'aire ROC, et la précision moyenne pour la courbe précision-rappel. Toutes deux valent 1 pour un modèle parfait.
+
+      Deux collègues proposent chacun un détecteur à une seule colonne, jugé sur les 900 sessions du test de la semaine 1 (864 humains, 36 bots). Modèle A, un arbre de profondeur 4 sur l'écart-type des intervalles : aire ROC 0,89, précision moyenne 0,68. Modèle B, une régression logistique sur l'intervalle moyen : aire ROC 0,92, précision moyenne 0,22.
+
+      À un même rappel de 31 bots sur 36, le modèle A bloque 20 humains et le modèle B en bloque 93. Sur la courbe ROC, ces deux points ne sont séparés que de huit centièmes et demi sur l'axe des humains bloqués, puisque 93 humains ne font que 11 % des 864.
+    consigne: "Calcule la précision de chaque modèle à ce rappel de 31 bots sur 36, à trois décimales. Dis ensuite lequel tu déploierais, et quelle mesure résumée montre l'écart entre les deux."
+    champs:
+      - id: precision_a
+        libelle: "Précision du modèle A (31 bots attrapés, 20 humains bloqués)"
+        question: metrique
+        entree: {matrice: {vp: 31, fp: 20, fn: 5, vn: 844}, nom: precision}
+        affiche_entree: false
+      - id: precision_b
+        libelle: "Précision du modèle B (31 bots attrapés, 93 humains bloqués)"
+        question: metrique
+        entree: {matrice: {vp: 31, fp: 93, fn: 5, vn: 771}, nom: precision}
+        affiche_entree: false
+      - id: modele
+        libelle: "Le modèle à déployer"
+        question: libre
+        saisie: choix
+        choix:
+          - [modele-a, "le modèle A"]
+          - [modele-b, "le modèle B"]
+          - [les-deux, "les deux se valent"]
+        type_erreur: metrique-inadaptee
+        indices:
+          - "Ton choix suit la mesure qui reste flatteuse pour un modèle qui bloque beaucoup d'humains."
+          - "Quand les humains sont vingt-quatre fois plus nombreux que les bots, une petite part d'humains bloqués fait beaucoup de personnes."
+          - "Pour attraper les mêmes bots, lequel des deux modèles bloque le moins d'humains ?"
+      - id: mesure
+        libelle: "La mesure résumée qui montre l'écart"
+        question: libre
+        saisie: choix
+        choix:
+          - [aire-roc, "l'aire sous la courbe ROC"]
+          - [precision-moyenne, "la précision moyenne, l'aire sous la courbe précision-rappel"]
+          - [exactitude, "l'exactitude au seuil de 0,5"]
+        type_erreur: metrique-inadaptee
+        indices:
+          - "Cette mesure reste proche pour deux modèles très différents."
+          - "Une mesure qui divise par le nombre d'humains écrase les humains bloqués sous la masse des humains laissés passer."
+          - "Quelle mesure ne fait intervenir que les sessions bloquées et les vrais bots ?"
+    solution: {precision_a: "0,608", precision_b: "0,250", modele: modele-a, mesure: precision-moyenne}
+    erreurs_typiques:
+      - nom: "B choisi sur la foi de l'aire ROC"
+        reponse: {precision_a: "0,608", precision_b: "0,250", modele: modele-b, mesure: aire-roc}
+        code: ML_METRIQUE_INADAPTEE
+        ou: {id: modele}
+      - nom: "les deux jugés équivalents"
+        reponse: {precision_a: "0,608", precision_b: "0,250", modele: les-deux, mesure: aire-roc}
+        code: ML_METRIQUE_INADAPTEE
+        ou: {id: modele}
+      - nom: "bon modèle, mauvaise mesure"
+        reponse: {precision_a: "0,608", precision_b: "0,250", modele: modele-a, mesure: aire-roc}
+        code: ML_METRIQUE_INADAPTEE
+        ou: {id: mesure}
+      - nom: "rappel calculé à la place de la précision"
+        reponse: {precision_a: "0,608", precision_b: "0,861", modele: modele-a, mesure: precision-moyenne}
+        code: ML_PRECISION_RAPPEL_ECHANGE
+        ou: {id: precision_b}
+    conclusion: "Au même rappel, A a raison six fois sur dix quand il bloque, B une fois sur quatre. L'aire ROC les donnait presque égaux, et même B devant, parce que 93 humains bloqués ne pèsent que 11 % de 864. La précision moyenne, qui ne compte que les sessions bloquées et les vrais bots, donne à A une valeur trois fois plus haute qu'à B. C'est le résultat de Saito et Rehmsmeier cité dans l'épisode : avec une classe rare, la courbe précision-rappel renseigne mieux que la courbe ROC."

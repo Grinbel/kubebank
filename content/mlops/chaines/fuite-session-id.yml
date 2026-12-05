@@ -1,0 +1,213 @@
+id: fuite-session-id
+titre: "La fuite de données : où l'étiquette entre dans les colonnes"
+resume: "En semaine 1, l'outil de modération réimporte les sessions confirmées bot avec un identifiant d'un bloc à part. La colonne session_id porte alors l'étiquette elle-même. Gardée parmi les colonnes du modèle, elle donne un F1 parfait en validation croisée ; une fois en production, où les identifiants redeviennent séquentiels, la même forêt n'attrape plus un seul bot. La chaîne suit ce trajet et montre une seconde fuite, plus discrète : la mise à l'échelle ajustée avant le découpage."
+verifie: "2026-12-05 dans le conteneur du labo sysbank-mlops:2026-12-05 (Python 3.12.16, scikit-learn 1.9.1) : scénario 05-carburant.py relancé, plages d'identifiants des deux semaines et arbre d'un nœud relevés par les commandes des nœuds ; scikit-learn, Common pitfalls and recommended practices, section Data leakage."
+colonnes:
+  - {id: production, titre: "Production", sous_titre: "la session arrive"}
+  - {id: moderation, titre: "Modération", sous_titre: "un humain confirme le bot"}
+  - {id: reimport, titre: "Réimport", sous_titre: "l'outil réécrit la ligne"}
+  - {id: donnees, titre: "Données", sous_titre: "ce que le modèle reçoit"}
+  - {id: evaluation, titre: "Évaluation", sous_titre: "le score annoncé"}
+  - {id: deploiement, titre: "Déploiement", sous_titre: "le modèle en service"}
+  - {id: semaine-2, titre: "Semaine 2", sous_titre: "la production révèle la fuite"}
+noeuds:
+  - id: session
+    col: production
+    type: paquet
+    titre: "Session de la semaine 1"
+    sous: "identifiant séquentiel, dans l'ordre d'arrivée"
+    lignes:
+      - {k: "étiquetées humaines", v: "4 810 002 à 4 819 025"}
+      - {k: "sens", v: "le numéro ne dit que l'heure d'arrivée"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine1.json')); d=pd.DataFrame(b['lignes'], columns=b['colonnes']); print(d[['session_id', 'debut', 'est_bot']].head())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "lance la commande dans un conteneur jetable du labo, dépôt monté sous /labo, sans réseau ; « -- » sépare les options de x.sh de la commande"}
+      - {o: "[['session_id', 'debut', 'est_bot']].head()", d: "les cinq premières sessions : l'identifiant croît avec l'heure de début"}
+  - id: moderation
+    col: moderation
+    type: acteur
+    titre: "Équipe de modération"
+    sous: "confirme qu'une session est un bot"
+    lignes:
+      - {k: "semaine 1", v: "121 sessions étiquetées bot, erreurs comprises"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine1.json')); print(pd.DataFrame(b['lignes'], columns=b['colonnes']).est_bot.value_counts())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: ".est_bot.value_counts()", d: "nombre de sessions par étiquette : 2879 humains, 121 bots"}
+  - id: outil
+    col: reimport
+    type: acteur
+    titre: "Outil de modération"
+    sous: "réimporte la session confirmée"
+    lignes:
+      - {k: "effet", v: "lui donne un nouveau numéro, dans un bloc réservé"}
+      - {k: "visible ?", v: "non : la colonne garde le même nom"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; d={c['nom']: c['sens'] for c in json.load(open('content/mlops/donnees/schema.json'))['colonnes']}; print(d['session_id'])\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "python -c", d: "affiche la description de session_id dans schema.json, qui raconte ce réimport"}
+  - id: nouvel-id
+    col: reimport
+    type: objet
+    titre: "Identifiant réécrit"
+    sous: "bloc 4 870 035 à 4 874 866"
+    lignes:
+      - {k: "suit", v: "l'étiquette, pas l'ordre d'arrivée"}
+      - {k: "conséquence", v: "connaître le numéro, c'est connaître la réponse"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine1.json')); d=pd.DataFrame(b['lignes'], columns=b['colonnes']); print(d.groupby('est_bot').session_id.agg(['min', 'max']))\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "groupby('est_bot').session_id.agg(['min', 'max'])", d: "plus petit et plus grand identifiant de chaque étiquette : 4810002 à 4819025 pour les sessions étiquetées humaines, 4870035 à 4874866 pour celles étiquetées bot"}
+  - id: semaine1
+    col: donnees
+    type: objet
+    titre: "semaine1.json"
+    sous: "3000 sessions, dont 121 étiquetées bot"
+    lignes:
+      - {k: "colonnes", v: "session_id, heure, pays, cinq mesures et est_bot, plus semaine, debut et profil"}
+      - {k: "humains", v: "gardent leur numéro d'origine"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine1.json')); d=pd.DataFrame(b['lignes'], columns=b['colonnes']); print(d.shape, list(d.columns))\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "d.shape, list(d.columns)", d: "taille de la table, (3000, 12), et nom de chaque colonne"}
+  - id: colonnes
+    col: donnees
+    type: config
+    titre: "Choix des colonnes du modèle"
+    sous: "ce que le modèle a le droit de regarder"
+    lignes:
+      - {k: "honnêtes", v: "cinq mesures, heure, pays : F1 0,950"}
+      - {k: "en plus", v: "session_id : F1 1,000"}
+      - {k: "question", v: "cette valeur existe-t-elle, avec ce sens, au moment de prédire ?"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/05-carburant.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "raccourci de « x.sh -- python » : lance le script dans un conteneur jetable du labo"}
+      - {o: "05-carburant.py", d: "la première section, « L'expérience : ajouter des colonnes », donne le F1 de validation croisée pour chaque ensemble de colonnes"}
+  - id: scaler
+    col: donnees
+    type: geste
+    titre: "StandardScaler"
+    sous: "met chaque colonne à la même échelle"
+    lignes:
+      - {k: "calcule", v: "moyenne et écart-type de chaque colonne"}
+      - {k: "sert à", v: "kNN et régression logistique ; la forêt s'en passe"}
+      - {k: "règle", v: "ajusté dans chaque pli, sur les seules données d'apprentissage (Pipeline)"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/05-carburant.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "05-carburant.py", d: "section « Normalisation au mauvais moment » : le même calcul avec le scaler ajusté avant le découpage et dans un Pipeline"}
+  - id: validation
+    col: evaluation
+    type: acteur
+    titre: "Validation croisée à 5 plis"
+    sous: "on cache un cinquième, on apprend sur le reste, cinq fois"
+    lignes:
+      - {k: "mesure", v: "le F1, qui combine la part des bots attrapés et la part des alertes justes"}
+      - {k: "suppose", v: "que les plis ressemblent à la production"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/05-carburant.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "05-carburant.py", d: "« F1 0.950 (plis : 0.894 0.980 0.979 0.957 0.941) » sans session_id ; le score de chacun des cinq plis est entre parenthèses"}
+  - id: f1-parfait
+    col: evaluation
+    type: objet
+    titre: "F1 1,000 sur les cinq plis"
+    sous: "trop beau pour être vrai"
+    lignes:
+      - {k: "plis", v: "1,000 1,000 1,000 1,000 1,000"}
+      - {k: "importance", v: "la part du tri que la forêt doit à chaque colonne, sur un total de 1 : session_id 0,36, la plus forte"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/05-carburant.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "05-carburant.py", d: "ligne « + heure + pays + session_id F1 1.000 », puis « variables les plus importantes : session_id 0.36 »"}
+  - id: arbre-un-noeud
+    col: evaluation
+    type: objet
+    titre: "Un arbre d'un seul nœud"
+    sous: "bot si session_id > 4 844 530"
+    lignes:
+      - {k: "score", v: "100 % sur la semaine 1, erreurs de modération comprises"}
+      - {k: "lecture", v: "une seule comparaison suffit : la colonne contient la réponse"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; from sklearn.tree import DecisionTreeClassifier, export_text; b=json.load(open('content/mlops/donnees/semaine1.json')); d=pd.DataFrame(b['lignes'], columns=b['colonnes']); a=DecisionTreeClassifier(max_depth=1).fit(d[['session_id']], d.est_bot); print(export_text(a, feature_names=['session_id']))\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "DecisionTreeClassifier(max_depth=1)", d: "un arbre de décision limité à une seule question"}
+      - {o: "export_text", d: "affiche l'arbre appris : « session_id <= 4844530.00 → class: 0 », sinon « class: 1 »"}
+  - id: foret
+    col: deploiement
+    type: acteur
+    titre: "Forêt avec session_id, déployée"
+    sous: "200 arbres de décision dont on moyenne les réponses"
+    lignes:
+      - {k: "a appris", v: "surtout : grand numéro = bot"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/05-carburant.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "05-carburant.py", d: "section « La même forêt (avec session_id) en production, semaine 2 »"}
+  - id: semaine2
+    col: semaine-2
+    type: objet
+    titre: "Sessions de la semaine 2"
+    sous: "identifiants séquentiels 4 830 004 à 4 839 041"
+    lignes:
+      - {k: "bots", v: "181, mêlés aux humains dans la même plage"}
+      - {k: "seuil appris", v: "4 844 530 : aucun numéro ne le dépasse"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine2.json')); d=pd.DataFrame(b['lignes'], columns=b['colonnes']); print(d.groupby('est_bot').session_id.agg(['min', 'max']))\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "groupby('est_bot').session_id.agg(['min', 'max'])", d: "étiquetées humaines 4830004 à 4839041, étiquetées bot 4830019 à 4839028 : les deux plages se recouvrent"}
+  - id: zero-bot
+    col: semaine-2
+    type: objet
+    titre: "0 bot attrapé sur 181"
+    sous: "exactitude 94,0 %, F1 0,000"
+    lignes:
+      - {k: "piège", v: "94 % de réussite en répondant toujours « humain »"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/05-carburant.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "05-carburant.py", d: "matrice « vrai bot 181 prédit humain, 0 prédit bot » et ligne « forêt avec session_id, semaine 2 … rappel 0.0 % F1 0.000 »"}
+liens:
+  - {de: moderation, a: session, type: lit, etape: 1, label: "examine et confirme : bot", recit: "L'équipe de modération examine une session de la semaine 1 et confirme que c'est un bot."}
+  - {de: moderation, a: outil, type: declenche, etape: 2, label: "réimport de la session", recit: "La confirmation passe par l'outil de modération, qui réimporte la session dans la base."}
+  - {de: outil, a: nouvel-id, type: cree, etape: 3, label: "numéro du bloc réservé", recit: "En la réimportant, l'outil lui donne un nouveau numéro, pris dans un bloc à part. Personne ne le remarque : la colonne s'appelle toujours session_id."}
+  - {de: nouvel-id, a: semaine1, type: envoie, etape: 4, label: "bots : numéro réécrit", recit: "Les sessions humaines entrent dans le jeu avec leur numéro séquentiel, les sessions confirmées bot avec leur numéro réécrit. L'étiquette est maintenant écrite deux fois : dans est_bot et dans session_id."}
+  - {de: colonnes, a: semaine1, type: lit, etape: 5, label: "garde session_id", recit: "On choisit les colonnes du modèle. session_id ressemble à une donnée comme les autres, alors on la garde avec les mesures, l'heure et le pays."}
+  - {de: colonnes, a: validation, type: configure, etape: 6, label: "8 colonnes, dont session_id", recit: "La validation croisée entraîne une forêt sur ces colonnes, cinq fois, en jugeant chaque fois sur le cinquième des sessions mis de côté."}
+  - {de: scaler, a: validation, type: configure, etape: 6, label: "ajusté dans chaque pli (kNN, logistique)", recit: "Pour les modèles qui mesurent des distances, comme kNN, une mise à l'échelle est ajustée dans chaque pli, sur les seules données d'apprentissage. La forêt n'en a pas besoin."}
+  - {de: validation, a: f1-parfait, type: cree, etape: 7, label: "1,000 sur les 5 plis", recit: "Le score est parfait sur les cinq plis : 1,000. Sans session_id, le même calcul donnait 0,950."}
+  - {de: f1-parfait, a: arbre-un-noeud, type: declenche, etape: 8, label: "trop beau : on cherche pourquoi", recit: "Un score parfait sur des étiquettes qu'on sait imparfaites est suspect. Un arbre d'une seule question sur session_id fait 100 % : la colonne contient la réponse."}
+  - {de: validation, a: foret, type: declenche, etape: 9, label: "modèle retenu, déployé", recit: "Si personne ne s'arrête au score parfait, la forêt est déployée telle quelle."}
+  - {de: semaine2, a: foret, type: envoie, etape: 10, label: "numéros séquentiels", recit: "En production, les sessions de la semaine 2 arrivent avec des numéros séquentiels, entre 4 830 004 et 4 839 041, bots et humains mêlés. Aucun ne dépasse le seuil appris."}
+  - {de: foret, a: zero-bot, type: cree, etape: 11, label: "tout est classé humain", recit: "La forêt classe toutes les sessions comme humaines : 0 bot attrapé sur 181. Son exactitude reste de 94,0 %, parce que 94 % des sessions sont humaines."}
+pannes:
+  - id: identifiant-variable
+    titre: "Une colonne qui contient la réponse"
+    casse: ["lien:colonnes>validation"]
+    aval: []
+    symptome: "Validation croisée : « + heure + pays + session_id F1 1.000 (plis : 1.000 1.000 1.000 1.000 1.000) », alors que les mêmes colonnes sans session_id donnent 0,950."
+    diagnostic: "lab/mlops/py.sh lab/mlops/scenarios/05-carburant.py"
+    diagnostic_options:
+      - {o: "lab/mlops/py.sh", d: "lance le script dans un conteneur jetable du labo"}
+      - {o: "05-carburant.py", d: "sections « L'expérience : ajouter des colonnes » et « Trop beau : un arbre d'un seul nœud sur session_id »"}
+    explication: "Une fuite de données, c'est une information présente dans le jeu d'entraînement qui ne sera pas disponible, ou pas avec le même sens, au moment de prédire. Ici, le numéro réécrit par l'outil de modération est une copie de l'étiquette. La validation croisée ne peut pas la détecter, car chaque pli contient la même fuite : elle mesure fidèlement un monde qui n'existe pas en production. Le réflexe : un score parfait sur des étiquettes imparfaites est une alarme, et chaque colonne doit répondre à la question « la connaîtrai-je, avec ce sens, au moment de décider ? »."
+  - id: scaler-avant-decoupage
+    titre: "La mise à l'échelle a vu les plis de jugement"
+    casse: ["lien:scaler>validation"]
+    aval: []
+    symptome: "Aucun écart visible sur ce jeu : « kNN, 3 variables scaler avant découpage F1 0.9338 Pipeline F1 0.9338 écart +0.0000 », et de même pour la régression logistique (0,9019 et 0,9019). C'est pour cela que cette fuite passe inaperçue."
+    diagnostic: "lab/mlops/py.sh lab/mlops/scenarios/05-carburant.py"
+    diagnostic_options:
+      - {o: "lab/mlops/py.sh", d: "lance le script dans un conteneur jetable du labo"}
+      - {o: "05-carburant.py", d: "section « Normalisation au mauvais moment » : le même calcul avec le scaler ajusté sur toute la semaine 1, puis dans un Pipeline"}
+    explication: "Ajuster le StandardScaler sur toute la semaine 1 avant la validation croisée calcule la moyenne et l'écart-type avec les sessions qui serviront ensuite de juge : un peu de l'examen entre dans la préparation. Avec 3000 sessions, ces deux nombres ne bougent presque pas, d'où l'écart nul. La faute devient visible quand les données sont peu nombreuses ou que l'étape ajustée apprend davantage, comme une sélection de variables. scikit-learn recommande de placer la préparation dans un Pipeline, qui l'ajuste à nouveau dans chaque pli."
+  - id: production-differente
+    titre: "La production ne fabrique pas la colonne comme le jeu d'entraînement"
+    casse: ["lien:semaine2>foret"]
+    aval: []
+    symptome: "Semaine 2 : « forêt avec session_id, semaine 2 exactitude 94.0 % précision 0.0 % rappel 0.0 % F1 0.000 » et « session_id de la semaine 2 : 4830004 à 4839041 (aucun au-dessus du seuil appris) »."
+    diagnostic: "lab/mlops/py.sh lab/mlops/scenarios/05-carburant.py"
+    diagnostic_options:
+      - {o: "lab/mlops/py.sh", d: "lance le script dans un conteneur jetable du labo"}
+      - {o: "05-carburant.py", d: "section « La même forêt (avec session_id) en production, semaine 2 »"}
+    explication: "En production, les sessions arrivent avant toute modération : leur numéro est séquentiel et ne dit rien de l'étiquette. Le modèle a appris « grand numéro = bot », règle vraie dans le jeu et fausse dans le monde. Il échoue en silence : aucune erreur, une exactitude de 94 %, et pas un bot attrapé. Le rappel, la part des vrais bots attrapés, est le chiffre qui révèle la panne ; l'exactitude la cache."

@@ -1,0 +1,224 @@
+id: evenement-feature
+titre: "Du geste de souris à la ligne du jeu de données"
+resume: "Le monde de cette chaîne est simulé : le jeu Bot Hunter est fabriqué par lab/mlops/botgen.py, qui tire directement les mesures de chaque session sans enregistrer de vrais clics. La chaîne suit le trajet qu'une vraie plateforme ferait suivre à une session : les gestes et les requêtes deviennent des mesures, la modération pose une étiquette, la ligne entre dans le jeu de la semaine, puis la préparation construit la colonne regularite. Trois pièges s'y cachent : une étiquette fausse, un identifiant qui trahit l'étiquette, un pays que l'adversaire choisit."
+verifie: "2026-12-05 dans le conteneur du labo sysbank-mlops:2026-12-05 (Python 3.12.16, pandas 3.1.2, scikit-learn 1.9.1) : schema.json, semaine1.json et semaine2.json lus par les commandes de chaque nœud, scénario 04-miroir-alouettes.py relancé ; la collecte, l'agrégation et la modération sont celles du monde simulé décrit en tête de lab/mlops/botgen.py."
+colonnes:
+  - {id: navigateur, titre: "Navigateur", sous_titre: "ce que fait la personne, ou le script"}
+  - {id: collecte, titre: "Collecte", sous_titre: "la plateforme reçoit les événements"}
+  - {id: agregation, titre: "Agrégation", sous_titre: "une session devient quelques nombres"}
+  - {id: etiquetage, titre: "Étiquetage", sous_titre: "un humain tranche, plus tard"}
+  - {id: jeu, titre: "Jeu publié", sous_titre: "une ligne par session"}
+  - {id: preparation, titre: "Préparation", sous_titre: "colonnes construites avant d'apprendre"}
+noeuds:
+  - id: gestes
+    col: navigateur
+    type: paquet
+    titre: "Déplacements et clics de souris"
+    sous: "le pointeur trace un chemin entre deux clics"
+    lignes:
+      - {k: "humain", v: "chemin courbe, hésitant"}
+      - {k: "script", v: "ligne presque droite d'un point à l'autre"}
+      - {k: "doigt", v: "sur écran tactile, le pointeur saute en ligne droite"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; d={c['nom']: c['sens'] for c in json.load(open('content/mlops/donnees/schema.json'))['colonnes']}; print(d['linearite_souris'])\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "lance la commande dans un conteneur jetable du labo, dépôt monté sous /labo, sans réseau ; « -- » sépare les options de x.sh de la commande"}
+      - {o: "python -c", d: "exécute le petit programme écrit entre guillemets : il lit schema.json, qui décrit chaque colonne, et affiche le sens de linearite_souris"}
+  - id: requetes
+    col: navigateur
+    type: paquet
+    titre: "Requêtes HTTP de la session"
+    sous: "chaque page ou appel demandé au serveur"
+    lignes:
+      - {k: "porte", v: "l'heure d'arrivée et l'adresse IP de l'expéditeur"}
+      - {k: "script", v: "rythme d'horloge : presque le même délai à chaque fois"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; d={c['nom']: c['sens'] for c in json.load(open('content/mlops/donnees/schema.json'))['colonnes']}; [print(k, ':', d[k]) for k in ('intervalle_moyen_ms', 'intervalle_ecart_type_ms', 'nb_requetes')]\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo ; « -- » sépare les options de x.sh de la commande"}
+      - {o: "python -c", d: "affiche le sens des trois colonnes tirées des requêtes : intervalle moyen, écart-type des intervalles, nombre de requêtes"}
+  - id: collecteur
+    col: collecte
+    type: acteur
+    titre: "Collecteur d'événements"
+    sous: "simulé : botgen.py tire directement les mesures"
+    lignes:
+      - {k: "reçoit", v: "gestes et requêtes, rangés par session"}
+      - {k: "ici", v: "aucun événement brut n'existe ; six profils de sessions sont tirés au hasard selon des lois fixées"}
+    voir: "grep -A2 'Une plateforme web observe' lab/mlops/botgen.py"
+    voir_options:
+      - {o: "grep -A2", d: "affiche la ligne trouvée et les deux suivantes : le début de la description du monde simulé, en tête du générateur"}
+  - id: session_id
+    col: collecte
+    type: objet
+    titre: "session_id"
+    sous: "numéro attribué à l'arrivée"
+    lignes:
+      - {k: "normalement", v: "séquentiel : il ne dit que l'ordre d'arrivée"}
+      - {k: "semaine 1", v: "sessions étiquetées humaines : 4 810 002 à 4 819 025"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine1.json')); print(pd.DataFrame(b['lignes'], columns=b['colonnes']).session_id.head())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "pd.DataFrame(b['lignes'], columns=b['colonnes'])", d: "transforme le fichier JSON en table pandas, une ligne par session, une colonne par mesure"}
+      - {o: ".head()", d: "les cinq premières lignes : 4810002, 4810003, 4810005… les numéros croissent avec l'heure d'arrivée"}
+  - id: geoloc
+    col: collecte
+    type: externe
+    titre: "Géolocalisation de l'adresse IP"
+    sous: "une base qui associe une adresse à un pays"
+    lignes:
+      - {k: "donne", v: "le pays de l'adresse qui a envoyé la requête"}
+      - {k: "limite", v: "c'est le pays de la dernière machine du trajet, pas celui de la personne"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; d={c['nom']: c for c in json.load(open('content/mlops/donnees/schema.json'))['colonnes']}; print(d['pays']['sens'], '|', d['pays']['unite'])\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "python -c", d: "affiche le sens et le format de la colonne pays : « pays de l'adresse IP (géolocalisation) », code ISO 3166-1 à deux lettres"}
+  - id: agregateur
+    col: agregation
+    type: acteur
+    titre: "Agrégateur par session"
+    sous: "résume des centaines d'événements en quelques nombres"
+    lignes:
+      - {k: "moyenne", v: "la somme des valeurs divisée par leur nombre"}
+      - {k: "écart-type", v: "à peu près de combien les valeurs s'éloignent, en moyenne, de leur moyenne : petit = rythme régulier"}
+      - {k: "linéarité", v: "longueur de la ligne droite divisée par la longueur du chemin réel"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine1.json')); print(pd.DataFrame(b['lignes'], columns=b['colonnes']).iloc[:3, 5:10].to_string())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: ".iloc[:3, 5:10]", d: "les trois premières sessions, colonnes 5 à 9 : les cinq mesures produites par l'agrégation"}
+  - id: mesures
+    col: agregation
+    type: objet
+    titre: "Mesures de la session"
+    sous: "les cinq nombres que le modèle verra"
+    lignes:
+      - {k: "clics_par_min", v: "vitesse de clic"}
+      - {k: "intervalle_moyen_ms", v: "temps moyen entre deux requêtes"}
+      - {k: "intervalle_ecart_type_ms", v: "régularité de ce temps"}
+      - {k: "linearite_souris", v: "0 à 1, 1 = lignes droites"}
+      - {k: "nb_requetes", v: "taille de la session"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; d=json.load(open('content/mlops/donnees/schema.json')); [print(c['nom'], '|', c['unite']) for c in d['colonnes']]\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "python -c", d: "liste chaque colonne du jeu avec son unité : clics par minute, milliseconde, « sans unité, 0 à 1 », requêtes"}
+  - id: contexte
+    col: agregation
+    type: objet
+    titre: "heure et pays"
+    sous: "le contexte de la session"
+    lignes:
+      - {k: "heure", v: "heure de début, de 0 à 23, en temps universel (UTC)"}
+      - {k: "pays", v: "code à deux lettres : FR, BE, NL…"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine1.json')); print(pd.DataFrame(b['lignes'], columns=b['colonnes'])[['heure', 'pays']].head(3).to_string())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "[['heure', 'pays']].head(3)", d: "les deux colonnes de contexte des trois premières sessions"}
+  - id: moderation
+    col: etiquetage
+    type: acteur
+    titre: "Équipe de modération"
+    sous: "examine des sessions et décide : bot ou humain"
+    lignes:
+      - {k: "quand", v: "après coup, parfois des jours plus tard"}
+      - {k: "erreurs voulues", v: "semaine 1 : 6 humains signalés à tort, 5 bots ratés"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; d={c['nom']: c['sens'] for c in json.load(open('content/mlops/donnees/schema.json'))['colonnes']}; print(d['est_bot'])\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "python -c", d: "affiche le sens de la colonne est_bot : posée par la modération, avec environ 0,2 % des humains signalés à tort et 4 % des bots non repérés"}
+  - id: est_bot
+    col: etiquetage
+    type: objet
+    titre: "Étiquette est_bot"
+    sous: "1 = bot, 0 = humain : la réponse que le modèle doit apprendre"
+    lignes:
+      - {k: "semaine 1", v: "121 sessions étiquetées bot sur 3000 (4,0 %)"}
+      - {k: "statut", v: "l'avis de la modération, pas la vérité"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine1.json')); print(pd.DataFrame(b['lignes'], columns=b['colonnes']).est_bot.value_counts())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: ".value_counts()", d: "compte les sessions par valeur de l'étiquette : 2879 à 0, 121 à 1"}
+  - id: semaine1
+    col: jeu
+    type: objet
+    titre: "semaine1.json"
+    sous: "3000 sessions du 2 au 8 novembre 2026, le jeu d'entraînement"
+    lignes:
+      - {k: "format", v: "{colonnes: […], lignes: [[…], …]}, une ligne par session"}
+      - {k: "profil", v: "la vérité du générateur ; elle n'existe que parce que le jeu est simulé, jamais une variable"}
+    voir: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine1.json')); d=pd.DataFrame(b['lignes'], columns=b['colonnes']); print(d.shape); print(d.head(3).to_string())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "d.shape", d: "le nombre de lignes et de colonnes : (3000, 12)"}
+      - {o: "d.head(3)", d: "les trois premières sessions, toutes colonnes"}
+  - id: ajoute-regularite
+    col: preparation
+    type: geste
+    titre: "ajoute_regularite()"
+    sous: "fonction de lab/mlops/scenarios/commun.py"
+    lignes:
+      - {k: "calcule", v: "écart-type des intervalles divisé par leur moyenne"}
+      - {k: "pourquoi", v: "mesure la régularité sans dépendre de la vitesse"}
+    voir: "lab/mlops/x.sh -- python -c \"import sys; sys.path.insert(0, 'lab/mlops/scenarios'); import commun, inspect; print(inspect.getsource(commun.ajoute_regularite))\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "sys.path.insert(0, 'lab/mlops/scenarios')", d: "permet d'importer commun.py, le module partagé des scénarios"}
+      - {o: "inspect.getsource", d: "affiche le code source de la fonction"}
+  - id: regularite
+    col: preparation
+    type: objet
+    titre: "Colonne regularite"
+    sous: "sans unité ; petit = rythme d'horloge"
+    lignes:
+      - {k: "bots", v: "médiane 0,18 (rapides) et 0,17 (lents) en semaine 2"}
+      - {k: "humains", v: "médiane 0,75 à 1,11 selon le profil"}
+    voir: "lab/mlops/x.sh -- python -c \"import sys; sys.path.insert(0, 'lab/mlops/scenarios'); import commun; d=commun.ajoute_regularite(commun.charge(2)); print(d.groupby('profil').regularite.median())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "groupby('profil').regularite.median()", d: "la médiane de regularite pour chaque profil de la semaine 2 ; la médiane est la valeur du milieu quand on range les sessions dans l'ordre"}
+liens:
+  - {de: gestes, a: collecteur, type: envoie, etape: 1, label: "positions du pointeur, clics", recit: "Pendant la session, le navigateur envoie la position du pointeur et chaque clic. Un humain trace des chemins courbes ; un script va presque en ligne droite d'un point à l'autre."}
+  - {de: requetes, a: collecteur, type: envoie, etape: 1, label: "requêtes horodatées", recit: "Chaque requête arrive au serveur avec son heure et l'adresse IP de l'expéditeur. Le délai entre deux requêtes d'un script ressemble à un tic d'horloge."}
+  - {de: collecteur, a: session_id, type: cree, etape: 2, label: "numéro suivant", recit: "La plateforme donne à la session un identifiant séquentiel : le numéro dit seulement dans quel ordre les sessions sont arrivées."}
+  - {de: collecteur, a: geoloc, type: envoie, etape: 3, label: "adresse IP", recit: "L'adresse IP de la session est confiée à une base de géolocalisation, qui associe des plages d'adresses à des pays."}
+  - {de: geoloc, a: contexte, type: repond, etape: 4, label: "pays", recit: "La base répond par un code de pays à deux lettres. C'est le pays de la machine qui a contacté le serveur, qui peut être un relais."}
+  - {de: collecteur, a: agregateur, type: envoie, etape: 5, label: "événements de la session terminée", recit: "Quand la session se termine, ses événements partent vers l'agrégateur. Le modèle ne verra jamais les clics un par un, seulement leur résumé."}
+  - {de: agregateur, a: mesures, type: cree, etape: 6, label: "moyennes, écart-type, linéarité", recit: "L'agrégateur calcule cinq nombres : la vitesse de clic, le temps moyen entre requêtes, l'écart-type de ce temps, la linéarité des trajets du pointeur et le nombre de requêtes."}
+  - {de: agregateur, a: contexte, type: cree, etape: 6, label: "heure de début", recit: "Il note aussi l'heure de début de la session, en temps universel."}
+  - {de: moderation, a: mesures, type: lit, etape: 7, label: "examine la session, plus tard", recit: "Plus tard, l'équipe de modération examine des sessions. Elle juge sur ce que la session a fait, avec ses propres erreurs."}
+  - {de: moderation, a: est_bot, type: cree, etape: 8, label: "1 = bot, 0 = humain", recit: "Elle pose l'étiquette est_bot. C'est cette étiquette, et non la vérité, que tout modèle supervisé apprendra à reproduire."}
+  - {de: session_id, a: semaine1, type: envoie, etape: 9, label: "colonne session_id", recit: "La ligne de la session entre dans le jeu de la semaine avec son identifiant…"}
+  - {de: mesures, a: semaine1, type: envoie, etape: 9, label: "cinq colonnes de mesures", recit: "…ses cinq mesures…"}
+  - {de: contexte, a: semaine1, type: envoie, etape: 9, label: "heure, pays", recit: "…son contexte…"}
+  - {de: est_bot, a: semaine1, type: envoie, etape: 9, label: "colonne est_bot", recit: "…et son étiquette. semaine1.json réunit 3000 sessions, dont 121 étiquetées bot."}
+  - {de: ajoute-regularite, a: semaine1, type: lit, etape: 10, label: "intervalle moyen et écart-type", recit: "Avant d'entraîner un modèle, la préparation lit deux colonnes du jeu : l'intervalle moyen et son écart-type."}
+  - {de: ajoute-regularite, a: regularite, type: cree, etape: 11, label: "écart-type / moyenne, 3 décimales", recit: "Elle divise l'un par l'autre. Le résultat ne dépend plus de la vitesse : un script lent garde un rythme d'horloge, autour de 0,17, quand un humain reste vers 1."}
+pannes:
+  - id: etiquette-erronee
+    titre: "La modération se trompe, le modèle apprend l'erreur"
+    casse: ["lien:moderation>est_bot"]
+    aval: []
+    symptome: "Un arbre de décision sans limite de profondeur reproduit les erreurs de la modération : « la modération s'est trompée sur 11 sessions de la semaine 1, dont 6 dans l'apprentissage ; l'arbre complexe reproduit l'erreur sur 6 d'entre elles : il les a apprises par cœur »."
+    diagnostic: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    diagnostic_options:
+      - {o: "lab/mlops/py.sh", d: "raccourci de « x.sh -- python » : lance le script dans un conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "la section « Apprentissage par cœur » compare les étiquettes à la vérité du générateur (colonne profil) et compte les erreurs que l'arbre reproduit"}
+    explication: "Un modèle supervisé apprend à reproduire l'étiquette, pas la vérité. Un arbre sans limite peut découper l'espace jusqu'à isoler chaque session : il apprend alors aussi les erreurs, comme un élève qui recopie le corrigé avec ses fautes. On ne voit ces erreurs ici que parce que le jeu est simulé et garde la vérité dans profil ; une vraie plateforme n'a pas cette colonne. D'où deux défenses : limiter la complexité du modèle (chaîne validation-croisee) et faire relire un échantillon d'étiquettes."
+  - id: identifiant-reimporte
+    titre: "L'outil de modération réécrit l'identifiant"
+    casse: ["noeud:session_id"]
+    aval: []
+    symptome: "En semaine 1, session_id sépare parfaitement les deux étiquettes : « est_bot 0 : min 4810002, max 4819025 ; est_bot 1 : min 4870035, max 4874866 »."
+    diagnostic: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; b=json.load(open('content/mlops/donnees/semaine1.json')); d=pd.DataFrame(b['lignes'], columns=b['colonnes']); print(d.groupby('est_bot').session_id.agg(['min', 'max']))\""
+    diagnostic_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "groupby('est_bot').session_id.agg(['min', 'max'])", d: "le plus petit et le plus grand identifiant de chaque étiquette : les deux plages ne se touchent pas"}
+    explication: "Les sessions confirmées bot ont été réimportées depuis l'outil de modération, qui leur a donné un nouveau numéro dans un bloc à part. L'identifiant, censé ne dire que l'ordre d'arrivée, contient désormais l'étiquette, erreurs de modération comprises. Un modèle qui reçoit cette colonne obtient un score parfait sans rien apprendre du comportement : c'est une fuite de données, détaillée dans la chaîne fuite-session-id."
+  - id: pays-par-proxy
+    titre: "Le pays vient d'un relais que l'adversaire choisit"
+    casse: ["lien:collecteur>geoloc"]
+    aval: []
+    symptome: "Parmi les sessions étiquetées bot, la part venant de NL, SG ou IE, des pays de centres de données qu'aucun humain du jeu n'utilise, passe de 0,40 en semaine 1 à 0,03 en semaine 2."
+    diagnostic: "lab/mlops/x.sh -- python -c \"import json, pandas as pd; d=pd.concat(pd.DataFrame(b['lignes'], columns=b['colonnes']) for b in (json.load(open(f'content/mlops/donnees/semaine{i}.json')) for i in (1, 2))); b=d[d.est_bot == 1]; print(b.pays.isin(['NL', 'SG', 'IE']).groupby(b.semaine).mean().round(2))\""
+    diagnostic_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "pd.concat(…)", d: "réunit les deux semaines dans une seule table"}
+      - {o: "b.pays.isin(['NL', 'SG', 'IE']).groupby(b.semaine).mean()", d: "pour les sessions étiquetées bot, la part dont le pays est NL, SG ou IE, semaine par semaine"}
+    explication: "La géolocalisation donne le pays de la dernière machine qui contacte le serveur. En semaine 2, les bots ralentis passent par des proxys résidentiels, des relais installés chez des particuliers des pays humains : leur pays devient humain. Une colonne que l'adversaire contrôle à bas coût est fragile ; dans ce jeu, heure et pays n'améliorent d'ailleurs pas le F1 de validation de la semaine 1, la note qui combine la part des bots attrapés et la part des alertes justes (0,950 avec ou sans, scénario 05-carburant.py)."

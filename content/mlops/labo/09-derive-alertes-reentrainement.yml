@@ -1,0 +1,448 @@
+# Module L09 du Labo ML (mlops-labo-programme.md, « L09 — Dérive, alertes, réentraînement », épisode M5).
+# Format : theme/sim/ml/MODULES.md ; moteur : theme/sim/ml/engine.js (ENGINE.md §4).
+# La solution et les erreurs typiques ne sont jamais publiées (build.py les retire).
+#
+# Relevés dans le labo le 2026-12-05 (agent lab89), image sysbank-mlops:2026-12-05, scripts
+# .cache/work/lab89/releve_l09.py et releve_l09b.py lancés par lab/mlops/py.sh ; PSI à la
+# convention du scénario 06 (déciles de la référence, bornes infinies, parts nulles à 0,0001).
+# Le moteur donne les mêmes chiffres à l'arrondi près (calc1.js à calc5.js, même dossier).
+#
+#   Jours témoins (programme §7.6) : PSI quotidien de linearite_souris contre les jours 2 à 5
+#   (1628 sessions) : 6 nov. 0,026, 7 nov. 0,029, 8 nov. 0,022 ; KS 0,048, 0,056, 0,039.
+#   Semaine 2 contre les mêmes jours : PSI de 0,148 (12 nov.) à 0,290 (13 nov.), 0,272 le 9 ;
+#   KS de 0,170 à 0,232. Autres colonnes sur les témoins : PSI au plus 0,061
+#   (intervalle_moyen_ms le 8). Les chiffres 0,185 à 0,313 du scénario 06 se calculent contre
+#   toute la semaine 1, qui contient les témoins ; ici la référence s'arrête au 5.
+#   Part classée bot, forêt aux cinq mesures brutes (200 arbres, min_samples_leaf 3, graine 0,
+#   semaine 1) : référence 4,05 % ; témoins 3,1, 5,2, 3,5 % (écart relatif 0,239, 0,293,
+#   0,142) ; 9 nov. 0,5 % (0,878), 10 nov. 1,0 % (0,759). Forêt M4 (avec regularite) :
+#   témoins 0,228, 0,312, 0,129 ; 9 nov. 0,057, 10 nov. 0,222.
+#   Réentraînement de la forêt M4, rappel sur les 12 à 15 nov. : semaine 1 seule 69,9 % ;
+#   + 9 nov. 80,6 % ; + 9 et 10 nov. 92,2 % ; + 9 au 11 nov. 93,2 % (R-M5-11).
+#   PSI par groupe, semaine 1 contre semaine 2 : linearite_souris toutes 0,237, humains 0,243,
+#   bots 0,271 ; clics_par_min toutes 0,011, humains 0,005, bots 4,226.
+#   Cinq tranches de linearite_souris (quintiles de la semaine 1) : parts 0,1993 0,1987 0,2020
+#   0,1993 0,2007 puis 0,1347 0,1433 0,1697 0,1460 0,4063 ; PSI 0,2108 ; avec les parts
+#   arrondies au millième, celles de l'exercice 1 : 0,2094.
+#   KS sur les huit premières sessions de chaque semaine (linearite_souris) : D = 0,5,
+#   p = 0,2827 (ks_2samp, méthode exacte, celle que method='auto' choisit ici ; l'asymptotique
+#   donnerait 0,1875). Revérifié par vlab89 dans le conteneur (SciPy 1.18.1).
+#
+# Seuils d'objectif :
+#   ex. 3 : silence du 6 au 8, alerte du 9 au 15 ; tenu par tout seuil de PSI entre 0,029 et
+#           0,290 sur linearite_souris (et par la règle empirique 0,1 ou 0,25), ou de KS entre
+#           0,056 et 0,232 ; le départ, 0,02, sonne les trois témoins.
+#   ex. 5 : alerte le 9, silence du 6 au 8 ; une règle sur la part classée bot sonne le 9
+#           pour tout seuil d'écart relatif entre 0,293 et 0,878.
+#   ex. 6 : rappel d'au moins 90 % sur les 12 à 15 nov. : 93,2 % avec trois jours, 92,2 % avec
+#           deux ; 80,6 % avec le seul 9 nov. et 69,9 % sans réentraînement restent dessous.
+#
+# Écarts au programme (L09) et pourquoi :
+#   - ex. 5 : les étiquettes arrivent avec quatre jours de retard (donnees.retard_etiquettes 4)
+#     et l'alerte est attendue le 9. Avec trois jours, la règle « rappel retardé » lirait le
+#     9 le rappel du 6, jour témoin appris par le modèle : un seuil sous 0,006 la ferait sonner
+#     sur du bruit, et le diagnostic du moteur pousserait à baisser ce seuil. Avec quatre jours,
+#     elle n'a rien à lire avant le 13. La palette ne propose que les deux signaux du modèle
+#     (part classée bot, rappel) : sur cette chronique, une règle de PSI de linearite_souris
+#     sonnerait aussi le 9, pour la dérive inoffensive des tactiles que l'exercice 3 a montrée.
+#   - ex. 7 est dédoublé : « La règle écrite d'avance » (calcul) fait lire la règle de l'épisode
+#     corrigé et dire quoi faire d'elle ; « Promouvoir, et pouvoir revenir » (surveillance) fait
+#     corriger le script de mise en production. Le moteur juge la décision contre la règle
+#     stricte (compare-avant-promotion avec regle et jours, 2026-12-05) : sur les 12 à 15,
+#     candidat (semaine 1 + 9 à 11) F1 0,950 et 3 humains bloqués, en place 0,814 et 2, donc
+#     « garder » ; « promouvoir » n'est juste qu'avec promotion.derogation. Les deux décisions
+#     réussissent, chacune avec comparaison sur des jours neufs et ancien artefact conservé.
+#   - oracle : seuls les exercices 1, 2 et 3 sont rejouables par tools/oracle_ml.py (calcul psi
+#     et ks, règles de PSI ou de KS). Les règles « part classée bot », la fenêtre de
+#     réentraînement, les champs à choix et la promotion ne le sont pas ; leurs chiffres sont
+#     relevés plus haut, sans le drapeau oracle.
+id: derive-alertes-reentrainement
+numero: 9
+titre: "Dérive, alertes, réentraînement"
+resume: "Calculer un PSI et un KS à la main, régler une alerte qui ne crie pas au loup, distinguer la dérive des humains de celle des bots, trouver un signal immédiat, réentraîner sur la bonne fenêtre et promouvoir sans se mentir."
+episode: m5-usine
+exercices:
+  - id: calculer-un-psi
+    titre: "Calculer un PSI"
+    type: calcul
+    oracle: true
+    types_erreur: [calcul-metrique]
+    concept: |
+      L'indice de stabilité de population, le PSI, compare la répartition d'une colonne avant et après. On coupe la semaine de référence en tranches qui contiennent chacune la même part des sessions, puis on regarde quelle part de la semaine suivante tombe dans chaque tranche.
+
+      Pour chaque tranche, note r la part avant et a la part après, et calcule (a − r) × ln(a / r). Le ln est le logarithme naturel, la touche « ln » d'une calculatrice : il vaut 0 quand a et r sont égales. Les deux facteurs ont toujours le même signe, donc chaque terme est positif ou nul. Le PSI est la somme des termes de toutes les tranches ([[m5-usine]], [[usine-psi]]).
+
+      Ici, la colonne est la linéarité de la souris, coupée en cinq tranches de la semaine 1 au lieu de dix : chacune en contient à peu près un cinquième. Les parts du tableau sont arrondies au millième.
+    consigne: "Calcule le PSI de la linéarité de la souris entre la semaine 1 et la semaine 2, à partir des parts du tableau, à trois décimales."
+    champs:
+      - id: psi
+        libelle: "PSI de linearite_souris, semaine 1 contre semaine 2"
+        question: psi
+        entree:
+          parts_reference: [0.199, 0.199, 0.202, 0.199, 0.201]
+          parts_courantes: [0.135, 0.143, 0.170, 0.146, 0.406]
+        indices:
+          - "Ton total ne correspond pas à la somme des cinq termes de la formule."
+          - "Chaque tranche apporte un terme positif ou nul, (a − r) × ln(a / r), avec a la part après et r la part avant, et le logarithme est le logarithme naturel."
+          - "As-tu bien additionné les cinq tranches, y compris la dernière, et utilisé ln plutôt que log ?"
+    solution: {psi: "0,209"}
+    erreurs_typiques:
+      - {nom: "logarithme décimal au lieu du logarithme naturel", reponse: {psi: "0,091"}, code: ML_CALCUL_METRIQUE, ou: {id: psi}}
+      - {nom: "dernière tranche oubliée", reponse: {psi: "0,065"}, code: ML_CALCUL_METRIQUE, ou: {id: psi}}
+      - {nom: "parts avant et après inversées dans la différence", reponse: {psi: "-0,209"}, code: ML_CALCUL_METRIQUE, ou: {id: psi}}
+    conclusion: |
+      La dernière tranche, les trajectoires presque droites, apporte à elle seule environ 0,144 sur 0,209 : c'est là que les sessions de la semaine 2 se sont entassées. Avec les parts exactes, avant l'arrondi au millième, le PSI vaut 0,211 : l'arrondi des parts déplace déjà la troisième décimale, alors ne lis pas un PSI plus finement que ses données. Avec les dix tranches du scénario 06, le PSI vaut 0,237 ; le nombre de tranches change la valeur, c'est pourquoi un seuil de PSI n'a de sens qu'avec le découpage qui l'a produit. Les paliers 0,1 et 0,25 qu'on lit partout sont une règle empirique venue du crédit, pas une loi ([[usine-psi]]).
+
+  - id: ks-a-la-main
+    titre: "Le KS à la main"
+    type: calcul
+    oracle: true
+    types_erreur: [calcul-metrique]
+    concept: |
+      Le test de Kolmogorov-Smirnov, ou test KS, regarde la même question que le PSI sans découper en tranches. Pour chaque valeur possible x, on calcule la part des valeurs de l'échantillon inférieures ou égales à x : c'est la courbe cumulée de l'échantillon, qui monte par marches de 0 à 1.
+
+      La statistique D est le plus grand écart vertical entre les deux courbes cumulées. Avec huit valeurs de chaque côté, chaque marche vaut un huitième, et D est forcément un nombre de huitièmes. Pour la trouver à la main, range les seize valeurs dans l'ordre et, à chacune, compte combien de valeurs de A et de B sont inférieures ou égales ([[usine-ks]]).
+
+      A contient la linéarité des huit premières sessions de la semaine 1, B celle des huit premières de la semaine 2.
+    consigne: "Calcule la statistique D du test KS entre A et B, en nombre décimal."
+    champs:
+      - id: d
+        libelle: "Statistique D"
+        question: ks
+        entree:
+          a: [0.141, 0.33, 0.979, 0.665, 0.617, 0.34, 0.986, 0.271]
+          b: [0.993, 0.984, 0.854, 0.672, 0.994, 0.98, 0.469, 0.479]
+        indices:
+          - "L'écart que tu as trouvé n'est pas le plus grand écart entre les deux courbes cumulées."
+          - "À chaque valeur rangée, la courbe d'un échantillon monte d'un huitième si la valeur vient de lui ; l'écart se mesure juste après chaque marche."
+          - "Après chacune des seize valeurs rangées, quel écart sépare la part de A déjà comptée de la part de B, et lequel de ces écarts est le plus grand ?"
+    solution: {d: "0,5"}
+    erreurs_typiques:
+      - {nom: "écart mesuré une marche trop tôt", reponse: {d: "0,375"}, code: ML_CALCUL_METRIQUE, ou: {id: d}}
+      - {nom: "écart des moyennes à la place de l'écart des courbes", reponse: {d: "0,262"}, code: ML_CALCUL_METRIQUE, ou: {id: d}}
+    conclusion: |
+      D vaut 0,5 : juste après 0,34, quatre valeurs de A sur huit sont passées et aucune de B, et l'écart revient à 0,5 juste après 0,665. Pour ces huit sessions de chaque côté, `ks_2samp` de SciPy donne une valeur p de 0,28, par un calcul exact, qu'il choisit pour d'aussi petits échantillons. Elle se lit ainsi : si les deux échantillons venaient de la même répartition, un écart au moins aussi grand arriverait plus d'une fois sur quatre. Ce n'est pas la probabilité que les deux semaines soient pareilles : huit sessions sont simplement trop peu pour trancher. Sur les 3000 sessions de chaque semaine, un écart de 0,214 donne une valeur p de 1,5 × 10⁻⁶⁰. À écart égal, la valeur p baisse quand les sessions sont plus nombreuses : une valeur p minuscule dit que le hasard seul explique mal l'écart, pas que l'écart compte.
+
+  - id: alerte-qui-crie-au-loup
+    titre: "L'alerte qui crie au loup"
+    type: surveillance
+    oracle: true
+    types_erreur: [seuil-alerte, alerte-faux-positif]
+    concept: |
+      Une alerte est une règle écrite d'avance : un signal, une statistique, un seuil. Ici, le signal est la linéarité de la souris, et la statistique son PSI de chaque jour contre la référence, les 2 à 5 novembre. La règle sonne quand le PSI du jour dépasse le seuil.
+
+      Même quand rien ne change, deux jours ne se ressemblent jamais exactement : environ 430 sessions par jour, tirées d'une population qui, elle, ne bouge pas, donnent des parts un peu différentes à chaque tranche. Les 6, 7 et 8 novembre sont des **jours témoins** : encore la semaine 1, avant tout changement. Ce qu'une règle y mesure est le bruit normal d'un jour à l'autre, et un seuil d'alerte se règle au-dessus de ce bruit.
+    consigne: "La règle sonne aussi les jours témoins, où rien n'a changé. Règle-la pour qu'elle se taise du 6 au 8 novembre et sonne au moins un jour de la semaine 2."
+    donnees: {jeu: botgen, reference: [2, 5]}
+    depart:
+      regles_alerte:
+        - {signal: linearite_souris, statistique: psi, seuil: 0.02, fenetre: 1}
+    modifiable: [regles_alerte.0.signal, regles_alerte.0.statistique, regles_alerte.0.seuil]
+    objectifs:
+      - {id: silence, type: silence-en, jours: [6, 8], libelle: "aucune alerte les jours témoins, du 6 au 8 novembre"}
+      - {id: alerte, type: alerte-en, jours: [9, 15], libelle: "au moins une alerte du 9 au 15 novembre"}
+    indices:
+      ML_SEUIL_ALERTE:
+        - "Le problème est dans le seuil de la règle : il ne colle pas à ce qu'elle mesure."
+        - "Un seuil d'alerte se place au-dessus du bruit normal d'un jour à l'autre, et au-dessous du changement qu'on veut voir."
+        - "Après Vérifier, la chronique affiche la valeur de la règle chaque jour : entre quelles valeurs se situent les témoins, et entre lesquelles la semaine 2 ?"
+    solution:
+      modifications: {regles_alerte: {0: {seuil: 0.1}}}
+    erreurs_typiques:
+      - nom: "seuil trop sensible gardé"
+        reponse: {modifications: {}}
+        code: ML_SEUIL_ALERTE
+        ou: {genre: regle-alerte, rang: 0, champ: seuil, sens: trop-bas}
+        objectif: silence
+      - nom: "seuil poussé au-dessus de toute la semaine 2"
+        reponse: {modifications: {regles_alerte: {0: {seuil: 0.3}}}}
+        code: ML_SEUIL_ALERTE
+        ou: {rang: 0, champ: seuil, sens: trop-haut}
+        objectif: alerte
+      - nom: "passage au KS avec le même seuil"
+        reponse: {modifications: {regles_alerte: {0: {statistique: ks}}}}
+        code: ML_SEUIL_ALERTE
+        ou: {rang: 0, champ: seuil}
+        objectif: silence
+    conclusion: |
+      Relevé dans le labo : sur les témoins, le PSI quotidien de la linéarité vaut 0,026, 0,029 et 0,022 ; en semaine 2, de 0,148 à 0,290. Tout seuil placé entre les deux fait l'affaire ; avec un seuil sous 0,148, la règle sonne chaque jour de la semaine 2. Ces chiffres sont plus bas que les 0,313 de [[m5-usine]], qui compare chaque jour à toute la semaine 1, témoins compris : une valeur de PSI ne se compare qu'à la même référence.
+
+      Pourquoi la linéarité bouge-t-elle ? Parce que les humains sur écran tactile sont passés de 14 % à 35 % du trafic, et le modèle de l'épisode 4 n'en classe aucun parmi les bots. Une règle sur la linéarité, même bien réglée, sonne donc pour une dérive qui n'abîme pas le modèle : l'exercice suivant le démêle.
+
+  - id: qui-a-derive
+    titre: "Qui a dérivé ?"
+    type: calcul
+    types_erreur: [alerte-faux-positif, alerte-muette]
+    concept: |
+      Le PSI d'une colonne se calcule sur toutes les sessions, ou sur un seul groupe. Ici, la semaine 1 et la semaine 2 sont comparées avec dix tranches, d'abord sur toutes les sessions, puis sur les seules sessions étiquetées humaines, puis sur les seules étiquetées bot. Les humains font 96 % du trafic en semaine 1 et 94 % en semaine 2, les bots 4 % puis 6 %.
+
+      Pour `linearite_souris`, le PSI vaut 0,237 sur toutes les sessions, 0,243 sur les seuls humains et 0,271 sur les seuls bots. Pour `clics_par_min`, il vaut 0,011 sur toutes les sessions, 0,005 sur les seuls humains et 4,226 sur les seuls bots.
+
+      Une dérive des données n'est pas forcément une panne : elle ne compte que si elle fait se tromper le modèle ([[usine-derive-donnees-ou-concept]]). Le modèle en service est la forêt de l'épisode 4, qui lit les cinq mesures et `regularite` ([[m5-usine]]).
+    consigne: "Lis ces chiffres et réponds aux quatre questions : d'où vient chaque dérive, et que voit une alerte calculée sur toutes les sessions."
+    champs:
+      - id: lin-source
+        libelle: "Sur toutes les sessions, la dérive de `linearite_souris` vient surtout…"
+        question: libre
+        saisie: choix
+        type_erreur: alerte-faux-positif
+        choix:
+          - {id: q1, libelle: "des bots, dont la linéarité a le plus bougé"}
+          - {id: q2, libelle: "des humains, qui font l'essentiel du trafic"}
+        indices:
+          - "Le PSI d'un groupe dit de combien il a bougé, pas combien il pèse dans le total."
+          - "Une répartition calculée sur toutes les sessions est dominée par le groupe qui en fournit le plus."
+          - "Si les bots n'avaient pas bougé du tout, le PSI sur toutes les sessions serait-il très différent ?"
+      - id: lin-modele
+        libelle: "Cette dérive de `linearite_souris` fait-elle classer plus d'humains parmi les bots par le modèle en service ?"
+        question: libre
+        saisie: ouinon
+        type_erreur: alerte-faux-positif
+        indices:
+          - "Une colonne peut bouger sans que les décisions du modèle bougent."
+          - "Les humains arrivés en semaine 2 tracent des lignes droites avec le doigt, mais restent humains sur les autres mesures, dont la régularité de leurs clics."
+          - "Dans l'épisode, combien de sessions tactiles de la semaine 2 le modèle a-t-il classées bot ?"
+      - id: clics-source
+        libelle: "Sur toutes les sessions, la dérive de `clics_par_min` vient surtout…"
+        question: libre
+        saisie: choix
+        type_erreur: alerte-muette
+        choix:
+          - {id: q1, libelle: "des bots"}
+          - {id: q2, libelle: "des humains"}
+          - {id: q3, libelle: "d'aucun des deux : rien n'a bougé"}
+        indices:
+          - "Le chiffre sur toutes les sessions cache ce qui se passe dans un petit groupe."
+          - "Un groupe qui pèse quelques pour cent du trafic peut changer du tout au tout sans déplacer la répartition globale."
+          - "Parmi les trois PSI de la vitesse de clic, lequel change vraiment, et pour quel groupe ?"
+      - id: clics-alerte
+        libelle: "Une alerte « PSI de `clics_par_min` sur toutes les sessions au-dessus de 0,1 » aurait-elle sonné en semaine 2 ?"
+        question: libre
+        saisie: ouinon
+        type_erreur: alerte-muette
+        indices:
+          - "Une alerte calculée sur toutes les sessions ne voit que le PSI calculé sur toutes les sessions."
+          - "La règle compare un seul nombre à son seuil : le PSI de la colonne sur toutes les sessions."
+          - "Le PSI de la vitesse de clic sur toutes les sessions dépasse-t-il le seuil de la règle ?"
+    solution: {lin-source: q2, lin-modele: non, clics-source: q1, clics-alerte: non}
+    erreurs_typiques:
+      - {nom: "la dérive de linéarité attribuée aux bots", reponse: {lin-source: q1, lin-modele: non, clics-source: q1, clics-alerte: non}, code: ML_ALERTE_FAUX_POSITIF, ou: {id: lin-source}}
+      - {nom: "la dérive de linéarité crue dangereuse pour le modèle", reponse: {lin-source: q2, lin-modele: oui, clics-source: q1, clics-alerte: non}, code: ML_ALERTE_FAUX_POSITIF, ou: {id: lin-modele}}
+      - {nom: "rien n'a bougé sur la vitesse de clic", reponse: {lin-source: q2, lin-modele: non, clics-source: q3, clics-alerte: non}, code: ML_ALERTE_MUETTE, ou: {id: clics-source}}
+      - {nom: "l'alerte globale crue capable de voir les bots", reponse: {lin-source: q2, lin-modele: non, clics-source: q1, clics-alerte: oui}, code: ML_ALERTE_MUETTE, ou: {id: clics-alerte}}
+    conclusion: |
+      Les deux dérives se croisent. La linéarité bouge pour les humains, qui font le trafic, et le modèle n'en souffre pas : l'alerte qui la voit crie pour rien. La vitesse de clic des bots est passée d'une médiane de 61 à 9 clics par minute, mais sur toutes les sessions son PSI reste à 0,011 : l'alerte globale ne la voit pas. Surveiller les entrées alerte donc sur la mauvaise dérive et rate la bonne, comme dans [[m5-usine]].
+
+  - id: signal-immediat
+    titre: "Le signal immédiat"
+    type: surveillance
+    types_erreur: [alerte-muette, seuil-alerte]
+    concept: |
+      Le modèle en place ici n'est pas celui de l'épisode 4 : c'est une forêt aléatoire qui lit les cinq mesures brutes, sans `regularite`. En semaine 2, les bots ralentissent, et ce modèle les laisse passer.
+
+      Deux signaux portent sur le modèle lui-même. La **part classée bot** est la part des sessions du jour que le modèle bloque ; elle se calcule tout de suite, sans attendre personne, et la règle mesure son écart relatif à la référence : 0,25 veut dire que la part a varié d'un quart, dans un sens ou dans l'autre. Le **rappel**, la part des vrais bots attrapés, demande les étiquettes de la modération, qui arrivent ici quatre jours après les sessions : chaque jour, la règle du rappel lit le rappel d'il y a quatre jours, et ne voit donc la semaine 2 qu'à partir du 13 novembre.
+    consigne: "Seule la règle du rappel surveille ce modèle, et elle ne peut sonner qu'au bout de quatre jours. Ajoute une règle qui sonne dès le 9 novembre, sans sonner les jours témoins, du 6 au 8."
+    donnees: {jeu: botgen, reference: [2, 5], retard_etiquettes: 4}
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+      regles_alerte:
+        - {signal: rappel-retarde, seuil: 0.1, fenetre: 1}
+    modifiable: [regles_alerte]
+    palette: {colonnes: []}
+    objectifs:
+      - {id: silence, type: silence-en, jours: [6, 8], libelle: "aucune alerte les jours témoins, du 6 au 8 novembre"}
+      - {id: alerte, type: alerte-en, jours: [9, 9], libelle: "une alerte dès le 9 novembre"}
+    indices:
+      ML_ALERTE_MUETTE:
+        - "Il manque une règle : aucune de tes règles ne peut rien dire le premier jour."
+        - "Une règle qui attend les étiquettes arrive forcément en retard ; un signal calculé sur les seules décisions du modèle est disponible le jour même."
+        - "Qu'est-ce que le service sait compter seul, dès la première heure, sur ce que fait le modèle ?"
+      ML_SEUIL_ALERTE:
+        - "Ta nouvelle règle a le bon signal, mais son seuil ne colle pas au bruit des témoins."
+        - "Le seuil doit dépasser ce que la règle mesure les jours où rien n'a changé, sans dépasser ce qu'elle mesure quand les bots passent."
+        - "Dans la chronique, quelle valeur ta règle prend-elle les jours témoins, et quelle valeur le 9 ?"
+    solution:
+      modifications:
+        regles_alerte:
+          - {signal: rappel-retarde, seuil: 0.1, fenetre: 1}
+          - {signal: part-bot, seuil: 0.5, fenetre: 1}
+    erreurs_typiques:
+      - nom: "règle du rappel seule, en attendant les étiquettes"
+        reponse: {modifications: {}}
+        code: ML_ALERTE_MUETTE
+        objectif: alerte
+      - nom: "règle sur la part classée bot, seuil trop sensible"
+        reponse:
+          modifications:
+            regles_alerte:
+              - {signal: rappel-retarde, seuil: 0.1, fenetre: 1}
+              - {signal: part-bot, seuil: 0.2, fenetre: 1}
+        code: ML_SEUIL_ALERTE
+        ou: {rang: 1, champ: seuil}
+        objectif: silence
+      - nom: "seuil du rappel abaissé"
+        reponse: {modifications: {regles_alerte: [{signal: rappel-retarde, seuil: 0.01, fenetre: 1}]}}
+        code: ML_ALERTE_MUETTE
+        objectif: alerte
+    conclusion: |
+      Relevé dans le labo : ce modèle classe bot 4,05 % des sessions de référence, entre 3,1 % et 5,2 % les jours témoins, puis 0,5 % le 9 novembre. L'écart relatif saute de 0,29 au plus à 0,88. La sortie du modèle a vu le changement dès le premier jour, parce que ce modèle-là laisse passer les bots ralentis.
+
+      Avec le modèle de l'épisode 4, la même règle reste muette : il attrape les bots ralentis, sa part classée bot passe de 4,0 % à 4,3 % sur la semaine, et le 9 son écart relatif, 0,057, est plus bas que celui d'un jour témoin, 0,312. Pendant ce temps, les bots furtifs passent tous. Seules des étiquettes fraîches le montrent : un signal immédiat ne voit que ce qui change les décisions du modèle.
+
+  - id: bonne-fenetre
+    titre: "Réentraîner sur la bonne fenêtre"
+    type: surveillance
+    types_erreur: [fenetre-reentrainement]
+    concept: |
+      Réentraîner, c'est refaire le modèle sur une **fenêtre** de données récentes et étiquetées. Le 12 novembre au matin, les étiquettes des 9, 10 et 11 sont arrivées ; celles des 12 à 15 arriveront plus tard. Ces quatre derniers jours servent à juger le modèle réentraîné : il ne doit jamais les avoir vus, sinon il serait jugé sur sa propre copie.
+
+      Le modèle est la forêt de l'épisode 4. Entraînée sur la semaine 1 seule, elle attrape 69,9 % des bots des 12 à 15 novembre et aucun bot furtif ([[m5-usine]]). Le menu propose plusieurs fenêtres ; le moteur entraîne une forêt sur celle que tu choisis, puis mesure son rappel sur les jours de jugement.
+    consigne: "Choisis la fenêtre de réentraînement pour que le modèle attrape au moins 90 % des bots du 12 au 15 novembre, sans avoir vu ces jours-là."
+    donnees: {jeu: botgen, reference: [2, 5]}
+    depart:
+      regles_alerte: []
+      reentrainement: {fenetre: [{semaines: [1]}]}
+    modifiable: [reentrainement.fenetre]
+    palette:
+      fenetres:
+        - {fenetre: [{semaines: [1]}], libelle: "la semaine 1 seule"}
+        - {fenetre: [{semaines: [1]}, {jours: [9, 9]}], libelle: "la semaine 1 et le 9 novembre"}
+        - {fenetre: [{semaines: [1]}, {jours: [9, 10]}], libelle: "la semaine 1, les 9 et 10 novembre"}
+        - {fenetre: [{semaines: [1]}, {jours: [9, 11]}], libelle: "la semaine 1 et les 9 à 11 novembre"}
+        - {fenetre: [{semaines: [1, 2]}], libelle: "les deux semaines entières"}
+    objectifs:
+      - {id: rappel, type: rappel-retrouve, jours: [12, 15], valeur: 0.9, libelle: "rappel d'au moins 90 % du 12 au 15 novembre, jours jamais vus"}
+    indices:
+      ML_FENETRE_REENTRAINEMENT:
+        - "Le problème est dans la fenêtre de réentraînement, pas dans le modèle."
+        - "La fenêtre doit contenir le comportement nouveau des bots, et pas les jours qui servent à juger le modèle."
+        - "Quels jours étiquetés contiennent déjà les nouveaux bots, et lesquels gardes-tu pour juger ?"
+    solution:
+      modifications: {reentrainement: {fenetre: [{semaines: [1]}, {jours: [9, 11]}]}}
+    erreurs_typiques:
+      - nom: "semaine 1 seule, rien de nouveau appris"
+        reponse: {modifications: {}}
+        code: ML_FENETRE_REENTRAINEMENT
+        ou: {genre: protocole, etape: decoupage}
+      - nom: "les deux semaines entières, jours de jugement compris"
+        reponse: {modifications: {reentrainement: {fenetre: [{semaines: [1, 2]}]}}}
+        code: ML_FENETRE_REENTRAINEMENT
+        ou: {etape: decoupage}
+      - nom: "un seul jour de semaine 2"
+        reponse: {modifications: {reentrainement: {fenetre: [{semaines: [1]}, {jours: [9, 9]}]}}}
+        code: ML_FENETRE_REENTRAINEMENT
+    conclusion: |
+      Relevé dans le labo avec scikit-learn : la semaine 1 et les 9 à 11 novembre donnent un rappel de 93,2 % sur les 12 à 15, et les 23 furtifs de ces quatre jours sont attrapés. Les 9 et 10 seuls donnent déjà 92,2 % ; le 9 seul, 80,6 %. Les deux semaines entières afficheraient un meilleur chiffre, mais il ne mesure rien : le modèle a appris les sessions qui servent à le juger.
+
+  - id: regle-ecrite-d-avance
+    titre: "La règle écrite d'avance"
+    type: calcul
+    types_erreur: [seuil-choisi-sur-test]
+    concept: |
+      Avant de lancer la comparaison, l'équipe a écrit sa règle de promotion : le candidat remplace le modèle en place s'il a un meilleur F1 et ne bloque pas plus de sessions étiquetées humaines. Les deux modèles sont jugés sur les 12 à 15 novembre, qu'aucun n'a vus.
+
+      Le modèle en place, entraîné sur la semaine 1, a un rappel de 69,9 %, un F1 de 0,814, et bloque 2 sessions étiquetées humaines sur 1601. Le candidat, entraîné sur la semaine 1 et les 9 à 11 novembre, a un rappel de 93,2 %, un F1 de 0,950, et en bloque 3.
+
+      Une règle écrite d'avance ne vaut que si on l'applique telle quelle, même quand son résultat déplaît ([[usine-reentrainer]]).
+    consigne: "Applique la règle à ces chiffres, puis dis ce que tu fais de la règle elle-même."
+    champs:
+      - id: decision
+        libelle: "Que décide la règle écrite avant la comparaison ?"
+        question: libre
+        saisie: choix
+        type_erreur: seuil-choisi-sur-test
+        ou: {etape: reglage}
+        choix:
+          - {id: q1, libelle: "promouvoir le candidat"}
+          - {id: q2, libelle: "garder le modèle en place"}
+        indices:
+          - "La règle a deux conditions, et le candidat doit tenir les deux."
+          - "Une règle se lit comme elle est écrite, condition par condition, sans se demander d'abord quel résultat on souhaite."
+          - "Le candidat bloque-t-il plus, autant ou moins de sessions étiquetées humaines que le modèle en place ?"
+      - id: suite
+        libelle: "Le budget de l'épisode 3, au plus 1 % d'humains bloqués, accepterait le candidat. Que fais-tu ?"
+        question: libre
+        saisie: choix
+        type_erreur: seuil-choisi-sur-test
+        ou: {etape: reglage}
+        choix:
+          - {id: q1, libelle: "J'applique dès cette décision le budget de 1 % à la place de la règle stricte, parce que ce budget était déjà écrit dans l'épisode 3 et mesure mieux le risque."}
+          - {id: q2, libelle: "Je garde la règle stricte, mais je refais la comparaison sur d'autres jours étiquetés, parce qu'une seule session d'écart sur quatre jours peut venir du hasard."}
+          - {id: q3, libelle: "Je suis la règle stricte pour cette décision, sauf dérogation signée avec ces chiffres, et j'inscris le budget de 1 % comme règle de la comparaison suivante."}
+        indices:
+          - "Le problème n'est pas le budget lui-même, c'est le moment où tu le choisis."
+          - "Une règle changée après avoir vu son résultat finit toujours par donner la réponse voulue ; c'est un seuil choisi en regardant les données de jugement."
+          - "Comment corriger une règle mal écrite sans que la décision en cours dépende de ce que tu viens de voir ?"
+    solution: {decision: q2, suite: q3}
+    erreurs_typiques:
+      - {nom: "le candidat promu parce qu'il est bien meilleur", reponse: {decision: q1, suite: q3}, code: ML_SEUIL_CHOISI_SUR_TEST, ou: {genre: protocole, etape: reglage, id: decision}}
+      - {nom: "la règle remplacée par le budget après coup", reponse: {decision: q2, suite: q1}, code: ML_SEUIL_CHOISI_SUR_TEST, ou: {etape: reglage, id: suite}}
+      - {nom: "la comparaison relancée jusqu'au oui", reponse: {decision: q2, suite: q2}, code: ML_SEUIL_CHOISI_SUR_TEST, ou: {etape: reglage, id: suite}}
+    conclusion: |
+      La règle refuse le candidat pour une seule session, 3 contre 2. Elle était mal écrite : une comparaison au chiffre près, sur deux ou trois sessions, mesure le bruit plus que le modèle. Mais on ne la corrige pas en silence pour la décision en cours. Dans [[m5-usine]], la personne responsable signe une dérogation, avec ces chiffres et ses raisons, et le budget de 1 % entre dans le plan de mise à jour pour la comparaison suivante.
+
+  - id: promouvoir-et-revenir
+    titre: "Promouvoir, et pouvoir revenir"
+    type: surveillance
+    types_erreur: [promotion-sans-comparaison, promotion-contre-regle, sans-retour-arriere]
+    concept: |
+      La **promotion** remplace le modèle en service par le candidat. Elle se défend par une comparaison des deux modèles sur des jours étiquetés que ni l'un ni l'autre n'a vus, ici les 12 à 15 novembre. Comparer sur les données d'entraînement avantage toujours le candidat, qui les a apprises.
+
+      Le script de mise en production applique la règle écrite d'avance de l'exercice précédent : un meilleur F1, et pas plus de sessions étiquetées humaines bloquées que le modèle en place. Une promotion contre cette règle n'est permise que si la dérogation signée est inscrite dans le script, pour qu'on sache plus tard pourquoi ce modèle est en service.
+
+      Le **retour arrière** remet l'ancien modèle si le nouveau déçoit. Il suppose d'avoir gardé l'ancien artefact, avec sa fiche et son image : revenir est alors un changement de nom de fichier, pas un nouvel entraînement ([[usine-reentrainer]]).
+    consigne: "Le script promeut le candidat sans le comparer, sans tenir compte de la règle ni de la dérogation signée, et efface l'ancien artefact. Corrige-le pour que la décision repose sur une comparaison honnête et respecte la règle ou sa dérogation, et qu'un retour arrière reste possible."
+    donnees: {jeu: botgen, reference: [2, 5]}
+    depart:
+      regles_alerte: []
+      reentrainement: {fenetre: [{semaines: [1]}, {jours: [9, 11]}]}
+      promotion: {decision: promouvoir, comparaison: false, sur: entrainement, derogation: false}
+      conserve_precedent: false
+    modifiable: [promotion.decision, promotion.comparaison, promotion.sur, promotion.derogation, conserve_precedent]
+    objectifs:
+      - {id: compare, type: compare-avant-promotion, regle: {type: stricte}, jours: [12, 15], libelle: "la décision s'appuie sur une comparaison sur des jours neufs et suit la règle écrite d'avance, ou sa dérogation signée"}
+      - {id: retour, type: retour-possible, libelle: "l'ancien artefact reste disponible pour revenir en arrière"}
+    solution:
+      modifications: {promotion: {comparaison: true, sur: neuves, derogation: true}, conserve_precedent: true}
+    erreurs_typiques:
+      - nom: "promotion sans comparaison"
+        reponse: {modifications: {conserve_precedent: true}}
+        code: ML_PROMOTION_SANS_COMPARAISON
+        ou: {genre: protocole, etape: evaluation-finale}
+      - nom: "comparaison sur les données d'entraînement"
+        reponse: {modifications: {promotion: {comparaison: true}, conserve_precedent: true}}
+        code: ML_PROMOTION_SANS_COMPARAISON
+        ou: {etape: evaluation-finale}
+      - nom: "garder le modèle en place sans comparaison"
+        reponse: {modifications: {promotion: {decision: garder}, conserve_precedent: true}}
+        code: ML_PROMOTION_SANS_COMPARAISON
+        ou: {etape: evaluation-finale}
+      - nom: "promouvoir contre la règle sans dérogation"
+        reponse: {modifications: {promotion: {comparaison: true, sur: neuves}, conserve_precedent: true}}
+        code: ML_PROMOTION_CONTRE_REGLE
+        ou: {genre: protocole, etape: evaluation-finale, champ: decision}
+      - nom: "comparaison juste, dérogation inscrite, ancien artefact effacé"
+        reponse: {modifications: {promotion: {comparaison: true, sur: neuves, derogation: true}}}
+        code: ML_SANS_RETOUR_ARRIERE
+    conclusion: |
+      La décision est maintenant défendable : elle repose sur les chiffres des 12 à 15 novembre, mesurés pour les deux modèles, et elle suit la règle, ou la dérogation qui dit pourquoi on s'en écarte. Garder le modèle en place, comme la règle le dit, était aussi une décision juste. L'ancien artefact attend à côté : dans le plan de mise à jour de [[m5-usine]], revenir en arrière, c'est relancer l'API sur l'ancien modèle.
+
+  - id: le-cycle
+    titre: "Le cycle"
+    type: ordre
+    concept: |
+      Les exercices de ce module forment une boucle qui ne s'arrête jamais : un modèle promu redevient le modèle surveillé. Le plan de mise à jour du livrable de [[m5-usine]] écrit qui fait quoi, sur quel signal, à chaque tour.
+    consigne: "Range les étapes d'un tour de la boucle, de la surveillance quotidienne jusqu'au moment où le nouveau modèle est à son tour surveillé."
+    elements:
+      - {id: promouvoir, libelle: "Promouvoir le candidat en gardant l'ancien artefact"}
+      - {id: surveiller, libelle: "Surveiller chaque jour", detail: "signaux immédiats et rappel dès que les étiquettes arrivent"}
+      - {id: recaler, libelle: "Recaler les références des alertes sur la fenêtre du nouveau modèle"}
+      - {id: alerte, libelle: "Une alerte écrite d'avance sonne"}
+      - {id: comparer, libelle: "Comparer le candidat au modèle en place", detail: "sur des jours étiquetés qu'aucun des deux n'a vus, avec la règle écrite avant"}
+      - {id: reentrainer, libelle: "Réentraîner sur une fenêtre récente et étiquetée"}
+    solution: [surveiller, alerte, reentrainer, comparer, promouvoir, recaler]
+    erreurs_typiques:
+      - {nom: "promotion avant la comparaison", reponse: [surveiller, alerte, reentrainer, promouvoir, comparer, recaler], code: ML_ORDRE_FAUX}
+      - {nom: "réentraînement sans attendre d'alerte", reponse: [reentrainer, surveiller, alerte, comparer, promouvoir, recaler], code: ML_ORDRE_FAUX}
+    conclusion: |
+      La dernière étape ferme la boucle : une fois le nouveau modèle promu, ses alertes se règlent sur sa propre fenêtre. Dans [[m5-usine]], le modèle réentraîné classe 6,4 % des sessions bot le 15 novembre, et l'alerte calée sur l'ancien, entre 2 % et 6 %, sonne pour rien. Les seuils d'alerte font partie du modèle.

@@ -16,7 +16,7 @@
   <h2>En attendant</h2>
   <ul class="dom-links">
 {% for s in domains if s.etat == 'actif' %}
-    <li style="--c:{{ s.accent }};--cd:{{ s.accent_sombre }}"><a href="{{ url('accueil', d=s.id) }}"><span class="dc-icon" aria-hidden="true">{{ s.icone }}</span>{{ s.titre }}{% if s.nq %} · {{ s.nq }} questions{% endif %}</a></li>
+    <li style="--c:{{ s.accent }};--cd:{{ s.accent_sombre }}"><a href="{{ url('accueil', d=s.id) }}"><span class="dc-icon{% if s.icone|length > 2 %} is-long{% endif %}" aria-hidden="true">{{ s.icone }}</span>{{ s.titre }}{% if s.nq %} · {{ s.nq }} questions{% endif %}</a></li>
 {% endfor %}
   </ul>
 </section>

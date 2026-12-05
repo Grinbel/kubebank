@@ -1,0 +1,219 @@
+id: validation-croisee
+titre: "Évaluer honnêtement : du jeu complet au score annoncé"
+resume: "La validation croisée découpe la semaine 1 en cinq parts, apprend sur quatre et juge sur la cinquième, cinq fois de suite. La moyenne des cinq scores sert à comparer des réglages, une grille choisit le meilleur, puis le modèle final est réentraîné sur toute la semaine et confronté à la semaine 2. La chaîne suit le protocole du scénario 04-miroir-alouettes.py et montre quatre façons de se mentir : juger sur ce qu'on a appris, des parts sans bots, un score de grille pris pour un score final, un monde qui a changé."
+verifie: "2026-12-05 dans le conteneur du labo sysbank-mlops:2026-12-05 (Python 3.12.16, scikit-learn 1.9.1) : scénario 04-miroir-alouettes.py relancé ; composition des plis, plis non stratifiés sur 300 sessions et validation croisée imbriquée relevés par les commandes des pannes ; scikit-learn, Cross-validation: evaluating estimator performance (K-fold, Stratified k-fold) ; Cawley et Talbot, JMLR 11, 2010."
+colonnes:
+  - {id: jeu, titre: "Jeu", sous_titre: "la semaine 1 entière"}
+  - {id: plis, titre: "Plis", sous_titre: "cinq parts de 600 sessions"}
+  - {id: tour, titre: "Un tour", sous_titre: "apprendre sur quatre, juger sur une"}
+  - {id: reglage, titre: "Réglage", sous_titre: "comparer des moyennes"}
+  - {id: final, titre: "Modèle final", sous_titre: "réentraîné, puis mis à l'épreuve"}
+  - {id: rapport, titre: "Rapport", sous_titre: "ce qu'on annonce"}
+noeuds:
+  - id: semaine1
+    col: jeu
+    type: objet
+    titre: "semaine1.json"
+    sous: "3000 sessions, 121 étiquetées bot (4,0 %)"
+    lignes:
+      - {k: "colonnes", v: "cinq mesures, heure, pays"}
+      - {k: "piège", v: "si peu de bots qu'un découpage au hasard peut les répartir mal"}
+    voir: "lab/mlops/x.sh -- python -c \"import sys; sys.path.insert(0, 'lab/mlops/scenarios'); from commun import charge; print(charge(1).est_bot.value_counts())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "lance la commande dans un conteneur jetable du labo, dépôt monté sous /labo, sans réseau ; « -- » sépare les options de x.sh de la commande"}
+      - {o: "charge(1)", d: "fonction de lab/mlops/scenarios/commun.py qui lit semaine1.json dans une table pandas"}
+      - {o: ".est_bot.value_counts()", d: "nombre de sessions par étiquette : 2879 humains, 121 bots"}
+  - id: stratified
+    col: plis
+    type: config
+    titre: "StratifiedKFold(5)"
+    sous: "shuffle=True, random_state=0"
+    lignes:
+      - {k: "stratifié", v: "chaque part garde la même proportion de bots que le jeu"}
+      - {k: "shuffle", v: "mélange les sessions avant de couper"}
+      - {k: "random_state", v: "graine du mélange : le même découpage à chaque lancement"}
+    voir: "lab/mlops/x.sh -- python -c \"import sys; sys.path.insert(0, 'lab/mlops/scenarios'); from commun import charge; from sklearn.model_selection import StratifiedKFold; s1 = charge(1); print([(len(t), int(s1.est_bot.iloc[t].sum())) for _, t in StratifiedKFold(5, shuffle=True, random_state=0).split(s1, s1.est_bot)])\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: ".split(s1, s1.est_bot)", d: "donne, pour chaque tour, les numéros de ligne d'apprentissage et ceux du pli jugé ; l'étiquette sert à stratifier"}
+      - {o: "(len(t), int(s1.est_bot.iloc[t].sum()))", d: "taille de chaque pli jugé et nombre de bots dedans : (600, 24) quatre fois, puis (600, 25)"}
+  - id: pli
+    col: plis
+    type: objet
+    titre: "Un pli de jugement, quatre d'apprentissage"
+    sous: "600 sessions jugées, 2400 pour apprendre"
+    lignes:
+      - {k: "tour par tour", v: "chaque pli sert une fois de juge"}
+      - {k: "garantie", v: "le modèle n'a jamais vu les sessions qui le jugent"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "raccourci de « x.sh -- python » : lance le script dans un conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "section « Validation croisée à 5 plis sur la semaine 1 » : un score par pli, entre parenthèses"}
+  - id: fit
+    col: tour
+    type: geste
+    titre: "Pipeline.fit sur les quatre parts"
+    sous: "encodage du pays, puis arbre de décision"
+    lignes:
+      - {k: "pays", v: "une colonne 0/1 par pays (OneHotEncoder)"}
+      - {k: "réglage", v: "arbre sans limite de profondeur au départ"}
+      - {k: "Pipeline", v: "toute la préparation se refait dans chaque tour"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "première section : l'arbre sans limite atteint « profondeur 9, feuilles 22 » et 100 % d'exactitude sur ce qu'il a appris"}
+  - id: score
+    col: tour
+    type: objet
+    titre: "F1 sur la cinquième part"
+    sous: "le score d'un tour"
+    lignes:
+      - {k: "rappel", v: "part des vrais bots que le modèle attrape"}
+      - {k: "précision", v: "part de ses alertes qui visent vraiment un bot"}
+      - {k: "F1", v: "deux fois le produit de la précision et du rappel, divisé par leur somme : bas dès que l'un des deux est bas"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "lignes « precision », « recall » et « f1 » de la section « Validation croisée à 5 plis »"}
+  - id: moyenne
+    col: reglage
+    type: objet
+    titre: "Moyenne et dispersion des cinq F1"
+    sous: "arbre sans limite : 0,866"
+    lignes:
+      - {k: "plis", v: "0,80 0,90 0,83 0,91 0,89"}
+      - {k: "lecture", v: "l'écart entre plis dit combien le score est fragile"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "« f1 apprentissage 1.000 validation 0.866 (plis : 0.80 0.90 0.83 0.91 0.89) »"}
+  - id: courbe
+    col: reglage
+    type: objet
+    titre: "Courbe de validation"
+    sous: "la même moyenne pour chaque profondeur"
+    lignes:
+      - {k: "apprentissage", v: "monte jusqu'à 1,000"}
+      - {k: "validation", v: "culmine à 0,907-0,908 (profondeur 3 et 4), retombe à 0,866"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "section « Courbe de validation : F1 selon la profondeur maximale de l'arbre (5 plis) »"}
+  - id: grille
+    col: reglage
+    type: config
+    titre: "GridSearchCV"
+    sous: "essaie chaque combinaison de réglages"
+    lignes:
+      - {k: "max_depth", v: "2, 3, 4, 5, 6 (profondeur maximale)"}
+      - {k: "min_samples_leaf", v: "1, 5, 10, 20 (sessions minimum par feuille)"}
+      - {k: "class_weight", v: "balanced : les deux classes pèsent autant au total, donc une erreur sur un bot compte environ 24 fois plus qu'une erreur sur un humain (2879 / 121)"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "section « La correction : régularisation choisie par validation croisée »"}
+  - id: retenu
+    col: reglage
+    type: objet
+    titre: "Réglage retenu : profondeur 5"
+    sous: "F1 de validation 0,918, contre 0,866 sans limite"
+    lignes:
+      - {k: "réglages", v: "max_depth 5, min_samples_leaf 1, class_weight balanced"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "« meilleurs réglages : {'max_depth': 5, 'min_samples_leaf': 1}, class_weight = balanced » puis « F1 en validation croisée : 0.918 »"}
+  - id: final
+    col: final
+    type: geste
+    titre: "Réentraînement sur toute la semaine 1"
+    sous: "fait par GridSearchCV une fois le réglage choisi"
+    lignes:
+      - {k: "pourquoi", v: "les cinq modèles des tours ne servaient qu'à mesurer"}
+      - {k: "résultat", v: "un seul arbre, entraîné sur les 3000 sessions"}
+    voir: "lab/mlops/x.sh -- python -c \"from sklearn.model_selection import GridSearchCV; import inspect; print(inspect.signature(GridSearchCV).parameters['refit'])\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "inspect.signature(GridSearchCV).parameters['refit']", d: "affiche « refit=True » : par défaut, la grille réentraîne le meilleur réglage sur toutes les données reçues"}
+  - id: mesure-s2
+    col: final
+    type: objet
+    titre: "Mesure sur la semaine 2"
+    sous: "des données que rien n'a vues"
+    lignes:
+      - {k: "arbre régularisé", v: "exactitude 94,2 %, rappel 7,7 %, F1 0,139"}
+      - {k: "pourquoi", v: "120 bots lents et 45 furtifs, absents de la semaine 1"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "section « Le modèle régularisé sur la semaine 2 », avec la part classée bot de chaque profil"}
+  - id: rapport
+    col: rapport
+    type: objet
+    titre: "Rapport honnête"
+    sous: "tout ce qu'on sait, y compris l'échec"
+    lignes:
+      - {k: "semaine 1", v: "F1 0,918 en validation croisée, sur des bots déjà connus"}
+      - {k: "semaine 2", v: "rappel 7,7 % : 14 bots attrapés sur 181"}
+      - {k: "dit aussi", v: "la dispersion des plis et le protocole suivi"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "toute la sortie : le rapport reprend la validation croisée, la courbe, le réglage retenu et la semaine 2"}
+liens:
+  - {de: stratified, a: semaine1, type: lit, etape: 1, label: "étiquettes : où sont les bots", recit: "Le découpeur lit les étiquettes pour savoir où sont les 121 bots, puis mélange les sessions."}
+  - {de: stratified, a: pli, type: cree, etape: 2, label: "5 plis de 600, 24 ou 25 bots chacun", recit: "Il coupe la semaine en cinq parts de 600 sessions, chacune avec 24 ou 25 bots, la même proportion que le jeu entier."}
+  - {de: pli, a: fit, type: envoie, etape: 3, label: "quatre parts : 2400 sessions", recit: "À chaque tour, quatre parts servent à apprendre : le pipeline encode le pays et entraîne l'arbre sur ces 2400 sessions."}
+  - {de: pli, a: score, type: envoie, etape: 4, label: "la cinquième, jamais vue", recit: "La cinquième part, que le modèle n'a jamais vue, sert de juge."}
+  - {de: fit, a: score, type: cree, etape: 4, label: "prédictions sur le pli jugé", recit: "Le modèle prédit chaque session de cette part, et l'on compare à l'étiquette : on obtient le F1 de ce tour."}
+  - {de: score, a: moyenne, type: cree, etape: 5, label: "× 5 tours", recit: "Après cinq tours, chaque session a été jugée une fois. Les cinq F1 donnent une moyenne, 0,866 pour l'arbre sans limite, et une dispersion, de 0,80 à 0,91."}
+  - {de: moyenne, a: courbe, type: envoie, etape: 6, label: "une moyenne par profondeur", recit: "On refait tout le calcul pour plusieurs profondeurs d'arbre. La courbe montre le score d'apprentissage qui monte jusqu'à 1 et celui de validation qui culmine vers la profondeur 3 ou 4, puis redescend."}
+  - {de: moyenne, a: grille, type: envoie, etape: 7, label: "une moyenne par réglage (20)", recit: "La grille fait de même pour vingt combinaisons de réglages, cinq tours chacune."}
+  - {de: grille, a: retenu, type: cree, etape: 8, label: "la meilleure moyenne : 0,918", recit: "Elle retient la combinaison à la meilleure moyenne : profondeur 5, au moins une session par feuille, classes équilibrées, F1 0,918."}
+  - {de: retenu, a: final, type: configure, etape: 9, label: "profondeur 5, balanced", recit: "Ces réglages configurent le modèle final, que la grille réentraîne sur les 3000 sessions de la semaine 1 : les modèles des tours ne servaient qu'à mesurer."}
+  - {de: final, a: mesure-s2, type: cree, etape: 10, label: "prédictions sur la semaine 2", recit: "Le modèle final est confronté à la semaine 2, que rien n'a vue. Il n'attrape que 14 bots sur 181 : les bots lents et furtifs n'existaient pas dans la semaine 1."}
+  - {de: retenu, a: rapport, type: envoie, etape: 11, label: "0,918 sur des bots connus", recit: "Le rapport donne le score de validation croisée, en disant sur quels bots il a été mesuré…"}
+  - {de: mesure-s2, a: rapport, type: envoie, etape: 11, label: "rappel 7,7 % en semaine 2", recit: "…et le résultat de la semaine 2, échec compris. Un rapport qui ne donnerait que 0,918 décrirait un monde qui n'existe plus."}
+pannes:
+  - id: jugement-sur-apprentissage
+    titre: "Juger le modèle sur ce qu'il a appris"
+    casse: ["lien:pli>score"]
+    aval: []
+    symptome: "L'arbre sans limite fait 100,0 % d'exactitude sur l'apprentissage, et un F1 de 1,000 contre 0,866 en validation : « f1 apprentissage 1.000 validation 0.866 (plis : 0.80 0.90 0.83 0.91 0.89) »."
+    diagnostic: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    diagnostic_options:
+      - {o: "lab/mlops/py.sh", d: "lance le script dans un conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "section « Validation croisée à 5 plis » : le script appelle cross_validate avec return_train_score=True, qui donne le score d'apprentissage à côté du score de validation"}
+    explication: "Un arbre sans limite découpe l'espace jusqu'à ce que chaque feuille ne contienne qu'une seule étiquette : sur ses propres sessions, il a toujours raison. Le juger là, c'est mesurer sa mémoire, pas sa capacité à reconnaître une session nouvelle. Un grand écart entre le score d'apprentissage et celui de validation est la signature du surapprentissage : le modèle a appris le bruit, y compris les erreurs de la modération."
+  - id: pli-sans-bot
+    titre: "Des plis sans un seul bot"
+    casse: ["noeud:stratified"]
+    aval: []
+    symptome: "Sur les 300 premières sessions (10 bots), KFold(5) sans mélange ni stratification donne « bots par pli : [4, 0, 0, 4, 2] », des F1 « [0.8  0.   0.   0.75 1.  ] » et l'avertissement « UndefinedMetricWarning: F-score is ill-defined and being set to 0.0 due to no true nor predicted samples »."
+    diagnostic: "lab/mlops/x.sh -- python -c \"\nimport sys; sys.path.insert(0, 'lab/mlops/scenarios')\nfrom commun import charge, NUMERIQUES\nfrom sklearn.model_selection import KFold, StratifiedKFold, cross_val_score\nfrom sklearn.tree import DecisionTreeClassifier\nd = charge(1).head(300); X, y = d[NUMERIQUES], d.est_bot\nfor cv in (KFold(5), StratifiedKFold(5, shuffle=True, random_state=0)):\n    print(type(cv).__name__, 'bots par pli :', [int(y.iloc[t].sum()) for _, t in cv.split(X, y)])\n    print('  F1 par pli :', cross_val_score(DecisionTreeClassifier(max_depth=3, random_state=0), X, y, cv=cv, scoring='f1').round(2))\n\""
+    diagnostic_options:
+      - {o: "charge(1).head(300)", d: "les 300 premières sessions de la semaine 1, pour reproduire un petit jeu"}
+      - {o: "KFold(5)", d: "cinq parts consécutives, sans mélange ni stratification"}
+      - {o: "StratifiedKFold(5, shuffle=True, random_state=0)", d: "le même découpage stratifié que le scénario : 2 bots dans chaque part"}
+      - {o: "cross_val_score(…, scoring='f1')", d: "le F1 de chaque part jugée"}
+    explication: "Le F1 se calcule à partir des bots : une part qui n'en contient aucun n'a ni bot à attraper ni alerte juste possible, et scikit-learn remplace le score indéfini par 0 en prévenant. Avec 4 % de bots, une coupe au hasard ou dans l'ordre peut laisser des parts vides, surtout sur un petit jeu. La stratification garde la proportion de bots dans chaque part. Elle ne fait pas de miracle : avec 2 bots par part, les F1 sautent encore de 0,5 à 1, et ce bruit se lit dans la dispersion des plis."
+  - id: grille-juge-et-partie
+    titre: "Le score de la grille annoncé comme score final"
+    casse: ["lien:retenu>rapport"]
+    symptome: "La grille annonce « score de la grille : 0.918 » ; une validation croisée imbriquée, qui refait le choix des réglages à l'intérieur de chaque part, donne « [0.917 0.906 0.857 0.83 0.939] 0.89 »."
+    diagnostic: "lab/mlops/x.sh -- python -c \"\nimport sys; sys.path.insert(0, 'lab/mlops/scenarios')\nfrom commun import charge, NUMERIQUES\nfrom sklearn.compose import make_column_transformer\nfrom sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_score\nfrom sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import OneHotEncoder\nfrom sklearn.tree import DecisionTreeClassifier\ns1 = charge(1); T = NUMERIQUES + ['heure', 'pays']\narbre = make_pipeline(make_column_transformer((OneHotEncoder(handle_unknown='ignore'), ['pays']), remainder='passthrough'), DecisionTreeClassifier(class_weight='balanced', random_state=0))\ngrille = GridSearchCV(arbre, cv=StratifiedKFold(5, shuffle=True, random_state=0), scoring='f1', param_grid={'decisiontreeclassifier__max_depth': [2, 3, 4, 5, 6], 'decisiontreeclassifier__min_samples_leaf': [1, 5, 10, 20]})\nprint('score de la grille :', round(grille.fit(s1[T], s1.est_bot).best_score_, 3), grille.best_params_)\nimbrique = cross_val_score(grille, s1[T], s1.est_bot, cv=StratifiedKFold(5, shuffle=True, random_state=1), scoring='f1')\nprint('validation croisée imbriquée :', imbrique.round(3), round(imbrique.mean(), 3))\n\""
+    diagnostic_options:
+      - {o: "GridSearchCV(…)", d: "la même grille que le scénario 04 : 20 réglages, 5 plis chacun"}
+      - {o: "best_score_", d: "la moyenne de validation du réglage gagnant, celle que la grille annonce"}
+      - {o: "cross_val_score(grille, …, random_state=1)", d: "validation croisée imbriquée : cinq parts extérieures ; dans chacune, la grille choisit son réglage sans voir la part qui la jugera"}
+    explication: "Choisir le meilleur de vingt réglages sur les mêmes plis qui servent à le noter favorise celui qui a eu de la chance avec ces plis : son score est un peu trop beau. Cawley et Talbot (2010) ont décrit ce biais de sélection. Ici l'écart est modeste, 0,918 contre 0,890 avec cette graine ; avec les graines 2 à 5 du découpage extérieur, relevées dans le labo, la validation imbriquée donne 0,894, 0,903, 0,899 et 0,901, toujours sous 0,918. Le remède : un jugement que le choix n'a pas vu, soit des sessions mises de côté dès le départ, soit une validation croisée imbriquée."
+  - id: monde-qui-change
+    titre: "La validation croisée ne voit pas le monde changer"
+    casse: ["lien:final>mesure-s2"]
+    aval: []
+    symptome: "F1 0,918 en validation croisée, puis en semaine 2 : « arbre régularisé, semaine 2 exactitude 94.2 % précision 66.7 % rappel 7.7 % F1 0.139 », avec 0,0 % de bots lents et 0,0 % de furtifs classés bot."
+    diagnostic: "lab/mlops/py.sh lab/mlops/scenarios/04-miroir-alouettes.py"
+    diagnostic_options:
+      - {o: "lab/mlops/py.sh", d: "lance le script dans un conteneur jetable du labo"}
+      - {o: "04-miroir-alouettes.py", d: "section « Le modèle régularisé sur la semaine 2 » : la matrice de confusion et la part classée bot de chaque profil"}
+    explication: "La validation croisée garantit un score honnête sur des sessions qui ressemblent à celles de l'entraînement. Elle ne peut rien dire de bots qui n'existaient pas encore : en semaine 2, les bots ont ralenti et d'autres rejouent des sessions humaines. Aucun réglage ne fait apprendre ce qu'on n'a jamais montré. Ce qui répare, c'est une colonne qui capte le rythme d'horloge (chaîne evenement-feature) et un réentraînement sur des données récentes (chaîne derive-reentrainement)."

@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glossaire · MLOps · sysbank</title>
+<meta name="description" content="Le machine learning expliqué à un informaticien qui programme sans bagage statistique : on construit un détecteur de bots, on le voit échouer, on comprend pourquoi, puis on le répare et on le met en production.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=JetBrains+Mono:wght@400..700&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&amp;display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script>try{var s=localStorage,t=s.getItem("sysbank:theme");if(t===null&&s.getItem("kubebank:theme")){t=s.getItem("kubebank:theme");s.setItem("sysbank:theme",t)}if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-dom="mlops" style="--dom-l:#4d7c0f;--dom-d:#a3e635">
+<header class="top" data-mode="site">
+  <div class="top-in">
+    <a class="brand" href="../index.html" aria-label="sysbank, portail"><span class="brand-mark" aria-hidden="true"><i style="--c:#1d4ed8;--cd:#8aabff"></i><i style="--c:#0b7468;--cd:#4fd1c0"></i><i style="--c:#c2410c;--cd:#fb923c"></i><i style="--c:#7c3aed;--cd:#b794f6"></i><i style="--c:#be123c;--cd:#fb7185"></i><i style="--c:#4d7c0f;--cd:#a3e635"></i></span><span>sys<b>bank</b></span></a>
+    <nav class="tabs" aria-label="Domaines">
+      <a href="../kubernetes/index.html" data-tab="kubernetes" style="--c:#1d4ed8;--cd:#8aabff"><i aria-hidden="true"></i>Kubernetes</a>
+      <a href="../reseau/index.html" data-tab="reseau" style="--c:#0b7468;--cd:#4fd1c0"><i aria-hidden="true"></i>Réseau</a>
+      <a href="../linux/index.html" data-tab="linux" style="--c:#c2410c;--cd:#fb923c"><i aria-hidden="true"></i>Linux</a>
+      <a href="../stockage/index.html" data-tab="stockage" style="--c:#7c3aed;--cd:#b794f6"><i aria-hidden="true"></i>Stockage<small>bientôt</small></a>
+      <a href="../securite/index.html" data-tab="securite" style="--c:#be123c;--cd:#fb7185"><i aria-hidden="true"></i>Sécurité<small>bientôt</small></a>
+      <a href="index.html" data-tab="mlops" style="--c:#4d7c0f;--cd:#a3e635" aria-current="page"><i aria-hidden="true"></i>MLOps</a>
+    </nav>
+    <button type="button" class="theme" id="kb-theme" aria-label="Basculer entre thème clair et thème sombre"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+  </div>
+  <div class="subnav-row">
+    <nav class="nav" aria-label="Pages du domaine MLOps">
+      <a href="parcours.html" data-nav="parcours">Parcours</a>
+      <a href="index.html" data-nav="accueil">Chapitres</a>
+      <a href="questions.html" data-nav="questions">Toutes les questions</a>
+      <a href="labo.html" data-nav="labo">Labo ML</a>
+      <a href="chaines.html" data-nav="chaines">Chaînes</a>
+      <a href="simulateur.html" data-nav="simulateur">Entretien simulé</a>
+      <a href="glossaire.html" data-nav="glossaire">Glossaire</a>
+      <a href="sources.html" data-nav="sources">Sources</a>
+    </nav>
+  </div>
+</header><main class="page" data-page="glossaire" data-domain="mlops">
+<header class="ch-head">
+  <p class="eyebrow">Vocabulaire</p>
+  <h1>Glossaire</h1>
+  <p class="lead">Les 124 termes que les réponses emploient le plus, chacun défini en deux phrases et relié à la question qui le traite à fond. Dans une réponse en 30 secondes, la première occurrence d'un terme mène ici.</p>
+</header>
+<dl class="glossary">
+  <div id="g-anomalie">
+    <dt>anomalie</dt>
+    <dd>Une observation qui ne ressemble pas au reste. Elle prend trois formes : un point isolé, un groupe trop homogène pour être humain, ou une nouveauté par rapport à une période de référence. Chaque forme demande un détecteur différent. <a class="xref" href="c-03-non-supervise.html#q-nsup-anomalie">3.06 · Qu'est-ce qu'une anomalie, et pourquoi un groupe trop dense peut-il en être une ?</a></dd>
+  </div>
+  <div id="g-apprentissage-non-supervise">
+    <dt>apprentissage non supervisé</dt>
+    <dd>Apprendre sans étiquette, à partir des seules colonnes : le modèle trouve la forme des données, où les sessions se regroupent, où elles sont rares. Il rend un numéro de groupe arbitraire, jamais un nom ; c&#39;est un humain qui lit les groupes et décide. <a class="xref" href="c-01-induction.html#q-ind-supervise-non-supervise">1.08 · Supervisé ou non supervisé : quelle différence, et à quoi sert chacun ?</a> <a class="xref" href="c-03-non-supervise.html#q-nsup-principe">3.01 · Que peut apprendre un modèle sans étiquettes, et que ne peut-il pas savoir ?</a></dd>
+  </div>
+  <div id="g-apprentissage-supervise">
+    <dt>apprentissage supervisé</dt>
+    <dd>Apprendre, à partir d&#39;exemples étiquetés, à retrouver une réponse connue, ici bot ou humain. Un modèle supervisé ne reconnaît que ce que ses étiquettes lui ont montré : une catégorie nouvelle tombe forcément d&#39;un côté de la frontière. <a class="xref" href="c-01-induction.html#q-ind-supervise-non-supervise">1.08 · Supervisé ou non supervisé : quelle différence, et à quoi sert chacun ?</a> <a class="xref" href="c-03-non-supervise.html#q-nsup-categorie-nouvelle">3.07 · Pourquoi un modèle supervisé rate-t-il une catégorie qu'il n'a jamais vue ?</a></dd>
+  </div>
+  <div id="g-arbre-de-decision">
+    <dt>arbre de décision</dt>
+    <dd>Une suite de if imbriqués que l&#39;algorithme construit lui-même : à chaque nœud, il garde la colonne et le seuil qui rendent les deux groupes les plus purs. Sans limite, max_depth valant None par défaut, il coupe jusqu&#39;à des feuilles pures. <a class="xref" href="c-02-supervise.html#q-sup-arbre">2.03 · Comment un arbre de décision choisit-il ses questions ?</a> <a class="xref" href="c-01-induction.html#q-ind-seuil-appris">1.07 · Comment une machine « apprend »-elle un seuil ?</a></dd>
+  </div>
+  <div id="g-artefact-de-collecte">
+    <dt>artefact de collecte</dt>
+    <dd>Une trace de la façon dont les données ont été enregistrées, pas de ce qu&#39;elles décrivent : une renumérotation, un ordre d&#39;import, un lot traité à part. Une colonne qui prédit l&#39;étiquette par un tel artefact cesse de marcher dès que la collecte change. <a class="xref" href="c-05-donnees.html#q-data-identifiant">5.04 · Pourquoi un identifiant ne doit-il presque jamais être une feature ?</a></dd>
+  </div>
+  <div id="g-artefact-de-modele">
+    <dt>artefact de modèle</dt>
+    <dd>Le fichier qui contient le modèle entraîné, produit fini de l&#39;entraînement que le service charge. Il ne se recharge de façon garantie qu&#39;avec les mêmes versions de bibliothèques, et se traite comme un exécutable : on vérifie son empreinte avant de le charger. <a class="xref" href="c-06-usine.html#q-usine-api">6.01 · Comment sert-on un modèle derrière une API ?</a> <a class="xref" href="c-06-usine.html#q-usine-serialisation">6.06 · Que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ?</a></dd>
+  </div>
+  <div id="g-boite-noire">
+    <dt>boîte noire</dt>
+    <dd>Un modèle dont on ne peut pas lire la raison d&#39;une décision, comme une forêt de centaines d&#39;arbres. Cynthia Rudin recommande, pour une décision à fort enjeu, un modèle interprétable dès le départ plutôt qu&#39;une explication ajoutée à une boîte noire. <a class="xref" href="c-02-supervise.html#q-sup-interpretabilite">2.09 · Performance ou interprétabilité : comment trancher ?</a></dd>
+  </div>
+  <div id="g-bruit">
+    <dt>bruit</dt>
+    <dd>Ce qui, dans les données, ne suit aucune tendance : étiquettes fausses, valeurs dues au hasard, qu&#39;un modèle trop libre recopie. Pour DBSCAN, le mot désigne les points qui ne sont dans aucune zone assez dense, marqués −1. <a class="xref" href="c-04-evaluation.html#q-eval-surapprentissage">4.07 · Comment reconnaît-on qu'un modèle a appris par cœur ?</a> <a class="xref" href="c-03-non-supervise.html#q-nsup-dbscan">3.03 · Comment fonctionne DBSCAN, et que veut dire « bruit » ?</a></dd>
+  </div>
+  <div id="g-centrer-reduire">
+    <dt>centrer-réduire</dt>
+    <dd>Remplacer chaque valeur par son écart à la moyenne de la colonne, compté en écarts-types : retirer la moyenne, puis diviser par l&#39;écart-type. La colonne devient sans unité, de moyenne 0 et d&#39;écart-type 1. C&#39;est ce que fait StandardScaler. <a class="xref" href="c-03-non-supervise.html#q-nsup-echelle-distance">3.04 · Pourquoi faut-il mettre les colonnes à l'échelle avant un clustering ?</a> <a class="xref" href="c-05-donnees.html#q-data-standard-ou-minmax">5.05 · StandardScaler ou MinMaxScaler : lequel, et quand ?</a></dd>
+  </div>
+  <div id="g-classe-positive">
+    <dt>classe positive</dt>
+    <dd>La classe que l&#39;on cherche, ici le bot ; l&#39;autre est dite négative. Ce vocabulaire, venu de la médecine, nomme les quatre cases de la matrice de confusion. <a class="xref" href="c-04-evaluation.html#q-eval-matrice-confusion">4.02 · Que contient une matrice de confusion, et comment la lit-on ?</a></dd>
+  </div>
+  <div id="g-classes-desequilibrees">
+    <dt>classes déséquilibrées</dt>
+    <dd>Des classes de tailles très différentes, comme 4 % de bots pour 96 % d&#39;humains. L&#39;exactitude s&#39;y comporte mal ; on regarde la précision, le rappel et la courbe précision-rappel, et on stratifie les découpages. <a class="xref" href="c-04-evaluation.html#q-eval-accuracy-ment">4.01 · Pourquoi 99 % d'accuracy peut-il être un échec ?</a> <a class="xref" href="c-04-evaluation.html#q-eval-pr-ou-roc">4.09 · Courbe précision-rappel ou courbe ROC quand les bots sont rares ?</a></dd>
+  </div>
+  <div id="g-classifieur">
+    <dt>classifieur</dt>
+    <dd>Un modèle supervisé qui range chaque exemple dans une classe, ici bot ou humain. Dans scikit-learn, il rend d&#39;abord une probabilité, puis une réponse. Il n&#39;a pas de case « je ne connais pas » : il range tout, même ce qu&#39;il n&#39;a jamais vu. <a class="xref" href="c-04-evaluation.html#q-eval-seuil">4.05 · Pourquoi et comment régler le seuil de décision d'un classifieur ?</a> <a class="xref" href="c-03-non-supervise.html#q-nsup-categorie-nouvelle">3.07 · Pourquoi un modèle supervisé rate-t-il une catégorie qu'il n'a jamais vue ?</a></dd>
+  </div>
+  <div id="g-clustering">
+    <dt>clustering</dt>
+    <dd>Le regroupement non supervisé des points qui se ressemblent, par exemple avec k-means ou DBSCAN. Un groupe trouvé ainsi est une hypothèse, pas une étiquette : un humain l&#39;examine avant d&#39;étiqueter quoi que ce soit. <a class="xref" href="c-03-non-supervise.html#q-nsup-labellisation">3.09 · Comment transformer un cluster suspect en étiquettes sans se tromper ?</a> <a class="xref" href="c-03-non-supervise.html#q-nsup-principe">3.01 · Que peut apprendre un modèle sans étiquettes, et que ne peut-il pas savoir ?</a></dd>
+  </div>
+  <div id="g-coefficient">
+    <dt>coefficient</dt>
+    <dd>Le poids d&#39;une colonne dans la somme pondérée d&#39;un modèle linéaire. Son signe dit dans quel sens la colonne pousse, vers bot s&#39;il est positif ; sa taille, de combien le score bouge quand la colonne augmente d&#39;une unité. On ne compare des coefficients qu&#39;après avoir centré-réduit. <a class="xref" href="c-02-supervise.html#q-sup-coefficients">2.04 · Comment lire les coefficients d'une régression logistique, et quel piège faut-il éviter ?</a></dd>
+  </div>
+  <div id="g-coefficient-de-silhouette">
+    <dt>coefficient de silhouette</dt>
+    <dd>Un indicateur qui mesure si chaque point est plus proche de son groupe que du groupe voisin, plus haut pour des groupes denses et séparés. Comme la méthode du coude, il propose un nombre de groupes sans savoir ce que l&#39;on cherche. <a class="xref" href="c-03-non-supervise.html#q-nsup-choisir-k">3.02 · Comment choisit-on le nombre de groupes de k-means ?</a></dd>
+  </div>
+  <div id="g-coefficient-de-variation">
+    <dt>coefficient de variation</dt>
+    <dd>L&#39;écart-type divisé par la moyenne, un rapport sans unité. La colonne regularite de Bot Hunter en est un : petit pour un script qui envoie ses requêtes comme un métronome, quelle que soit sa vitesse, proche de 1 pour un humain. <a class="xref" href="c-05-donnees.html#q-data-feature-engineering">5.09 · Qu'est-ce qu'une bonne feature construite ?</a></dd>
+  </div>
+  <div id="g-contamination">
+    <dt>contamination</dt>
+    <dd>La forme de fuite où une information du jeu de validation ou de test passe dans l&#39;apprentissage : une transformation calculée sur tout le fichier avant le découpage, des lignes en double des deux côtés, ou la même personne présente des deux côtés. <a class="xref" href="c-05-donnees.html#q-data-fuite">5.01 · Qu'est-ce qu'une fuite de données ?</a> <a class="xref" href="c-05-donnees.html#q-data-pipeline">5.10 · Pourquoi ajuster le prétraitement sur l'entraînement seulement, et comment le garantir ?</a></dd>
+  </div>
+  <div id="g-correlation">
+    <dt>corrélation</dt>
+    <dd>Deux colonnes sont corrélées quand elles montent et descendent ensemble ; la corrélation, notée de −1 à 1, mesure cette ressemblance. Dans un modèle linéaire, deux colonnes corrélées se partagent le poids, et la régularisation peut même changer un signe. <a class="xref" href="c-02-supervise.html#q-sup-coefficients">2.04 · Comment lire les coefficients d'une régression logistique, et quel piège faut-il éviter ?</a></dd>
+  </div>
+  <div id="g-courbe-d-apprentissage">
+    <dt>courbe d&#39;apprentissage</dt>
+    <dd>Le graphique qui garde le modèle fixe et fait varier le nombre d&#39;exemples appris, pour savoir si plus de données aideraient. Si les deux scores se rejoignent à un niveau trop bas, ajouter des données du même genre n&#39;aidera guère. <a class="xref" href="c-04-evaluation.html#q-eval-sous-apprentissage">4.06 · Et à quoi ressemble un modèle qui n'a pas assez appris ?</a></dd>
+  </div>
+  <div id="g-courbe-de-validation">
+    <dt>courbe de validation</dt>
+    <dd>Le graphique qui trace, pour plusieurs valeurs d&#39;un hyperparamètre comme la profondeur d&#39;un arbre, le score d&#39;apprentissage et le score de validation côte à côte. Deux scores bas signalent le sous-apprentissage ; un écart qui s&#39;ouvre, le surapprentissage. <a class="xref" href="c-04-evaluation.html#q-eval-sous-apprentissage">4.06 · Et à quoi ressemble un modèle qui n'a pas assez appris ?</a></dd>
+  </div>
+  <div id="g-courbe-precision-rappel">
+    <dt>courbe précision-rappel</dt>
+    <dd>La courbe qui trace la précision en fonction du rappel pour tous les seuils de décision. Parce qu&#39;elle compare les humains bloqués aux bots attrapés, elle renseigne mieux que la courbe ROC quand la classe positive est rare. <a class="xref" href="c-04-evaluation.html#q-eval-pr-ou-roc">4.09 · Courbe précision-rappel ou courbe ROC quand les bots sont rares ?</a></dd>
+  </div>
+  <div id="g-courbe-roc">
+    <dt>courbe ROC</dt>
+    <dd>La courbe qui trace, pour tous les seuils de décision, la part des bots attrapés contre la part des humains bloqués parmi tous les humains. Son aire, l&#39;AUC, vaut 1 pour un modèle parfait et 0,5 pour le hasard. Quand les humains dominent, elle cache combien de personnes sont bloquées. <a class="xref" href="c-04-evaluation.html#q-eval-pr-ou-roc">4.09 · Courbe précision-rappel ou courbe ROC quand les bots sont rares ?</a></dd>
+  </div>
+  <div id="g-dbscan">
+    <dt>DBSCAN</dt>
+    <dd>Un algorithme de clustering qui définit un groupe comme une zone dense : des points cœurs reliés de proche en proche, plus leurs points de bordure. Le reste est du bruit, marqué −1. On ne donne pas de nombre de groupes mais une densité, par eps et min_samples, 0.5 et 5 par défaut. <a class="xref" href="c-03-non-supervise.html#q-nsup-dbscan">3.03 · Comment fonctionne DBSCAN, et que veut dire « bruit » ?</a> <a class="xref" href="c-03-non-supervise.html#q-nsup-kmeans-ou-dbscan">3.08 · k-means ou DBSCAN : lequel choisir, et quand ?</a></dd>
+  </div>
+  <div id="g-decalage-entrainement-service">
+    <dt>décalage entraînement-service</dt>
+    <dd>Un écart entre la performance du modèle à l&#39;entraînement et en service. Sa première cause est une préparation des données différente entre les deux chemins de code ; le remède est un seul code de préparation, rangé dans le modèle par un Pipeline. <a class="xref" href="c-06-usine.html#q-usine-decalage-entrainement-service">6.02 · Qu'est-ce que le décalage entre entraînement et service ?</a></dd>
+  </div>
+  <div id="g-decile">
+    <dt>décile</dt>
+    <dd>Les neuf valeurs qui coupent une colonne en dix paquets de même effectif, 10 % des sessions chacun. Le PSI s&#39;en sert pour découper la période de référence en tranches. <a class="xref" href="c-06-usine.html#q-usine-psi">6.08 · Comment calcule-t-on un indice de stabilité de population, et que valent ses seuils ?</a></dd>
+  </div>
+  <div id="g-decoupage-stratifie">
+    <dt>découpage stratifié</dt>
+    <dd>Un découpage qui garde la même proportion de chaque classe dans chaque partie. Avec 4 % de bots, un tirage au hasard de 300 sessions contient de 6 à 17 bots selon la graine ; stratify=y dans train_test_split, ou StratifiedKFold en validation croisée, en met toujours la bonne part. <a class="xref" href="c-02-supervise.html#q-sup-stratifier">2.01 · Qu'est-ce qu'un découpage stratifié, et pourquoi en a-t-on besoin ici ?</a> <a class="xref" href="c-04-evaluation.html#q-eval-validation-croisee">4.11 · Comment fonctionne la validation croisée, et pourquoi la stratifier ?</a></dd>
+  </div>
+  <div id="g-decoupage-temporel">
+    <dt>découpage temporel</dt>
+    <dd>Couper les données dans l&#39;ordre du temps : apprendre sur le passé, juger sur la suite, comme apprendre sur la semaine 1 et juger sur la semaine 2. Le découpage au hasard mélange les jours et cache tout changement dans le temps. <a class="xref" href="c-05-donnees.html#q-data-decoupage-temps-groupe">5.08 · Quand faut-il découper par le temps ou par groupe plutôt qu'au hasard ?</a></dd>
+  </div>
+  <div id="g-derive-de-concept">
+    <dt>dérive de concept</dt>
+    <dd>Au sens de l&#39;usage courant, la dérive effective de la revue de Lu : à mesures égales, la bonne réponse a changé. Elle déplace la frontière de décision et fait baisser la performance : les 45 bots furtifs ont des mesures d&#39;humain, et aucun n&#39;est attrapé. Seules des étiquettes fraîches la révèlent. <a class="xref" href="c-06-usine.html#q-usine-derive-donnees-ou-concept">6.03 · Dérive des données ou dérive de concept : quelle différence ?</a> <a class="xref" href="c-06-usine.html#q-usine-surveiller">6.10 · Que surveilles-tu sur un modèle en production quand les vraies étiquettes arrivent en retard ?</a></dd>
+  </div>
+  <div id="g-derive-de-la-sortie-du-modele">
+    <dt>dérive de la sortie du modèle</dt>
+    <dd>Un changement dans la répartition des décisions du modèle, par exemple la part de sessions classées bot. C&#39;est un signal immédiat, disponible sans étiquette ; mais une sortie stable ne prouve rien, puisque le rappel peut tomber pendant que cette part ne bouge pas. <a class="xref" href="c-06-usine.html#q-usine-surveiller">6.10 · Que surveilles-tu sur un modèle en production quand les vraies étiquettes arrivent en retard ?</a></dd>
+  </div>
+  <div id="g-derive-des-donnees">
+    <dt>dérive des données</dt>
+    <dd>La répartition des entrées change, mais la bonne réponse pour une session donnée reste la même ; la revue de Lu la nomme dérive virtuelle. Elle n&#39;est pas toujours une panne : les humains sur écran tactile passent de 14 % à 35 % du trafic, et aucun n&#39;est bloqué. <a class="xref" href="c-06-usine.html#q-usine-derive-donnees-ou-concept">6.03 · Dérive des données ou dérive de concept : quelle différence ?</a></dd>
+  </div>
+  <div id="g-detection-de-nouveaute">
+    <dt>détection de nouveauté</dt>
+    <dd>Apprendre sur une période de référence supposée propre, puis juger si chaque observation nouvelle lui ressemble. Elle compare le trafic à la référence, pas aux classes apprises, et peut donc signaler une catégorie qu&#39;aucun classifieur n&#39;a vue. <a class="xref" href="c-03-non-supervise.html#q-nsup-anomalie">3.06 · Qu'est-ce qu'une anomalie, et pourquoi un groupe trop dense peut-il en être une ?</a> <a class="xref" href="c-03-non-supervise.html#q-nsup-categorie-nouvelle">3.07 · Pourquoi un modèle supervisé rate-t-il une catégorie qu'il n'a jamais vue ?</a></dd>
+  </div>
+  <div id="g-dette-technique">
+    <dt>dette technique</dt>
+    <dd>Le coût futur des raccourcis pris aujourd&#39;hui. Un système de machine learning a toute celle du logiciel classique, plus une dette propre au niveau du système : entrées enchevêtrées, dépendance à des données produites par d&#39;autres, influence sur ses propres données futures. <a class="xref" href="c-06-usine.html#q-usine-dette-technique">6.11 · Qu'est-ce que la dette technique propre aux systèmes de ML ?</a></dd>
+  </div>
+  <div id="g-distance-euclidienne">
+    <dt>distance euclidienne</dt>
+    <dd>La longueur de la ligne droite entre deux points. En mots : pour chaque colonne, l&#39;écart entre les deux points au carré, puis la somme de ces carrés, puis la racine carrée. Sans centrer-réduire, la colonne aux plus grands nombres l&#39;écrase. <a class="xref" href="c-03-non-supervise.html#q-nsup-echelle-distance">3.04 · Pourquoi faut-il mettre les colonnes à l'échelle avant un clustering ?</a></dd>
+  </div>
+  <div id="g-distribution">
+    <dt>distribution</dt>
+    <dd>La façon dont les valeurs d&#39;une colonne se répartissent, celle que dessine un histogramme : où elles s&#39;entassent et jusqu&#39;où elles s&#39;étalent. Deux classes se séparent si leurs distributions ne se chevauchent pas, quelles que soient leurs moyennes. <a class="xref" href="c-01-induction.html#q-ind-distribution">1.01 · Pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ?</a></dd>
+  </div>
+  <div id="g-ecart-type">
+    <dt>écart-type</dt>
+    <dd>La mesure de l&#39;étalement d&#39;une colonne. On prend l&#39;écart de chaque valeur à la moyenne, on l&#39;élève au carré, on fait la moyenne de ces carrés, puis on prend la racine carrée pour revenir à l&#39;unité de départ. Un métronome a un écart-type nul. <a class="xref" href="c-01-induction.html#q-ind-distribution">1.01 · Pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ?</a> <a class="xref" href="c-03-non-supervise.html#q-nsup-echelle-distance">3.04 · Pourquoi faut-il mettre les colonnes à l'échelle avant un clustering ?</a></dd>
+  </div>
+  <div id="g-empreinte">
+    <dt>empreinte</dt>
+    <dd>Un condensé calculé sur le contenu d&#39;un fichier, par exemple sha256 : le même contenu donne la même empreinte. On la note à l&#39;écriture d&#39;un artefact et on la vérifie avant de le charger ; une image Docker désignée par son empreinte, son digest, ne bouge jamais. <a class="xref" href="c-06-usine.html#q-usine-serialisation">6.06 · Que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ?</a> <a class="xref" href="c-06-usine.html#q-usine-reproductibilite">6.05 · Que faut-il figer pour pouvoir refaire un entraînement à l'identique ?</a></dd>
+  </div>
+  <div id="g-encodage-one-hot">
+    <dt>encodage one-hot</dt>
+    <dd>Donner une colonne de catégories, comme le pays, à un modèle en créant une colonne par catégorie, à 1 pour celle-ci et 0 ailleurs, au lieu d&#39;un entier qui inventerait un ordre. Par défaut, handle_unknown vaut &#39;error&#39; : une catégorie inconnue lève une erreur. <a class="xref" href="c-05-donnees.html#q-data-categorielles">5.07 · Comment donne-t-on une colonne comme le pays à un modèle ?</a></dd>
+  </div>
+  <div id="g-etiquette-label">
+    <dt>étiquette (label)</dt>
+    <dd>La colonne à prédire, la réponse connue pour les exemples passés : ici est_bot, posée par la modération. Les étiquettes forment le vecteur y. Elles peuvent être fausses : sur Bot Hunter, la modération se trompe sur onze sessions par semaine. <a class="xref" href="c-01-induction.html#q-ind-vocabulaire">1.04 · Qu'appelle-t-on exemple, feature et étiquette ?</a> <a class="xref" href="c-01-induction.html#q-ind-donnees-verite">1.09 · En quoi les données sont-elles la source de vérité, et quand mentent-elles ?</a></dd>
+  </div>
+  <div id="g-exactitude">
+    <dt>exactitude</dt>
+    <dd>La part de bonnes réponses, chaque session comptant autant ; accuracy en anglais. Avec 4 % de bots, répondre « humain » partout donne déjà 96 % sans attraper un seul bot : elle ne se lit qu&#39;à côté du score du modèle naïf. <a class="xref" href="c-04-evaluation.html#q-eval-accuracy-ment">4.01 · Pourquoi 99 % d'accuracy peut-il être un échec ?</a> <a class="xref" href="c-04-evaluation.html#q-eval-matrice-confusion">4.02 · Que contient une matrice de confusion, et comment la lit-on ?</a></dd>
+  </div>
+  <div id="g-explication-globale">
+    <dt>explication globale</dt>
+    <dd>La réponse à « quelles colonnes comptent pour ce modèle, en général ? » : les coefficients d&#39;une régression logistique, l&#39;importance des variables d&#39;une forêt. <a class="xref" href="c-02-supervise.html#q-sup-interpretabilite">2.09 · Performance ou interprétabilité : comment trancher ?</a></dd>
+  </div>
+  <div id="g-explication-locale">
+    <dt>explication locale</dt>
+    <dd>La réponse à « pourquoi cette session-là ? ». La régression logistique la donne exactement, par le détail de son score ; pour une forêt, il faut une méthode fabriquée après coup, comme les valeurs de Shapley ou LIME, qui n&#39;est pas la raison du modèle. <a class="xref" href="c-02-supervise.html#q-sup-interpretabilite">2.09 · Performance ou interprétabilité : comment trancher ?</a> <a class="xref" href="c-02-supervise.html#q-sup-explication-locale">2.11 · Comment expliquer une décision individuelle d'un modèle complexe ?</a></dd>
+  </div>
+  <div id="g-f-beta">
+    <dt>F-bêta</dt>
+    <dd>Une variante du F1 qui donne bêta fois plus de poids au rappel qu&#39;à la précision. Le F2 favorise donc le rappel, quand un bot raté coûte plus qu&#39;un humain bloqué. <a class="xref" href="c-04-evaluation.html#q-eval-f1">4.03 · Pourquoi le F1 est-il une moyenne harmonique et pas une moyenne simple ?</a></dd>
+  </div>
+  <div id="g-f1">
+    <dt>F1</dt>
+    <dd>Deux fois le produit de la précision et du rappel, divisé par leur somme : leur moyenne harmonique, un nombre de 0 à 1. Il reste proche de la plus petite des deux, si bien qu&#39;un modèle ne peut pas acheter un bon F1 en sacrifiant l&#39;une. <a class="xref" href="c-04-evaluation.html#q-eval-f1">4.03 · Pourquoi le F1 est-il une moyenne harmonique et pas une moyenne simple ?</a></dd>
+  </div>
+  <div id="g-fastapi">
+    <dt>FastAPI</dt>
+    <dd>Une bibliothèque Python pour écrire un service HTTP. Le service du site charge l&#39;artefact une fois au démarrage, et FastAPI vérifie chaque requête contre un schéma d&#39;entrée : un champ manquant ou hors bornes reçoit une réponse 422. <a class="xref" href="c-06-usine.html#q-usine-api">6.01 · Comment sert-on un modèle derrière une API ?</a></dd>
+  </div>
+  <div id="g-faux-negatif">
+    <dt>faux négatif</dt>
+    <dd>Un bot que le modèle classe humain : un bot raté. Case de la matrice de confusion. <a class="xref" href="c-04-evaluation.html#q-eval-matrice-confusion">4.02 · Que contient une matrice de confusion, et comment la lit-on ?</a></dd>
+  </div>
+  <div id="g-faux-positif">
+    <dt>faux positif</dt>
+    <dd>Un humain que le modèle classe bot : un humain bloqué. Case de la matrice de confusion. <a class="xref" href="c-04-evaluation.html#q-eval-matrice-confusion">4.02 · Que contient une matrice de confusion, et comment la lit-on ?</a></dd>
+  </div>
+  <div id="g-feature">
+    <dt>feature</dt>
+    <dd>Une colonne qui décrit l&#39;exemple et que le modèle a le droit de regarder, comme la vitesse de clic ; on dit aussi variable. Dans scikit-learn, les features forment la matrice X, une ligne par exemple et une colonne par feature. <a class="xref" href="c-01-induction.html#q-ind-vocabulaire">1.04 · Qu'appelle-t-on exemple, feature et étiquette ?</a> <a class="xref" href="c-02-supervise.html#q-sup-importance">2.08 · Comment savoir quelles features comptent pour une forêt ?</a></dd>
+  </div>
+  <div id="g-feature-engineering">
+    <dt>feature engineering</dt>
+    <dd>Construire une colonne qui traduit une hypothèse sur ce qui distingue les cas, comme la régularité : l&#39;écart-type des intervalles divisé par leur moyenne. Une colonne construite se mesure sur des données qui ressemblent à la production, et se retire si elle n&#39;apporte rien. <a class="xref" href="c-05-donnees.html#q-data-feature-engineering">5.09 · Qu'est-ce qu'une bonne feature construite ?</a></dd>
+  </div>
+  <div id="g-feuille">
+    <dt>feuille</dt>
+    <dd>Le bout d&#39;une branche d&#39;un arbre de décision. Elle répond la classe majoritaire de ses sessions d&#39;apprentissage, et sa probabilité est la part de bots parmi elles. min_samples_leaf impose un nombre minimal de sessions par feuille, 1 par défaut. <a class="xref" href="c-02-supervise.html#q-sup-arbre">2.03 · Comment un arbre de décision choisit-il ses questions ?</a> <a class="xref" href="c-04-evaluation.html#q-eval-regularisation">4.10 · Que veut dire régulariser un modèle, pour un arbre et pour une régression logistique ?</a></dd>
+  </div>
+  <div id="g-foret-aleatoire">
+    <dt>forêt aléatoire</dt>
+    <dd>Un ensemble d&#39;arbres de décision volontairement différents : chacun apprend sur un tirage avec remise des sessions et ne regarde à chaque nœud qu&#39;une partie des colonnes tirée au hasard. La forêt fait la moyenne de leurs probabilités. scikit-learn en construit 100 par défaut. <a class="xref" href="c-02-supervise.html#q-sup-foret">2.05 · Pourquoi une forêt aléatoire fait-elle mieux qu'un arbre seul ?</a></dd>
+  </div>
+  <div id="g-frontiere-de-decision">
+    <dt>frontière de décision</dt>
+    <dd>La ligne où le modèle change d&#39;avis, entre la zone où il répond « bot » et celle où il répond « humain ». La forme vient du modèle, droite pour la logistique, rectangles pour un arbre ; le tracé vient des données. Trop découpée, elle signale l&#39;apprentissage du bruit. <a class="xref" href="c-02-supervise.html#q-sup-frontiere">2.06 · Qu'est-ce qu'une frontière de décision, et que dit sa forme ?</a></dd>
+  </div>
+  <div id="g-fuite-de-cible">
+    <dt>fuite de cible</dt>
+    <dd>La forme de fuite où une colonne découle de l&#39;étiquette ou de la façon dont elle a été posée : sur Bot Hunter, le numéro de session, renuméroté par l&#39;outil de modération après qu&#39;elle a tranché. <a class="xref" href="c-05-donnees.html#q-data-fuite">5.01 · Qu'est-ce qu'une fuite de données ?</a> <a class="xref" href="c-05-donnees.html#q-data-identifiant">5.04 · Pourquoi un identifiant ne doit-il presque jamais être une feature ?</a></dd>
+  </div>
+  <div id="g-fuite-de-donnees">
+    <dt>fuite de données</dt>
+    <dd>Une information que le modèle utilise pendant l&#39;apprentissage alors qu&#39;il ne l&#39;aura pas au moment de prédire, ou pas avec le même sens. Elle donne un score trop beau en validation, puis un modèle mauvais en production. Deux formes : la fuite de cible et la contamination. <a class="xref" href="c-05-donnees.html#q-data-fuite">5.01 · Qu'est-ce qu'une fuite de données ?</a> <a class="xref" href="c-05-donnees.html#q-data-trop-beau">5.06 · Ton modèle fait 100 % : que vérifies-tu en premier ?</a></dd>
+  </div>
+  <div id="g-generaliser">
+    <dt>généraliser</dt>
+    <dd>Réussir sur des exemples que le modèle n&#39;a pas vus pendant l&#39;apprentissage. Le score sur les exemples d&#39;entraînement ne le prouve pas, puisqu&#39;un modèle assez souple peut les apprendre par cœur ; on le mesure sur un jeu de test, en se méfiant quand le monde change. <a class="xref" href="c-01-induction.html#q-ind-generaliser">1.06 · Que veut dire généraliser, et pourquoi le score sur les données d'entraînement ne prouve rien ?</a></dd>
+  </div>
+  <div id="g-graine">
+    <dt>graine</dt>
+    <dd>Le nombre qui fixe les tirages au hasard d&#39;un programme, passé dans scikit-learn par random_state. Même graine, même tirage : deux entraînements de la même forêt avec random_state=0 donnent le même fichier, sans graine deux fichiers différents. <a class="xref" href="c-06-usine.html#q-usine-reproductibilite">6.05 · Que faut-il figer pour pouvoir refaire un entraînement à l'identique ?</a> <a class="xref" href="c-02-supervise.html#q-sup-train-test">2.02 · Pourquoi découpe-t-on les données en entraînement et test ?</a></dd>
+  </div>
+  <div id="g-hdbscan">
+    <dt>HDBSCAN</dt>
+    <dd>Une variante de DBSCAN, présente dans scikit-learn, qui explore toutes les densités à la fois et garde les groupes les plus stables. Son réglage principal est min_cluster_size, la taille minimale d&#39;un groupe, 5 par défaut. Elle s&#39;adapte quand les groupes n&#39;ont pas la même densité. <a class="xref" href="c-03-non-supervise.html#q-nsup-kmeans-ou-dbscan">3.08 · k-means ou DBSCAN : lequel choisir, et quand ?</a></dd>
+  </div>
+  <div id="g-heuristique">
+    <dt>heuristique</dt>
+    <dd>Au sens du glossaire de Google, une solution simple et rapide à mettre en place, écrite à la main : un seuil, une liste, un tri. Elle suffit pour lancer un produit, puis devient le point de comparaison que le modèle doit battre. <a class="xref" href="c-01-induction.html#q-ind-quand-pas-ml">1.02 · Quand ne faut-il pas utiliser le machine learning ?</a></dd>
+  </div>
+  <div id="g-histogramme">
+    <dt>histogramme</dt>
+    <dd>Le graphique qui range les valeurs d&#39;une colonne par tranches et dessine pour chaque tranche une barre aussi haute que le nombre de valeurs qui y tombent. Il montre d&#39;un coup d&#39;œil la distribution. <a class="xref" href="c-01-induction.html#q-ind-distribution">1.01 · Pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ?</a></dd>
+  </div>
+  <div id="g-hyperparametre">
+    <dt>hyperparamètre</dt>
+    <dd>Un réglage du modèle fixé avant l&#39;entraînement, comme la profondeur maximale d&#39;un arbre ou C pour la régression logistique, par opposition à ce que le modèle apprend lui-même. Il se choisit en validation croisée, jamais sur le jeu de test. <a class="xref" href="c-04-evaluation.html#q-eval-sous-apprentissage">4.06 · Et à quoi ressemble un modèle qui n'a pas assez appris ?</a> <a class="xref" href="c-04-evaluation.html#q-eval-jeu-test">4.08 · Pourquoi garder un jeu de test qu'on ne regarde qu'une seule fois ?</a></dd>
+  </div>
+  <div id="g-importance-par-impurete">
+    <dt>importance par impureté</dt>
+    <dd>Pour chaque colonne d&#39;une forêt, combien ses coupures ont purifié les nœuds des arbres. Calculée sur l&#39;apprentissage, elle favorise les colonnes qui prennent beaucoup de valeurs : sur Bot Hunter, une colonne de bruit pur y reçoit 0,024. <a class="xref" href="c-02-supervise.html#q-sup-importance">2.08 · Comment savoir quelles features comptent pour une forêt ?</a></dd>
+  </div>
+  <div id="g-importance-par-permutation">
+    <dt>importance par permutation</dt>
+    <dd>On mélange une colonne dans le jeu de test et on mesure la perte de score : si le modèle s&#39;effondre, la colonne comptait. Mesurée sur des sessions que le modèle n&#39;a pas vues, elle donne 0,000 à une colonne de bruit pur. <a class="xref" href="c-02-supervise.html#q-sup-importance">2.08 · Comment savoir quelles features comptent pour une forêt ?</a> <a class="xref" href="c-05-donnees.html#q-data-trop-beau">5.06 · Ton modèle fait 100 % : que vérifies-tu en premier ?</a></dd>
+  </div>
+  <div id="g-impurete-de-gini">
+    <dt>impureté de Gini</dt>
+    <dd>La mesure du mélange d&#39;un groupe qu&#39;un arbre de décision de scikit-learn utilise par défaut : la probabilité que deux sessions tirées au hasard dans le groupe n&#39;aient pas la même étiquette. Chaque coupure cherche à la faire baisser. <a class="xref" href="c-02-supervise.html#q-sup-arbre">2.03 · Comment un arbre de décision choisit-il ses questions ?</a></dd>
+  </div>
+  <div id="g-induction">
+    <dt>induction</dt>
+    <dd>La démarche qui tire une règle des exemples, celle du machine learning, par opposition à la règle déduite que le développeur fige dans le code. Elle n&#39;est pas une garantie : une règle induite ne vaut que ce que valent les exemples. <a class="xref" href="c-01-induction.html#q-ind-regles-ou-modele">1.03 · Quelle différence entre écrire des règles et entraîner un modèle ?</a></dd>
+  </div>
+  <div id="g-inertie">
+    <dt>inertie</dt>
+    <dd>La somme, sur tous les points, de la distance au carré entre le point et le centre de son groupe. k-means la fait baisser à chaque tour. Elle baisse toujours quand le nombre de groupes monte, donc on ne choisit pas ce nombre en la minimisant. <a class="xref" href="c-03-non-supervise.html#q-nsup-kmeans">3.05 · Comment fonctionne k-means ?</a> <a class="xref" href="c-03-non-supervise.html#q-nsup-choisir-k">3.02 · Comment choisit-on le nombre de groupes de k-means ?</a></dd>
+  </div>
+  <div id="g-interpretabilite">
+    <dt>interprétabilité</dt>
+    <dd>La capacité d&#39;un humain à comprendre pourquoi un modèle décide ce qu&#39;il décide. Elle a deux étages : l&#39;explication globale, quelles colonnes comptent en général, et l&#39;explication locale, pourquoi cette session-là. <a class="xref" href="c-02-supervise.html#q-sup-interpretabilite">2.09 · Performance ou interprétabilité : comment trancher ?</a></dd>
+  </div>
+  <div id="g-jeu-d-apprentissage">
+    <dt>jeu d&#39;apprentissage</dt>
+    <dd>La partie des données qui sert à entraîner le modèle, par exemple 70 % des sessions. Tout ce qui apprend quelque chose des données, modèle, scaler ou encodeur, ne doit voir qu&#39;elle. <a class="xref" href="c-02-supervise.html#q-sup-train-test">2.02 · Pourquoi découpe-t-on les données en entraînement et test ?</a> <a class="xref" href="c-05-donnees.html#q-data-pipeline">5.10 · Pourquoi ajuster le prétraitement sur l'entraînement seulement, et comment le garantir ?</a></dd>
+  </div>
+  <div id="g-jeu-de-test">
+    <dt>jeu de test</dt>
+    <dd>La partie des données mise de côté, que le modèle ne voit ni pendant l&#39;apprentissage ni pendant le réglage. On la regarde une fois, à la fin, pour mesurer sans choisir : tout score qui a servi à choisir devient optimiste. <a class="xref" href="c-02-supervise.html#q-sup-train-test">2.02 · Pourquoi découpe-t-on les données en entraînement et test ?</a> <a class="xref" href="c-04-evaluation.html#q-eval-jeu-test">4.08 · Pourquoi garder un jeu de test qu'on ne regarde qu'une seule fois ?</a></dd>
+  </div>
+  <div id="g-k-means">
+    <dt>k-means</dt>
+    <dd>Un algorithme de clustering qui place k centres, puis répète deux gestes : chaque point rejoint le centre le plus proche, chaque centre va à la moyenne de ses membres. Chaque tour fait baisser l&#39;inertie ; il s&#39;arrête au plus tard après 300 tours par défaut. Il suppose des groupes ronds. <a class="xref" href="c-03-non-supervise.html#q-nsup-kmeans">3.05 · Comment fonctionne k-means ?</a> <a class="xref" href="c-03-non-supervise.html#q-nsup-kmeans-ou-dbscan">3.08 · k-means ou DBSCAN : lequel choisir, et quand ?</a></dd>
+  </div>
+  <div id="g-k-plus-proches-voisins">
+    <dt>k plus proches voisins</dt>
+    <dd>Un classifieur qui, pour classer une session, cherche les sessions d&#39;apprentissage les plus proches, par exemple cinq, et les fait voter. Il ne calcule presque rien pendant fit : il garde toute la table. Comme il mesure des distances, l&#39;échelle des colonnes le change beaucoup. <a class="xref" href="c-01-induction.html#q-ind-modele-objet">1.10 · Concrètement, que contient un modèle une fois entraîné ?</a> <a class="xref" href="c-05-donnees.html#q-data-echelle">5.03 · Pourquoi l'échelle des colonnes change-t-elle le résultat d'une régression logistique ?</a></dd>
+  </div>
+  <div id="g-labellisation-assistee">
+    <dt>labellisation assistée</dt>
+    <dd>La boucle qui transforme un groupe trouvé par clustering en exemples : un humain examine un échantillon du groupe, ou tout le groupe s&#39;il est petit, on étiquette ce qui est confirmé, on réentraîne, et on mesure le gain sur des sessions mises de côté avant l&#39;étiquetage. <a class="xref" href="c-03-non-supervise.html#q-nsup-labellisation">3.09 · Comment transformer un cluster suspect en étiquettes sans se tromper ?</a></dd>
+  </div>
+  <div id="g-lime">
+    <dt>LIME</dt>
+    <dd>Une méthode d&#39;explication locale : elle fabrique des variantes d&#39;une session, demande au modèle sa réponse pour chacune, et ajuste autour d&#39;elle un modèle simple, par exemple linéaire, qui l&#39;imite dans ce voisinage. Sa fidélité est locale, pas globale. <a class="xref" href="c-02-supervise.html#q-sup-explication-locale">2.11 · Comment expliquer une décision individuelle d'un modèle complexe ?</a></dd>
+  </div>
+  <div id="g-logarithme">
+    <dt>logarithme</dt>
+    <dd>Une fonction croissante mais non linéaire : elle garde l&#39;ordre des valeurs et resserre les grandes. Le PSI emploie le logarithme naturel, ln, qui vaut 0 pour un rapport de 1 et grandit en valeur absolue quand le rapport s&#39;en écarte. <a class="xref" href="c-05-donnees.html#q-data-arbres-echelle">5.02 · Pourquoi les arbres et les forêts n'ont-ils pas besoin de mise à l'échelle ?</a> <a class="xref" href="c-06-usine.html#q-usine-psi">6.08 · Comment calcule-t-on un indice de stabilité de population, et que valent ses seuils ?</a></dd>
+  </div>
+  <div id="g-machine-learning">
+    <dt>machine learning</dt>
+    <dd>Écrire un programme qui tire une règle d&#39;exemples étiquetés au lieu de l&#39;écrire soi-même. Le développeur fournit la forme de la règle et une façon de compter ses erreurs ; la valeur des paramètres vient des données, et se recalcule quand les exemples changent. <a class="xref" href="c-01-induction.html#q-ind-regles-ou-modele">1.03 · Quelle différence entre écrire des règles et entraîner un modèle ?</a> <a class="xref" href="c-01-induction.html#q-ind-quand-pas-ml">1.02 · Quand ne faut-il pas utiliser le machine learning ?</a></dd>
+  </div>
+  <div id="g-matrice-de-confusion">
+    <dt>matrice de confusion</dt>
+    <dd>Le tableau de quatre cases qui croise la vérité et la prédiction : vrais positifs, faux négatifs, faux positifs, vrais négatifs. confusion_matrix met la vérité en lignes et la prédiction en colonnes, dans l&#39;ordre 0 puis 1. Exactitude, précision, rappel et F1 en dérivent. <a class="xref" href="c-04-evaluation.html#q-eval-matrice-confusion">4.02 · Que contient une matrice de confusion, et comment la lit-on ?</a></dd>
+  </div>
+  <div id="g-mediane">
+    <dt>médiane</dt>
+    <dd>La valeur du milieu une fois la liste triée : autant de valeurs au-dessous qu&#39;au-dessus. Contrairement à la moyenne, une valeur extrême ne la déplace pas, ce qui en fait un résumé robuste. <a class="xref" href="c-01-induction.html#q-ind-distribution">1.01 · Pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ?</a></dd>
+  </div>
+  <div id="g-methode-du-coude">
+    <dt>méthode du coude</dt>
+    <dd>Choisir le nombre de groupes de k-means là où l&#39;inertie cesse de baisser fort quand on en ajoute. C&#39;est une aide, pas un verdict : sur Bot Hunter, le coude tombe vers 4 ou 5 groupes, qui noient les 45 bots furtifs. Le besoin métier tranche. <a class="xref" href="c-03-non-supervise.html#q-nsup-choisir-k">3.02 · Comment choisit-on le nombre de groupes de k-means ?</a></dd>
+  </div>
+  <div id="g-methode-k-means">
+    <dt>méthode k-means++</dt>
+    <dd>La méthode par défaut de scikit-learn pour placer les centres de départ de k-means loin les uns des autres. Dans la version 1.9.1, n_init vaut &#39;auto&#39;, soit un seul départ avec cette méthode ; les scripts du site en demandent dix et gardent l&#39;inertie la plus basse. <a class="xref" href="c-03-non-supervise.html#q-nsup-kmeans">3.05 · Comment fonctionne k-means ?</a></dd>
+  </div>
+  <div id="g-ml-test-score">
+    <dt>ML Test Score</dt>
+    <dd>La grille de Breck et ses coauteurs, publiée par Google en 2017 : 28 tests, sept dans chacune de quatre familles, données, modèle, infrastructure et surveillance. Un demi-point par test fait à la main, un point s&#39;il est automatisé ; le score final est le minimum des quatre familles. <a class="xref" href="c-06-usine.html#q-usine-pret-pour-la-prod">6.12 · Comment juges-tu qu'un système de ML est prêt pour la production ?</a> <a class="xref" href="c-05-donnees.html#q-data-test-de-fuite">5.11 · Comment automatiser la détection de fuites et de dérive de schéma avant chaque entraînement ?</a></dd>
+  </div>
+  <div id="g-modele-naif">
+    <dt>modèle naïf</dt>
+    <dd>Le modèle de référence qui ne regarde rien et répond toujours la classe la plus fréquente, ici « humain ». Tout score se compare au sien : un arbre à 94,1 % d&#39;exactitude là où le modèle naïf fait 94,0 % n&#39;a rien gagné. <a class="xref" href="c-04-evaluation.html#q-eval-accuracy-ment">4.01 · Pourquoi 99 % d'accuracy peut-il être un échec ?</a></dd>
+  </div>
+  <div id="g-moyenne">
+    <dt>moyenne</dt>
+    <dd>La somme des valeurs divisée par leur nombre. Elle dit autour de quelle valeur une colonne se situe, mais pas comment ses valeurs se répartissent, et une seule valeur extrême suffit à la tirer vers elle. <a class="xref" href="c-01-induction.html#q-ind-distribution">1.01 · Pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ?</a></dd>
+  </div>
+  <div id="g-moyenne-harmonique">
+    <dt>moyenne harmonique</dt>
+    <dd>Pour deux nombres, deux fois leur produit divisé par leur somme. Contrairement à la moyenne simple, elle reste proche du plus petit des deux : c&#39;est la formule du F1. <a class="xref" href="c-04-evaluation.html#q-eval-f1">4.03 · Pourquoi le F1 est-il une moyenne harmonique et pas une moyenne simple ?</a></dd>
+  </div>
+  <div id="g-no-free-lunch">
+    <dt>No Free Lunch</dt>
+    <dd>Le théorème de David Wolpert, 1996 : en moyenne sur tous les problèmes possibles, également probables, aucun algorithme ne fait mieux qu&#39;un autre sur les cas absents de ses exemples. L&#39;avantage d&#39;un algorithme vient d&#39;une hypothèse qui convient au problème ; on compare donc sur ses propres données. <a class="xref" href="c-02-supervise.html#q-sup-no-free-lunch">2.10 · Que dit le théorème No Free Lunch, et que ne dit-il pas ?</a></dd>
+  </div>
+  <div id="g-noeud">
+    <dt>nœud</dt>
+    <dd>Dans un arbre de décision, un point où l&#39;arbre pose une question de la forme « cette colonne dépasse-t-elle ce seuil ? » et sépare les sessions en deux groupes. <a class="xref" href="c-02-supervise.html#q-sup-arbre">2.03 · Comment un arbre de décision choisit-il ses questions ?</a></dd>
+  </div>
+  <div id="g-onnx">
+    <dt>ONNX</dt>
+    <dd>Open Neural Network Exchange, un format neutre qui décrit le calcul d&#39;un modèle et se sert sans Python. C&#39;est l&#39;option la plus sûre selon scikit-learn, mais tous les modèles ne sont pas pris en charge, l&#39;objet Python d&#39;origine ne se reconstruit plus, et on le sert dans un environnement isolé. <a class="xref" href="c-06-usine.html#q-usine-serialisation">6.06 · Que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ?</a></dd>
+  </div>
+  <div id="g-pickle">
+    <dt>pickle</dt>
+    <dd>Le format de sérialisation de Python, sur lequel s&#39;appuie joblib. Un fichier pickle peut demander d&#39;appeler n&#39;importe quelle fonction : le charger revient à exécuter un programme. On ne charge que ses propres fichiers, vérifiés par empreinte. <a class="xref" href="c-06-usine.html#q-usine-serialisation">6.06 · Que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ?</a></dd>
+  </div>
+  <div id="g-pipeline">
+    <dt>Pipeline</dt>
+    <dd>L&#39;objet de scikit-learn qui enchaîne préparation et modèle en un seul objet. Chaque appel à fit ajuste toute la chaîne sur les seules données d&#39;apprentissage ; rangé dans l&#39;artefact, il donne la même préparation à l&#39;entraînement et en service. <a class="xref" href="c-05-donnees.html#q-data-pipeline">5.10 · Pourquoi ajuster le prétraitement sur l'entraînement seulement, et comment le garantir ?</a> <a class="xref" href="c-06-usine.html#q-usine-decalage-entrainement-service">6.02 · Qu'est-ce que le décalage entre entraînement et service ?</a></dd>
+  </div>
+  <div id="g-pli">
+    <dt>pli</dt>
+    <dd>Une des k parts égales du jeu d&#39;apprentissage en validation croisée. Chaque pli sert une fois à juger un modèle appris sur tous les autres. <a class="xref" href="c-04-evaluation.html#q-eval-validation-croisee">4.11 · Comment fonctionne la validation croisée, et pourquoi la stratifier ?</a></dd>
+  </div>
+  <div id="g-point-coeur">
+    <dt>point cœur</dt>
+    <dd>Pour DBSCAN, un point qui a au moins min_samples points, lui compris, à moins de eps. Des points cœurs proches les uns des autres, de proche en proche, forment un groupe de n&#39;importe quelle forme. <a class="xref" href="c-03-non-supervise.html#q-nsup-dbscan">3.03 · Comment fonctionne DBSCAN, et que veut dire « bruit » ?</a></dd>
+  </div>
+  <div id="g-point-de-bordure">
+    <dt>point de bordure</dt>
+    <dd>Pour DBSCAN, un point qui n&#39;est pas un point cœur mais se trouve à moins de eps d&#39;un point cœur : il rejoint le groupe de ce cœur. <a class="xref" href="c-03-non-supervise.html#q-nsup-dbscan">3.03 · Comment fonctionne DBSCAN, et que veut dire « bruit » ?</a></dd>
+  </div>
+  <div id="g-precision">
+    <dt>précision</dt>
+    <dd>La réponse à « quand je bloque, ai-je raison ? » : les bots attrapés divisés par toutes les sessions bloquées, soit les vrais positifs divisés par la somme des vrais et des faux positifs. Baisser le seuil de décision la fait chuter. <a class="xref" href="c-04-evaluation.html#q-eval-precision-rappel">4.04 · Précision et rappel : quelle différence, et laquelle compte pour Bot Hunter ?</a></dd>
+  </div>
+  <div id="g-precision-moyenne">
+    <dt>précision moyenne</dt>
+    <dd>Le résumé en un nombre de la courbe précision-rappel : une moyenne des précisions pondérée par les gains de rappel d&#39;un seuil au suivant. Pour un modèle qui tire au hasard, elle vaut la part de positifs, et non 0,5. <a class="xref" href="c-04-evaluation.html#q-eval-pr-ou-roc">4.09 · Courbe précision-rappel ou courbe ROC quand les bots sont rares ?</a></dd>
+  </div>
+  <div id="g-probabilite">
+    <dt>probabilité</dt>
+    <dd>Un nombre de 0 à 1 qui dit à quel point une réponse est attendue. Un classifieur en rend une par session, la probabilité d&#39;être un bot ; pour un arbre, c&#39;est la part de bots parmi les sessions d&#39;apprentissage de la feuille. <a class="xref" href="c-04-evaluation.html#q-eval-seuil">4.05 · Pourquoi et comment régler le seuil de décision d'un classifieur ?</a> <a class="xref" href="c-02-supervise.html#q-sup-logistique">2.07 · Comment une régression logistique prend-elle sa décision ?</a></dd>
+  </div>
+  <div id="g-promotion">
+    <dt>promotion</dt>
+    <dd>Le remplacement du modèle en service par un nouveau, décidé par une règle écrite avant la comparaison. Une règle qui refuse le candidat ne se réécrit pas après coup : on signe une dérogation. <a class="xref" href="c-06-usine.html#q-usine-reentrainer">6.09 · Quand et comment réentraîner un modèle, et comment revenir en arrière ?</a></dd>
+  </div>
+  <div id="g-psi">
+    <dt>PSI</dt>
+    <dd>Un indice qui compare la répartition d&#39;une colonne entre une période de référence et la période actuelle. On coupe la référence en dix tranches de même effectif ; chaque tranche apporte la différence de ses parts multipliée par le logarithme de leur rapport, et le PSI est la somme : 0 si rien n&#39;a bougé. <a class="xref" href="c-06-usine.html#q-usine-psi">6.08 · Comment calcule-t-on un indice de stabilité de population, et que valent ses seuils ?</a></dd>
+  </div>
+  <div id="g-rappel">
+    <dt>rappel</dt>
+    <dd>La réponse à « parmi les bots, combien en ai-je attrapé ? » : les bots attrapés divisés par tous les bots, soit les vrais positifs divisés par la somme des vrais positifs et des faux négatifs. Baisser le seuil de décision le fait monter. <a class="xref" href="c-04-evaluation.html#q-eval-precision-rappel">4.04 · Précision et rappel : quelle différence, et laquelle compte pour Bot Hunter ?</a></dd>
+  </div>
+  <div id="g-reechantillonnage">
+    <dt>rééchantillonnage</dt>
+    <dd>Recopier des exemples de la classe rare ou retirer des exemples de l&#39;autre, dans le jeu d&#39;apprentissage seulement. C&#39;est un des trois leviers contre le déséquilibre, avec la pondération par class_weight et le déplacement du seuil de décision ; on les compare en validation croisée. <a class="xref" href="c-04-evaluation.html#q-eval-reequilibrer">4.12 · Classes déséquilibrées : faut-il pondérer, rééchantillonner ou déplacer le seuil ?</a></dd>
+  </div>
+  <div id="g-reentrainement">
+    <dt>réentraînement</dt>
+    <dd>Refaire le modèle sur une fenêtre de données récentes et étiquetées, sur un déclencheur : une alerte ou un calendrier fixe. Le candidat se compare au modèle en place sur des jours qu&#39;aucun des deux n&#39;a vus. <a class="xref" href="c-06-usine.html#q-usine-reentrainer">6.09 · Quand et comment réentraîner un modèle, et comment revenir en arrière ?</a></dd>
+  </div>
+  <div id="g-regression-logistique">
+    <dt>régression logistique</dt>
+    <dd>Un classifieur qui calcule un score, somme pondérée des colonnes plus un point de départ, puis le passe dans la sigmoïde pour obtenir la probabilité d&#39;être un bot. Au-dessus de 0,5, donc pour un score positif, il répond « bot ». Sa frontière est une droite. <a class="xref" href="c-02-supervise.html#q-sup-logistique">2.07 · Comment une régression logistique prend-elle sa décision ?</a></dd>
+  </div>
+  <div id="g-regularisation">
+    <dt>régularisation</dt>
+    <dd>Contraindre un modèle pour qu&#39;il ne puisse pas recopier ses exemples. Pour un arbre : max_depth et min_samples_leaf, sans contrainte par défaut. Pour la régression logistique : C, l&#39;inverse de la force de régularisation, 1.0 par défaut ; un petit C contraint fort. Le dosage se choisit en validation croisée. <a class="xref" href="c-04-evaluation.html#q-eval-regularisation">4.10 · Que veut dire régulariser un modèle, pour un arbre et pour une régression logistique ?</a></dd>
+  </div>
+  <div id="g-reproductibilite">
+    <dt>reproductibilité</dt>
+    <dd>La capacité de refaire le même modèle et de le faire tourner à l&#39;identique ailleurs. Un modèle résulte de quatre ingrédients : le code d&#39;entraînement, les données, les versions exactes de chaque bibliothèque et la graine. Si l&#39;un change, on obtient un autre modèle. <a class="xref" href="c-06-usine.html#q-usine-reproductibilite">6.05 · Que faut-il figer pour pouvoir refaire un entraînement à l'identique ?</a></dd>
+  </div>
+  <div id="g-retour-arriere">
+    <dt>retour arrière</dt>
+    <dd>Remettre l&#39;ancien modèle en service si le nouveau déçoit. Il suppose d&#39;avoir gardé l&#39;ancien artefact, sa fiche de versions et son image. <a class="xref" href="c-06-usine.html#q-usine-reentrainer">6.09 · Quand et comment réentraîner un modèle, et comment revenir en arrière ?</a> <a class="xref" href="c-06-usine.html#q-usine-pret-pour-la-prod">6.12 · Comment juges-tu qu'un système de ML est prêt pour la production ?</a></dd>
+  </div>
+  <div id="g-scaler">
+    <dt>scaler</dt>
+    <dd>Une étape de préparation qui met les colonnes à l&#39;échelle, comme StandardScaler ou MinMaxScaler. Il apprend des statistiques, moyenne et écart-type ou minimum et maximum : il ne doit donc s&#39;ajuster que sur le jeu d&#39;apprentissage, ce que garantit un Pipeline. <a class="xref" href="c-05-donnees.html#q-data-pipeline">5.10 · Pourquoi ajuster le prétraitement sur l'entraînement seulement, et comment le garantir ?</a> <a class="xref" href="c-05-donnees.html#q-data-standard-ou-minmax">5.05 · StandardScaler ou MinMaxScaler : lequel, et quand ?</a></dd>
+  </div>
+  <div id="g-schema-d-entree">
+    <dt>schéma d&#39;entrée</dt>
+    <dd>La description de ce qu&#39;une requête doit contenir, champs, types et bornes, contre laquelle le service vérifie chaque requête. Il protège la porte, pas la préparation derrière elle : des colonnes dans le désordre passent sans erreur. <a class="xref" href="c-06-usine.html#q-usine-api">6.01 · Comment sert-on un modèle derrière une API ?</a> <a class="xref" href="c-06-usine.html#q-usine-decalage-entrainement-service">6.02 · Qu'est-ce que le décalage entre entraînement et service ?</a></dd>
+  </div>
+  <div id="g-selection-de-variables">
+    <dt>sélection de variables</dt>
+    <dd>Une étape qui garde les colonnes les plus liées à l&#39;étiquette. Elle apprend des données : faite sur tout le fichier avant le découpage, sur du bruit pur, elle fabrique 0,86 d&#39;exactitude en validation croisée avec une régression logistique, là où le hasard donne 0,50. <a class="xref" href="c-05-donnees.html#q-data-pipeline">5.10 · Pourquoi ajuster le prétraitement sur l'entraînement seulement, et comment le garantir ?</a></dd>
+  </div>
+  <div id="g-serialisation">
+    <dt>sérialisation</dt>
+    <dd>Écrire un objet Python dans un fichier pour le recharger ailleurs, comme un modèle entraîné enregistré avec joblib. Le fichier ne contient pas le code des classes, seulement leur nom complet et leur état : le chargement dépend des versions installées. <a class="xref" href="c-06-usine.html#q-usine-serialisation">6.06 · Que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ?</a> <a class="xref" href="c-06-usine.html#q-usine-marche-sur-mon-pc">6.04 · Pourquoi un modèle qui marche sur ton PC casse-t-il sur le serveur ?</a></dd>
+  </div>
+  <div id="g-seuil-de-decision">
+    <dt>seuil de décision</dt>
+    <dd>La probabilité au-delà de laquelle le classifieur répond « bot ». predict la place à 0,5, strictement dépassé, ce qui suppose que les deux erreurs coûtent autant. Le baisser monte le rappel et baisse la précision ; on le choisit en validation croisée, avec une règle écrite d&#39;avance. <a class="xref" href="c-04-evaluation.html#q-eval-seuil">4.05 · Pourquoi et comment régler le seuil de décision d'un classifieur ?</a> <a class="xref" href="c-04-evaluation.html#q-eval-precision-rappel">4.04 · Précision et rappel : quelle différence, et laquelle compte pour Bot Hunter ?</a></dd>
+  </div>
+  <div id="g-sigmoide">
+    <dt>sigmoïde</dt>
+    <dd>La courbe en S qui ramène tout nombre entre 0 et 1 : un score très négatif donne presque 0, un score nul exactement 0,5, un score très positif presque 1. En mots, un divisé par un plus e puissance moins le score. <a class="xref" href="c-02-supervise.html#q-sup-logistique">2.07 · Comment une régression logistique prend-elle sa décision ?</a></dd>
+  </div>
+  <div id="g-signaux-immediats">
+    <dt>signaux immédiats</dt>
+    <dd>Les mesures de surveillance qui se calculent sans étiquette, dès que le trafic arrive : erreurs et latence du service, répartition des entrées par un PSI, part de sessions classées bot. <a class="xref" href="c-06-usine.html#q-usine-surveiller">6.10 · Que surveilles-tu sur un modèle en production quand les vraies étiquettes arrivent en retard ?</a></dd>
+  </div>
+  <div id="g-signaux-retardes">
+    <dt>signaux retardés</dt>
+    <dd>Les mesures de surveillance qui attendent les étiquettes de la modération : rappel, précision, écart entre la part classée bot et la part réellement bot. Ce sont les seules qui voient une dérive de concept. <a class="xref" href="c-06-usine.html#q-usine-surveiller">6.10 · Que surveilles-tu sur un modèle en production quand les vraies étiquettes arrivent en retard ?</a></dd>
+  </div>
+  <div id="g-skops">
+    <dt>skops</dt>
+    <dd>Un format de sérialisation plus sûr que pickle : il ne charge pas de code arbitraire sans demande explicite. Il exige toujours le même environnement qu&#39;à l&#39;entraînement. <a class="xref" href="c-06-usine.html#q-usine-serialisation">6.06 · Que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ?</a></dd>
+  </div>
+  <div id="g-solveur">
+    <dt>solveur</dt>
+    <dd>Le programme qui cherche les coefficients pas à pas en suivant la pente de l&#39;erreur, l&#39;idée de la descente de gradient. Celui de la régression logistique de scikit-learn, lbfgs, s&#39;arrête après 100 pas par défaut ; des colonnes d&#39;échelles très différentes l&#39;empêchent de converger. <a class="xref" href="c-05-donnees.html#q-data-echelle">5.03 · Pourquoi l'échelle des colonnes change-t-elle le résultat d'une régression logistique ?</a></dd>
+  </div>
+  <div id="g-souche">
+    <dt>souche</dt>
+    <dd>Un arbre de décision d&#39;un seul étage : une colonne et un seuil, choisis en essayant toutes les coupures possibles et en gardant celle qui se trompe le moins. C&#39;est DecisionTreeClassifier(max_depth=1). <a class="xref" href="c-01-induction.html#q-ind-seuil-appris">1.07 · Comment une machine « apprend »-elle un seuil ?</a></dd>
+  </div>
+  <div id="g-sous-apprentissage">
+    <dt>sous-apprentissage</dt>
+    <dd>Un modèle trop contraint, ou privé des bonnes colonnes, pour saisir la tendance ; underfitting en anglais. Il est médiocre partout, avec un faible écart entre apprentissage et validation. Le remède est plus de liberté ou de meilleures colonnes, pas plus de données du même genre. <a class="xref" href="c-04-evaluation.html#q-eval-sous-apprentissage">4.06 · Et à quoi ressemble un modèle qui n'a pas assez appris ?</a></dd>
+  </div>
+  <div id="g-surapprentissage">
+    <dt>surapprentissage</dt>
+    <dd>Un modèle qui recopie le bruit de ses exemples en plus de la tendance ; overfitting en anglais. Son symptôme est un écart entre un score excellent sur les données apprises et un score nettement plus bas sur des données non vues, mesuré en validation croisée. <a class="xref" href="c-04-evaluation.html#q-eval-surapprentissage">4.07 · Comment reconnaît-on qu'un modèle a appris par cœur ?</a></dd>
+  </div>
+  <div id="g-test-de-kolmogorov-smirnov">
+    <dt>test de Kolmogorov-Smirnov</dt>
+    <dd>Un test qui compare deux échantillons d&#39;une même colonne : pour chaque valeur, la part des sessions inférieures ou égales à elle, avant et après. La statistique KS est le plus grand écart entre ces deux courbes ; le test l&#39;accompagne d&#39;une valeur p. <a class="xref" href="c-06-usine.html#q-usine-ks">6.07 · Que mesure le test de Kolmogorov-Smirnov, et pourquoi sa valeur p trompe-t-elle sur de gros volumes ?</a></dd>
+  </div>
+  <div id="g-tirage-avec-remise">
+    <dt>tirage avec remise</dt>
+    <dd>Un tirage où chaque élément est remis avant le suivant : en tirant 3 000 sessions parmi 3 000, certaines sortent plusieurs fois et d&#39;autres jamais. Chaque arbre d&#39;une forêt aléatoire apprend sur un tel tirage, aussi appelé bootstrap. <a class="xref" href="c-02-supervise.html#q-sup-foret">2.05 · Pourquoi une forêt aléatoire fait-elle mieux qu'un arbre seul ?</a></dd>
+  </div>
+  <div id="g-valeur-aberrante">
+    <dt>valeur aberrante</dt>
+    <dd>Une valeur très éloignée des autres dans une colonne, comme un onglet resté ouvert dix minutes entre deux requêtes. Une seule suffit à tirer la moyenne et à écraser MinMaxScaler ; la médiane y résiste. <a class="xref" href="c-01-induction.html#q-ind-distribution">1.01 · Pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ?</a> <a class="xref" href="c-05-donnees.html#q-data-standard-ou-minmax">5.05 · StandardScaler ou MinMaxScaler : lequel, et quand ?</a></dd>
+  </div>
+  <div id="g-valeur-p">
+    <dt>valeur p</dt>
+    <dd>La probabilité d&#39;observer un écart au moins aussi grand par le seul hasard, si les deux périodes venaient de la même répartition. À écart égal, elle baisse quand les sessions sont plus nombreuses : elle dit qu&#39;une différence existe, pas qu&#39;elle compte. <a class="xref" href="c-06-usine.html#q-usine-ks">6.07 · Que mesure le test de Kolmogorov-Smirnov, et pourquoi sa valeur p trompe-t-elle sur de gros volumes ?</a></dd>
+  </div>
+  <div id="g-valeurs-de-shapley">
+    <dt>valeurs de Shapley</dt>
+    <dd>Une méthode d&#39;explication locale venue de la théorie des jeux : elle répartit entre les colonnes l&#39;écart entre la prédiction d&#39;une session et une prédiction de référence, en comparant la prédiction avec et sans chaque colonne. Le résultat dépend des sessions de référence, et le calcul exact explose avec le nombre de colonnes. <a class="xref" href="c-02-supervise.html#q-sup-explication-locale">2.11 · Comment expliquer une décision individuelle d'un modèle complexe ?</a></dd>
+  </div>
+  <div id="g-validation-croisee">
+    <dt>validation croisée</dt>
+    <dd>Couper le jeu d&#39;apprentissage en k plis, apprendre sur k − 1 plis et juger le dernier, puis recommencer k fois en changeant de pli jugé. Chaque exemple est jugé une fois par un modèle qui ne l&#39;a pas appris ; on rapporte la moyenne des k scores et leur dispersion. <a class="xref" href="c-04-evaluation.html#q-eval-validation-croisee">4.11 · Comment fonctionne la validation croisée, et pourquoi la stratifier ?</a></dd>
+  </div>
+  <div id="g-validation-croisee-imbriquee">
+    <dt>validation croisée imbriquée</dt>
+    <dd>Une validation croisée qui refait toute la recherche de réglages à l&#39;intérieur de chaque pli, pour mesurer un modèle dont le score n&#39;a pas servi à choisir. Sur Bot Hunter, le meilleur des 56 réglages annonce un F1 de 0,927 ; la validation imbriquée donne 0,903. <a class="xref" href="c-04-evaluation.html#q-eval-jeu-test">4.08 · Pourquoi garder un jeu de test qu'on ne regarde qu'une seule fois ?</a></dd>
+  </div>
+  <div id="g-verite-terrain">
+    <dt>vérité terrain</dt>
+    <dd>Les étiquettes qui servent de référence pour apprendre et pour juger, ici celles de la modération, erreurs comprises. Un modèle qui fait mieux qu&#39;elles reproduit forcément leurs erreurs : il lit l&#39;étiquette quelque part. <a class="xref" href="c-05-donnees.html#q-data-trop-beau">5.06 · Ton modèle fait 100 % : que vérifies-tu en premier ?</a> <a class="xref" href="c-01-induction.html#q-ind-donnees-verite">1.09 · En quoi les données sont-elles la source de vérité, et quand mentent-elles ?</a></dd>
+  </div>
+  <div id="g-vrai-negatif">
+    <dt>vrai négatif</dt>
+    <dd>Un humain que le modèle classe humain : un humain laissé passer. Case de la matrice de confusion. <a class="xref" href="c-04-evaluation.html#q-eval-matrice-confusion">4.02 · Que contient une matrice de confusion, et comment la lit-on ?</a></dd>
+  </div>
+  <div id="g-vrai-positif">
+    <dt>vrai positif</dt>
+    <dd>Un bot que le modèle classe bot : un bot attrapé. Case de la matrice de confusion. <a class="xref" href="c-04-evaluation.html#q-eval-matrice-confusion">4.02 · Que contient une matrice de confusion, et comment la lit-on ?</a></dd>
+  </div>
+</dl>
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <span>sysbank · MLOps · 66 questions</span>
+    <span>mis à jour le 2026-12-05</span>
+    <a href="https://github.com/Grinbel/sysbank">source sur GitHub</a>
+  </div>
+</footer><script type="application/json" id="kb-index">[{"id": "ind-distribution", "d": "mlops", "t": "Pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.01", "tags": ["statistiques", "distribution", "moyenne"], "v": "labo", "h": "c-01-induction.html#q-ind-distribution"}, {"id": "ind-quand-pas-ml", "d": "mlops", "t": "Quand ne faut-il pas utiliser le machine learning ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.02", "tags": ["fondamentaux", "decision", "heuristique"], "v": "docs", "h": "c-01-induction.html#q-ind-quand-pas-ml"}, {"id": "ind-regles-ou-modele", "d": "mlops", "t": "Quelle différence entre écrire des règles et entraîner un modèle ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.03", "tags": ["fondamentaux", "regles", "induction"], "v": "labo", "h": "c-01-induction.html#q-ind-regles-ou-modele"}, {"id": "ind-vocabulaire", "d": "mlops", "t": "Qu'appelle-t-on exemple, feature et étiquette ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.04", "tags": ["fondamentaux", "vocabulaire", "scikit-learn"], "v": "labo", "h": "c-01-induction.html#q-ind-vocabulaire"}, {"id": "ind-adversaire", "d": "mlops", "t": "Pourquoi la détection de bots est-elle plus dure qu'un problème où personne ne triche ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.05", "tags": ["adversaire", "derive", "features"], "v": "labo", "h": "c-01-induction.html#q-ind-adversaire"}, {"id": "ind-generaliser", "d": "mlops", "t": "Que veut dire généraliser, et pourquoi le score sur les données d'entraînement ne prouve rien ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.06", "tags": ["generalisation", "surapprentissage", "test"], "v": "labo", "h": "c-01-induction.html#q-ind-generaliser"}, {"id": "ind-seuil-appris", "d": "mlops", "t": "Comment une machine « apprend »-elle un seuil ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.07", "tags": ["apprentissage", "arbre", "seuil"], "v": "labo", "h": "c-01-induction.html#q-ind-seuil-appris"}, {"id": "ind-supervise-non-supervise", "d": "mlops", "t": "Supervisé ou non supervisé : quelle différence, et à quoi sert chacun ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.08", "tags": ["fondamentaux", "supervise", "clustering"], "v": "labo", "h": "c-01-induction.html#q-ind-supervise-non-supervise"}, {"id": "ind-donnees-verite", "d": "mlops", "t": "En quoi les données sont-elles la source de vérité, et quand mentent-elles ?", "n": 3, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.09", "tags": ["donnees", "etiquettes", "qualite"], "v": "labo", "h": "c-01-induction.html#q-ind-donnees-verite"}, {"id": "ind-modele-objet", "d": "mlops", "t": "Concrètement, que contient un modèle une fois entraîné ?", "n": 3, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.10", "tags": ["modele", "scikit-learn", "serialisation"], "v": "labo", "h": "c-01-induction.html#q-ind-modele-objet"}, {"id": "sup-stratifier", "d": "mlops", "t": "Qu'est-ce qu'un découpage stratifié, et pourquoi en a-t-on besoin ici ?", "n": 1, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.01", "tags": ["decoupage", "desequilibre"], "v": "labo", "h": "c-02-supervise.html#q-sup-stratifier"}, {"id": "sup-train-test", "d": "mlops", "t": "Pourquoi découpe-t-on les données en entraînement et test ?", "n": 1, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.02", "tags": ["evaluation", "decoupage"], "v": "labo", "h": "c-02-supervise.html#q-sup-train-test"}, {"id": "sup-arbre", "d": "mlops", "t": "Comment un arbre de décision choisit-il ses questions ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.03", "tags": ["arbre", "cart"], "v": "labo", "h": "c-02-supervise.html#q-sup-arbre"}, {"id": "sup-coefficients", "d": "mlops", "t": "Comment lire les coefficients d'une régression logistique, et quel piège faut-il éviter ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.04", "tags": ["logistique", "interpretabilite"], "v": "labo", "h": "c-02-supervise.html#q-sup-coefficients"}, {"id": "sup-foret", "d": "mlops", "t": "Pourquoi une forêt aléatoire fait-elle mieux qu'un arbre seul ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.05", "tags": ["foret", "ensemble"], "v": "labo", "h": "c-02-supervise.html#q-sup-foret"}, {"id": "sup-frontiere", "d": "mlops", "t": "Qu'est-ce qu'une frontière de décision, et que dit sa forme ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.06", "tags": ["frontiere", "visualisation"], "v": "labo", "h": "c-02-supervise.html#q-sup-frontiere"}, {"id": "sup-logistique", "d": "mlops", "t": "Comment une régression logistique prend-elle sa décision ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.07", "tags": ["logistique", "classification"], "v": "labo", "h": "c-02-supervise.html#q-sup-logistique"}, {"id": "sup-importance", "d": "mlops", "t": "Comment savoir quelles features comptent pour une forêt ?", "n": 3, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.08", "tags": ["interpretabilite", "foret"], "v": "labo", "h": "c-02-supervise.html#q-sup-importance"}, {"id": "sup-interpretabilite", "d": "mlops", "t": "Performance ou interprétabilité : comment trancher ?", "n": 3, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.09", "tags": ["interpretabilite", "decision"], "v": "labo", "h": "c-02-supervise.html#q-sup-interpretabilite"}, {"id": "sup-no-free-lunch", "d": "mlops", "t": "Que dit le théorème No Free Lunch, et que ne dit-il pas ?", "n": 3, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.10", "tags": ["theorie", "choix-modele"], "v": "labo", "h": "c-02-supervise.html#q-sup-no-free-lunch"}, {"id": "sup-explication-locale", "d": "mlops", "t": "Comment expliquer une décision individuelle d'un modèle complexe ?", "n": 4, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.11", "tags": ["interpretabilite", "entretien"], "v": "labo", "h": "c-02-supervise.html#q-sup-explication-locale"}, {"id": "nsup-principe", "d": "mlops", "t": "Que peut apprendre un modèle sans étiquettes, et que ne peut-il pas savoir ?", "n": 1, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.01", "tags": ["clustering", "fondamentaux"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-principe"}, {"id": "nsup-choisir-k", "d": "mlops", "t": "Comment choisit-on le nombre de groupes de k-means ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.02", "tags": ["kmeans", "choix"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-choisir-k"}, {"id": "nsup-dbscan", "d": "mlops", "t": "Comment fonctionne DBSCAN, et que veut dire « bruit » ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.03", "tags": ["dbscan", "densite"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-dbscan"}, {"id": "nsup-echelle-distance", "d": "mlops", "t": "Pourquoi faut-il mettre les colonnes à l'échelle avant un clustering ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.04", "tags": ["distance", "echelle"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-echelle-distance"}, {"id": "nsup-kmeans", "d": "mlops", "t": "Comment fonctionne k-means ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.05", "tags": ["kmeans", "clustering"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-kmeans"}, {"id": "nsup-anomalie", "d": "mlops", "t": "Qu'est-ce qu'une anomalie, et pourquoi un groupe trop dense peut-il en être une ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.06", "tags": ["anomalie", "detection"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-anomalie"}, {"id": "nsup-categorie-nouvelle", "d": "mlops", "t": "Pourquoi un modèle supervisé rate-t-il une catégorie qu'il n'a jamais vue ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.07", "tags": ["supervise", "nouveaute"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-categorie-nouvelle"}, {"id": "nsup-kmeans-ou-dbscan", "d": "mlops", "t": "k-means ou DBSCAN : lequel choisir, et quand ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.08", "tags": ["clustering", "choix"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-kmeans-ou-dbscan"}, {"id": "nsup-labellisation", "d": "mlops", "t": "Comment transformer un cluster suspect en étiquettes sans se tromper ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.09", "tags": ["labellisation", "boucle"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-labellisation"}, {"id": "nsup-benchmark", "d": "mlops", "t": "Comment comparer honnêtement une détection supervisée et une non supervisée sur des bots nouveaux ?", "n": 4, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.10", "tags": ["benchmark", "entretien"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-benchmark"}, {"id": "eval-accuracy-ment", "d": "mlops", "t": "Pourquoi 99 % d'accuracy peut-il être un échec ?", "n": 1, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.01", "tags": ["accuracy", "desequilibre", "metriques"], "v": "labo", "h": "c-04-evaluation.html#q-eval-accuracy-ment"}, {"id": "eval-matrice-confusion", "d": "mlops", "t": "Que contient une matrice de confusion, et comment la lit-on ?", "n": 1, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.02", "tags": ["metriques", "confusion"], "v": "labo", "h": "c-04-evaluation.html#q-eval-matrice-confusion"}, {"id": "eval-f1", "d": "mlops", "t": "Pourquoi le F1 est-il une moyenne harmonique et pas une moyenne simple ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.03", "tags": ["metriques", "f1"], "v": "labo", "h": "c-04-evaluation.html#q-eval-f1"}, {"id": "eval-precision-rappel", "d": "mlops", "t": "Précision et rappel : quelle différence, et laquelle compte pour Bot Hunter ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.04", "tags": ["metriques", "precision", "rappel"], "v": "labo", "h": "c-04-evaluation.html#q-eval-precision-rappel"}, {"id": "eval-seuil", "d": "mlops", "t": "Pourquoi et comment régler le seuil de décision d'un classifieur ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.05", "tags": ["seuil", "precision", "rappel"], "v": "labo", "h": "c-04-evaluation.html#q-eval-seuil"}, {"id": "eval-sous-apprentissage", "d": "mlops", "t": "Et à quoi ressemble un modèle qui n'a pas assez appris ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.06", "tags": ["sousapprentissage", "courbe"], "v": "labo", "h": "c-04-evaluation.html#q-eval-sous-apprentissage"}, {"id": "eval-surapprentissage", "d": "mlops", "t": "Comment reconnaît-on qu'un modèle a appris par cœur ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.07", "tags": ["surapprentissage", "validation-croisee"], "v": "labo", "h": "c-04-evaluation.html#q-eval-surapprentissage"}, {"id": "eval-jeu-test", "d": "mlops", "t": "Pourquoi garder un jeu de test qu'on ne regarde qu'une seule fois ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.08", "tags": ["evaluation", "methode", "validation-croisee"], "v": "labo", "h": "c-04-evaluation.html#q-eval-jeu-test"}, {"id": "eval-pr-ou-roc", "d": "mlops", "t": "Courbe précision-rappel ou courbe ROC quand les bots sont rares ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.09", "tags": ["courbes", "desequilibre", "metriques"], "v": "labo", "h": "c-04-evaluation.html#q-eval-pr-ou-roc"}, {"id": "eval-regularisation", "d": "mlops", "t": "Que veut dire régulariser un modèle, pour un arbre et pour une régression logistique ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.10", "tags": ["regularisation", "surapprentissage", "hyperparametres"], "v": "labo", "h": "c-04-evaluation.html#q-eval-regularisation"}, {"id": "eval-validation-croisee", "d": "mlops", "t": "Comment fonctionne la validation croisée, et pourquoi la stratifier ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.11", "tags": ["validation-croisee", "stratification", "evaluation"], "v": "labo", "h": "c-04-evaluation.html#q-eval-validation-croisee"}, {"id": "eval-reequilibrer", "d": "mlops", "t": "Classes déséquilibrées : faut-il pondérer, rééchantillonner ou déplacer le seuil ?", "n": 4, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.12", "tags": ["desequilibre", "seuil", "entretien"], "v": "labo", "h": "c-04-evaluation.html#q-eval-reequilibrer"}, {"id": "data-fuite", "d": "mlops", "t": "Qu'est-ce qu'une fuite de données ?", "n": 1, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.01", "tags": ["fuite", "donnees"], "v": "labo", "h": "c-05-donnees.html#q-data-fuite"}, {"id": "data-arbres-echelle", "d": "mlops", "t": "Pourquoi les arbres et les forêts n'ont-ils pas besoin de mise à l'échelle ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.02", "tags": ["arbre", "echelle"], "v": "labo", "h": "c-05-donnees.html#q-data-arbres-echelle"}, {"id": "data-echelle", "d": "mlops", "t": "Pourquoi l'échelle des colonnes change-t-elle le résultat d'une régression logistique ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.03", "tags": ["echelle", "logistique"], "v": "labo", "h": "c-05-donnees.html#q-data-echelle"}, {"id": "data-identifiant", "d": "mlops", "t": "Pourquoi un identifiant ne doit-il presque jamais être une feature ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.04", "tags": ["fuite", "features"], "v": "labo", "h": "c-05-donnees.html#q-data-identifiant"}, {"id": "data-standard-ou-minmax", "d": "mlops", "t": "StandardScaler ou MinMaxScaler : lequel, et quand ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.05", "tags": ["echelle", "preprocessing"], "v": "labo", "h": "c-05-donnees.html#q-data-standard-ou-minmax"}, {"id": "data-trop-beau", "d": "mlops", "t": "Ton modèle fait 100 % : que vérifies-tu en premier ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.06", "tags": ["fuite", "diagnostic"], "v": "labo", "h": "c-05-donnees.html#q-data-trop-beau"}, {"id": "data-categorielles", "d": "mlops", "t": "Comment donne-t-on une colonne comme le pays à un modèle ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.07", "tags": ["encodage", "features"], "v": "labo", "h": "c-05-donnees.html#q-data-categorielles"}, {"id": "data-decoupage-temps-groupe", "d": "mlops", "t": "Quand faut-il découper par le temps ou par groupe plutôt qu'au hasard ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.08", "tags": ["decoupage", "fuite"], "v": "labo", "h": "c-05-donnees.html#q-data-decoupage-temps-groupe"}, {"id": "data-feature-engineering", "d": "mlops", "t": "Qu'est-ce qu'une bonne feature construite ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.09", "tags": ["features"], "v": "labo", "h": "c-05-donnees.html#q-data-feature-engineering"}, {"id": "data-pipeline", "d": "mlops", "t": "Pourquoi ajuster le prétraitement sur l'entraînement seulement, et comment le garantir ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.10", "tags": ["pipeline", "fuite"], "v": "labo", "h": "c-05-donnees.html#q-data-pipeline"}, {"id": "data-test-de-fuite", "d": "mlops", "t": "Comment automatiser la détection de fuites et de dérive de schéma avant chaque entraînement ?", "n": 4, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.11", "tags": ["tests", "ci", "entretien"], "v": "labo", "h": "c-05-donnees.html#q-data-test-de-fuite"}, {"id": "usine-api", "d": "mlops", "t": "Comment sert-on un modèle derrière une API ?", "n": 1, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.01", "tags": ["api", "fastapi", "docker"], "v": "labo", "h": "c-06-usine.html#q-usine-api"}, {"id": "usine-decalage-entrainement-service", "d": "mlops", "t": "Qu'est-ce que le décalage entre entraînement et service ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.02", "tags": ["production", "pipeline", "preparation"], "v": "labo", "h": "c-06-usine.html#q-usine-decalage-entrainement-service"}, {"id": "usine-derive-donnees-ou-concept", "d": "mlops", "t": "Dérive des données ou dérive de concept : quelle différence ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.03", "tags": ["derive", "production"], "v": "labo", "h": "c-06-usine.html#q-usine-derive-donnees-ou-concept"}, {"id": "usine-marche-sur-mon-pc", "d": "mlops", "t": "Pourquoi un modèle qui marche sur ton PC casse-t-il sur le serveur ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.04", "tags": ["reproductibilite", "versions", "serialisation"], "v": "labo", "h": "c-06-usine.html#q-usine-marche-sur-mon-pc"}, {"id": "usine-reproductibilite", "d": "mlops", "t": "Que faut-il figer pour pouvoir refaire un entraînement à l'identique ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.05", "tags": ["reproductibilite", "docker", "versions"], "v": "labo", "h": "c-06-usine.html#q-usine-reproductibilite"}, {"id": "usine-serialisation", "d": "mlops", "t": "Que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.06", "tags": ["serialisation", "securite", "joblib"], "v": "labo", "h": "c-06-usine.html#q-usine-serialisation"}, {"id": "usine-ks", "d": "mlops", "t": "Que mesure le test de Kolmogorov-Smirnov, et pourquoi sa valeur p trompe-t-elle sur de gros volumes ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.07", "tags": ["derive", "ks", "statistiques"], "v": "labo", "h": "c-06-usine.html#q-usine-ks"}, {"id": "usine-psi", "d": "mlops", "t": "Comment calcule-t-on un indice de stabilité de population, et que valent ses seuils ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.08", "tags": ["derive", "psi", "surveillance"], "v": "labo", "h": "c-06-usine.html#q-usine-psi"}, {"id": "usine-reentrainer", "d": "mlops", "t": "Quand et comment réentraîner un modèle, et comment revenir en arrière ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.09", "tags": ["reentrainement", "cycle-de-vie", "promotion"], "v": "labo", "h": "c-06-usine.html#q-usine-reentrainer"}, {"id": "usine-surveiller", "d": "mlops", "t": "Que surveilles-tu sur un modèle en production quand les vraies étiquettes arrivent en retard ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.10", "tags": ["surveillance", "alerte", "derive"], "v": "labo", "h": "c-06-usine.html#q-usine-surveiller"}, {"id": "usine-dette-technique", "d": "mlops", "t": "Qu'est-ce que la dette technique propre aux systèmes de ML ?", "n": 4, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.11", "tags": ["architecture", "dette", "entretien"], "v": "docs", "h": "c-06-usine.html#q-usine-dette-technique"}, {"id": "usine-pret-pour-la-prod", "d": "mlops", "t": "Comment juges-tu qu'un système de ML est prêt pour la production ?", "n": 4, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.12", "tags": ["production", "tests", "entretien"], "v": "docs", "h": "c-06-usine.html#q-usine-pret-pour-la-prod"}]</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>

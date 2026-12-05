@@ -1,0 +1,36 @@
+{# La frise du parcours : un épisode par étape, écrit (lien) ou annoncé (grisé). Les quatre
+   temps du cycle mènent aux sections de l'épisode. compact : la version de l'accueil. #}
+{% macro frise_parcours(frise, compact=False) %}
+<ol class="frise{% if compact %} frise-compacte{% endif %}">
+{% for e in frise %}
+  <li class="fr-ep{% if e.prevu %} is-prevu{% endif %}">
+    <span class="fr-num" aria-hidden="true">{{ 'M' ~ e.module if e.module else '%02d' % e.rang }}</span>
+    <div class="fr-card">
+      <p class="fr-meta"><span>épisode {{ e.rang }} sur {{ e.total }}</span>{% if e.module %}<span>module {{ e.module }}</span>{% endif %}{% if e.prevu %}<span class="pill">en préparation</span>{% elif e.minutes %}<span>{{ e.minutes }} min de lecture</span>{% endif %}</p>
+      <h3>{% if e.prevu %}{{ e.titre_html }}{% else %}<a href="{{ url(e.page) }}">{{ e.titre_html }}</a>{% endif %}</h3>
+{% if not compact and not e.prevu %}
+      <p class="fr-resume">{{ e.resume }}</p>
+      <ol class="cycle-mini" aria-label="Les quatre temps de l'épisode">
+{% for s in e.sections if s.temps %}
+        <li data-temps="{{ s.key }}"><a href="{{ anchor(e.page, s.ancre) }}">{{ s.titre }}</a></li>
+{% endfor %}
+      </ol>
+      <dl class="fr-facts">
+        <div><dt>Prérequis</dt><dd>{% for p in e.prereq %}{% if p.prevu %}<span>{{ p.titre_html }}</span>{% else %}<a href="{{ url(p.page) }}">{{ 'M' ~ p.module }} · {{ p.titre_html }}</a>{% endif %}{% if not loop.last %}, {% endif %}{% else %}aucun, c'est le point de départ{% endfor %}</dd></div>
+        <div><dt>Livrable</dt><dd>{{ e.livrable_html }}</dd></div>
+        <div><dt>Questions armées</dt><dd class="qc-list">{% for n in e.questions_critiques %}<span class="qc" title="{{ matrice[n - 1] if matrice|length >= n else '' }}">Q{{ n }}</span>{% endfor %}</dd></div>
+      </dl>
+{% endif %}
+    </div>
+  </li>
+{% endfor %}
+</ol>
+{% endmacro %}
+{% macro cycle_explique() %}
+<ol class="cycle" aria-label="Le cycle d'un épisode">
+  <li data-temps="experience"><span class="cy-n">1</span><strong>L'expérience</strong><span>Un code court, un résultat qui marche tout de suite.</span></li>
+  <li data-temps="choc"><span class="cy-n">2</span><strong>Le choc</strong><span>Un cas réel fait échouer le modèle, malgré de bons chiffres.</span></li>
+  <li data-temps="theorie"><span class="cy-n">3</span><strong>La théorie</strong><span>Le concept arrive comme la seule explication de l'échec.</span></li>
+  <li data-temps="correction"><span class="cy-n">4</span><strong>La correction</strong><span>Tu répares le modèle avec ce concept, chiffres à l'appui.</span></li>
+</ol>
+{% endmacro %}

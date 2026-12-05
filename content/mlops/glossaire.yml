@@ -1,0 +1,489 @@
+# Glossaire du domaine MLOps. Chaque terme est défini en mots de tous les jours, pour un
+# informaticien sans bagage statistique, et renvoie par « voir » à la question qui le pose
+# (build.py n'accepte que des identifiants de question, pas d'épisode). « aussi » liste les
+# autres formes à reconnaître (pluriel, accord, anglais, sigle). Vocabulaire du site :
+# « exactitude » pour accuracy, « précision » réservé à precision ; une formule s'écrit en mots.
+# Les valeurs par défaut citées ont été relevées dans le conteneur du labo (scikit-learn 1.9.1).
+# Mots courants exclus (exemple, classe, score, alerte, seuil, artefact seul, dérive seule) :
+# le terme passe par une forme qualifiée pour ne pas être relié dans une phrase ordinaire.
+
+# Fondations
+- terme: machine learning
+  aussi: [apprentissage automatique]
+  definition: "Écrire un programme qui tire une règle d'exemples étiquetés au lieu de l'écrire soi-même. Le développeur fournit la forme de la règle et une façon de compter ses erreurs ; la valeur des paramètres vient des données, et se recalcule quand les exemples changent."
+  voir: [ind-regles-ou-modele, ind-quand-pas-ml]
+- terme: induction
+  aussi: [inductive, inductif, règle induite]
+  definition: "La démarche qui tire une règle des exemples, celle du machine learning, par opposition à la règle déduite que le développeur fige dans le code. Elle n'est pas une garantie : une règle induite ne vaut que ce que valent les exemples."
+  voir: ind-regles-ou-modele
+- terme: heuristique
+  aussi: [heuristiques]
+  definition: "Au sens du glossaire de Google, une solution simple et rapide à mettre en place, écrite à la main : un seuil, une liste, un tri. Elle suffit pour lancer un produit, puis devient le point de comparaison que le modèle doit battre."
+  voir: ind-quand-pas-ml
+- terme: feature
+  aussi: [features]
+  definition: "Une colonne qui décrit l'exemple et que le modèle a le droit de regarder, comme la vitesse de clic ; on dit aussi variable. Dans scikit-learn, les features forment la matrice X, une ligne par exemple et une colonne par feature."
+  voir: [ind-vocabulaire, sup-importance]
+# Le singulier « étiquette » n'est pas une forme reconnue : dans les épisodes il désigne aussi
+# l'étiquette d'une image Docker (python:3.12-slim), un --label, ou le verbe « on étiquette ».
+# Seul le pluriel est relié ; le terme garde son nom anglais entre parenthèses.
+- terme: étiquette (label)
+  aussi: [étiquettes]
+  definition: "La colonne à prédire, la réponse connue pour les exemples passés : ici est_bot, posée par la modération. Les étiquettes forment le vecteur y. Elles peuvent être fausses : sur Bot Hunter, la modération se trompe sur onze sessions par semaine."
+  voir: [ind-vocabulaire, ind-donnees-verite]
+- terme: vérité terrain
+  definition: "Les étiquettes qui servent de référence pour apprendre et pour juger, ici celles de la modération, erreurs comprises. Un modèle qui fait mieux qu'elles reproduit forcément leurs erreurs : il lit l'étiquette quelque part."
+  voir: [data-trop-beau, ind-donnees-verite]
+- terme: apprentissage supervisé
+  aussi: [supervisé, supervisée, supervisés, supervisées]
+  definition: "Apprendre, à partir d'exemples étiquetés, à retrouver une réponse connue, ici bot ou humain. Un modèle supervisé ne reconnaît que ce que ses étiquettes lui ont montré : une catégorie nouvelle tombe forcément d'un côté de la frontière."
+  voir: [ind-supervise-non-supervise, nsup-categorie-nouvelle]
+- terme: apprentissage non supervisé
+  aussi: [non supervisé, non supervisée, non supervisés, non-supervisé]
+  definition: "Apprendre sans étiquette, à partir des seules colonnes : le modèle trouve la forme des données, où les sessions se regroupent, où elles sont rares. Il rend un numéro de groupe arbitraire, jamais un nom ; c'est un humain qui lit les groupes et décide."
+  voir: [ind-supervise-non-supervise, nsup-principe]
+- terme: classifieur
+  aussi: [classifieurs]
+  definition: "Un modèle supervisé qui range chaque exemple dans une classe, ici bot ou humain. Dans scikit-learn, il rend d'abord une probabilité, puis une réponse. Il n'a pas de case « je ne connais pas » : il range tout, même ce qu'il n'a jamais vu."
+  voir: [eval-seuil, nsup-categorie-nouvelle]
+- terme: généraliser
+  aussi: [généralise, généralisent, généralisation]
+  definition: "Réussir sur des exemples que le modèle n'a pas vus pendant l'apprentissage. Le score sur les exemples d'entraînement ne le prouve pas, puisqu'un modèle assez souple peut les apprendre par cœur ; on le mesure sur un jeu de test, en se méfiant quand le monde change."
+  voir: ind-generaliser
+- terme: graine
+  aussi: [graines]
+  definition: "Le nombre qui fixe les tirages au hasard d'un programme, passé dans scikit-learn par random_state. Même graine, même tirage : deux entraînements de la même forêt avec random_state=0 donnent le même fichier, sans graine deux fichiers différents."
+  voir: [usine-reproductibilite, sup-train-test]
+
+# Décrire une colonne
+- terme: distribution
+  aussi: [distributions]
+  definition: "La façon dont les valeurs d'une colonne se répartissent, celle que dessine un histogramme : où elles s'entassent et jusqu'où elles s'étalent. Deux classes se séparent si leurs distributions ne se chevauchent pas, quelles que soient leurs moyennes."
+  voir: ind-distribution
+- terme: histogramme
+  aussi: [histogrammes]
+  definition: "Le graphique qui range les valeurs d'une colonne par tranches et dessine pour chaque tranche une barre aussi haute que le nombre de valeurs qui y tombent. Il montre d'un coup d'œil la distribution."
+  voir: ind-distribution
+- terme: moyenne
+  aussi: [moyennes]
+  definition: "La somme des valeurs divisée par leur nombre. Elle dit autour de quelle valeur une colonne se situe, mais pas comment ses valeurs se répartissent, et une seule valeur extrême suffit à la tirer vers elle."
+  voir: ind-distribution
+- terme: médiane
+  aussi: [médianes]
+  definition: "La valeur du milieu une fois la liste triée : autant de valeurs au-dessous qu'au-dessus. Contrairement à la moyenne, une valeur extrême ne la déplace pas, ce qui en fait un résumé robuste."
+  voir: ind-distribution
+- terme: écart-type
+  aussi: [écarts-types]
+  definition: "La mesure de l'étalement d'une colonne. On prend l'écart de chaque valeur à la moyenne, on l'élève au carré, on fait la moyenne de ces carrés, puis on prend la racine carrée pour revenir à l'unité de départ. Un métronome a un écart-type nul."
+  voir: [ind-distribution, nsup-echelle-distance]
+- terme: valeur aberrante
+  aussi: [valeurs aberrantes]
+  definition: "Une valeur très éloignée des autres dans une colonne, comme un onglet resté ouvert dix minutes entre deux requêtes. Une seule suffit à tirer la moyenne et à écraser MinMaxScaler ; la médiane y résiste."
+  voir: [ind-distribution, data-standard-ou-minmax]
+- terme: probabilité
+  aussi: [probabilités]
+  definition: "Un nombre de 0 à 1 qui dit à quel point une réponse est attendue. Un classifieur en rend une par session, la probabilité d'être un bot ; pour un arbre, c'est la part de bots parmi les sessions d'apprentissage de la feuille."
+  voir: [eval-seuil, sup-logistique]
+- terme: coefficient de variation
+  definition: "L'écart-type divisé par la moyenne, un rapport sans unité. La colonne regularite de Bot Hunter en est un : petit pour un script qui envoie ses requêtes comme un métronome, quelle que soit sa vitesse, proche de 1 pour un humain."
+  voir: data-feature-engineering
+- terme: corrélation
+  aussi: [corrélées, corrélés, corrélée, corrélé, colonnes corrélées]
+  definition: "Deux colonnes sont corrélées quand elles montent et descendent ensemble ; la corrélation, notée de −1 à 1, mesure cette ressemblance. Dans un modèle linéaire, deux colonnes corrélées se partagent le poids, et la régularisation peut même changer un signe."
+  voir: sup-coefficients
+- terme: logarithme
+  aussi: [logarithmes]
+  definition: "Une fonction croissante mais non linéaire : elle garde l'ordre des valeurs et resserre les grandes. Le PSI emploie le logarithme naturel, ln, qui vaut 0 pour un rapport de 1 et grandit en valeur absolue quand le rapport s'en écarte."
+  voir: [data-arbres-echelle, usine-psi]
+
+# Modèles supervisés
+- terme: arbre de décision
+  aussi: [arbres de décision, arbre, arbres]
+  definition: "Une suite de if imbriqués que l'algorithme construit lui-même : à chaque nœud, il garde la colonne et le seuil qui rendent les deux groupes les plus purs. Sans limite, max_depth valant None par défaut, il coupe jusqu'à des feuilles pures."
+  voir: [sup-arbre, ind-seuil-appris]
+- terme: nœud
+  aussi: [nœuds]
+  definition: "Dans un arbre de décision, un point où l'arbre pose une question de la forme « cette colonne dépasse-t-elle ce seuil ? » et sépare les sessions en deux groupes."
+  voir: sup-arbre
+- terme: feuille
+  aussi: [feuilles]
+  definition: "Le bout d'une branche d'un arbre de décision. Elle répond la classe majoritaire de ses sessions d'apprentissage, et sa probabilité est la part de bots parmi elles. min_samples_leaf impose un nombre minimal de sessions par feuille, 1 par défaut."
+  voir: [sup-arbre, eval-regularisation]
+- terme: souche
+  definition: "Un arbre de décision d'un seul étage : une colonne et un seuil, choisis en essayant toutes les coupures possibles et en gardant celle qui se trompe le moins. C'est DecisionTreeClassifier(max_depth=1)."
+  voir: ind-seuil-appris
+- terme: impureté de Gini
+  aussi: [Gini]
+  definition: "La mesure du mélange d'un groupe qu'un arbre de décision de scikit-learn utilise par défaut : la probabilité que deux sessions tirées au hasard dans le groupe n'aient pas la même étiquette. Chaque coupure cherche à la faire baisser."
+  voir: sup-arbre
+- terme: forêt aléatoire
+  aussi: [forêts aléatoires, forêt, forêts]
+  definition: "Un ensemble d'arbres de décision volontairement différents : chacun apprend sur un tirage avec remise des sessions et ne regarde à chaque nœud qu'une partie des colonnes tirée au hasard. La forêt fait la moyenne de leurs probabilités. scikit-learn en construit 100 par défaut."
+  voir: sup-foret
+- terme: tirage avec remise
+  aussi: [tirages avec remise, bootstrap]
+  definition: "Un tirage où chaque élément est remis avant le suivant : en tirant 3 000 sessions parmi 3 000, certaines sortent plusieurs fois et d'autres jamais. Chaque arbre d'une forêt aléatoire apprend sur un tel tirage, aussi appelé bootstrap."
+  voir: sup-foret
+- terme: régression logistique
+  aussi: [logistique]
+  definition: "Un classifieur qui calcule un score, somme pondérée des colonnes plus un point de départ, puis le passe dans la sigmoïde pour obtenir la probabilité d'être un bot. Au-dessus de 0,5, donc pour un score positif, il répond « bot ». Sa frontière est une droite."
+  voir: sup-logistique
+- terme: sigmoïde
+  definition: "La courbe en S qui ramène tout nombre entre 0 et 1 : un score très négatif donne presque 0, un score nul exactement 0,5, un score très positif presque 1. En mots, un divisé par un plus e puissance moins le score."
+  voir: sup-logistique
+- terme: coefficient
+  aussi: [coefficients]
+  definition: "Le poids d'une colonne dans la somme pondérée d'un modèle linéaire. Son signe dit dans quel sens la colonne pousse, vers bot s'il est positif ; sa taille, de combien le score bouge quand la colonne augmente d'une unité. On ne compare des coefficients qu'après avoir centré-réduit."
+  voir: sup-coefficients
+- terme: k plus proches voisins
+  aussi: [plus proches voisins, kNN]
+  definition: "Un classifieur qui, pour classer une session, cherche les sessions d'apprentissage les plus proches, par exemple cinq, et les fait voter. Il ne calcule presque rien pendant fit : il garde toute la table. Comme il mesure des distances, l'échelle des colonnes le change beaucoup."
+  voir: [ind-modele-objet, data-echelle]
+- terme: frontière de décision
+  aussi: [frontières de décision]
+  definition: "La ligne où le modèle change d'avis, entre la zone où il répond « bot » et celle où il répond « humain ». La forme vient du modèle, droite pour la logistique, rectangles pour un arbre ; le tracé vient des données. Trop découpée, elle signale l'apprentissage du bruit."
+  voir: sup-frontiere
+- terme: solveur
+  aussi: [solveurs]
+  definition: "Le programme qui cherche les coefficients pas à pas en suivant la pente de l'erreur, l'idée de la descente de gradient. Celui de la régression logistique de scikit-learn, lbfgs, s'arrête après 100 pas par défaut ; des colonnes d'échelles très différentes l'empêchent de converger."
+  voir: data-echelle
+- terme: No Free Lunch
+  definition: "Le théorème de David Wolpert, 1996 : en moyenne sur tous les problèmes possibles, également probables, aucun algorithme ne fait mieux qu'un autre sur les cas absents de ses exemples. L'avantage d'un algorithme vient d'une hypothèse qui convient au problème ; on compare donc sur ses propres données."
+  voir: sup-no-free-lunch
+
+# Expliquer un modèle
+- terme: interprétabilité
+  definition: "La capacité d'un humain à comprendre pourquoi un modèle décide ce qu'il décide. Elle a deux étages : l'explication globale, quelles colonnes comptent en général, et l'explication locale, pourquoi cette session-là."
+  voir: sup-interpretabilite
+- terme: explication globale
+  aussi: [explications globales]
+  definition: "La réponse à « quelles colonnes comptent pour ce modèle, en général ? » : les coefficients d'une régression logistique, l'importance des variables d'une forêt."
+  voir: sup-interpretabilite
+- terme: explication locale
+  aussi: [explications locales]
+  definition: "La réponse à « pourquoi cette session-là ? ». La régression logistique la donne exactement, par le détail de son score ; pour une forêt, il faut une méthode fabriquée après coup, comme les valeurs de Shapley ou LIME, qui n'est pas la raison du modèle."
+  voir: [sup-interpretabilite, sup-explication-locale]
+- terme: boîte noire
+  aussi: [boîtes noires]
+  definition: "Un modèle dont on ne peut pas lire la raison d'une décision, comme une forêt de centaines d'arbres. Cynthia Rudin recommande, pour une décision à fort enjeu, un modèle interprétable dès le départ plutôt qu'une explication ajoutée à une boîte noire."
+  voir: sup-interpretabilite
+- terme: importance par impureté
+  definition: "Pour chaque colonne d'une forêt, combien ses coupures ont purifié les nœuds des arbres. Calculée sur l'apprentissage, elle favorise les colonnes qui prennent beaucoup de valeurs : sur Bot Hunter, une colonne de bruit pur y reçoit 0,024."
+  voir: sup-importance
+- terme: importance par permutation
+  definition: "On mélange une colonne dans le jeu de test et on mesure la perte de score : si le modèle s'effondre, la colonne comptait. Mesurée sur des sessions que le modèle n'a pas vues, elle donne 0,000 à une colonne de bruit pur."
+  voir: [sup-importance, data-trop-beau]
+- terme: valeurs de Shapley
+  aussi: [Shapley, SHAP]
+  definition: "Une méthode d'explication locale venue de la théorie des jeux : elle répartit entre les colonnes l'écart entre la prédiction d'une session et une prédiction de référence, en comparant la prédiction avec et sans chaque colonne. Le résultat dépend des sessions de référence, et le calcul exact explose avec le nombre de colonnes."
+  voir: sup-explication-locale
+- terme: LIME
+  definition: "Une méthode d'explication locale : elle fabrique des variantes d'une session, demande au modèle sa réponse pour chacune, et ajuste autour d'elle un modèle simple, par exemple linéaire, qui l'imite dans ce voisinage. Sa fidélité est locale, pas globale."
+  voir: sup-explication-locale
+
+# Non supervisé
+- terme: clustering
+  definition: "Le regroupement non supervisé des points qui se ressemblent, par exemple avec k-means ou DBSCAN. Un groupe trouvé ainsi est une hypothèse, pas une étiquette : un humain l'examine avant d'étiqueter quoi que ce soit."
+  voir: [nsup-labellisation, nsup-principe]
+- terme: distance euclidienne
+  definition: "La longueur de la ligne droite entre deux points. En mots : pour chaque colonne, l'écart entre les deux points au carré, puis la somme de ces carrés, puis la racine carrée. Sans centrer-réduire, la colonne aux plus grands nombres l'écrase."
+  voir: nsup-echelle-distance
+- terme: k-means
+  aussi: [algorithme de Lloyd]
+  definition: "Un algorithme de clustering qui place k centres, puis répète deux gestes : chaque point rejoint le centre le plus proche, chaque centre va à la moyenne de ses membres. Chaque tour fait baisser l'inertie ; il s'arrête au plus tard après 300 tours par défaut. Il suppose des groupes ronds."
+  voir: [nsup-kmeans, nsup-kmeans-ou-dbscan]
+- terme: méthode k-means++
+  aussi: [k-means++]
+  definition: "La méthode par défaut de scikit-learn pour placer les centres de départ de k-means loin les uns des autres. Dans la version 1.9.1, n_init vaut 'auto', soit un seul départ avec cette méthode ; les scripts du site en demandent dix et gardent l'inertie la plus basse."
+  voir: nsup-kmeans
+- terme: inertie
+  definition: "La somme, sur tous les points, de la distance au carré entre le point et le centre de son groupe. k-means la fait baisser à chaque tour. Elle baisse toujours quand le nombre de groupes monte, donc on ne choisit pas ce nombre en la minimisant."
+  voir: [nsup-kmeans, nsup-choisir-k]
+- terme: méthode du coude
+  definition: "Choisir le nombre de groupes de k-means là où l'inertie cesse de baisser fort quand on en ajoute. C'est une aide, pas un verdict : sur Bot Hunter, le coude tombe vers 4 ou 5 groupes, qui noient les 45 bots furtifs. Le besoin métier tranche."
+  voir: nsup-choisir-k
+- terme: coefficient de silhouette
+  aussi: [silhouette]
+  definition: "Un indicateur qui mesure si chaque point est plus proche de son groupe que du groupe voisin, plus haut pour des groupes denses et séparés. Comme la méthode du coude, il propose un nombre de groupes sans savoir ce que l'on cherche."
+  voir: nsup-choisir-k
+- terme: DBSCAN
+  definition: "Un algorithme de clustering qui définit un groupe comme une zone dense : des points cœurs reliés de proche en proche, plus leurs points de bordure. Le reste est du bruit, marqué −1. On ne donne pas de nombre de groupes mais une densité, par eps et min_samples, 0.5 et 5 par défaut."
+  voir: [nsup-dbscan, nsup-kmeans-ou-dbscan]
+- terme: point cœur
+  aussi: [points cœurs]
+  definition: "Pour DBSCAN, un point qui a au moins min_samples points, lui compris, à moins de eps. Des points cœurs proches les uns des autres, de proche en proche, forment un groupe de n'importe quelle forme."
+  voir: nsup-dbscan
+- terme: point de bordure
+  aussi: [points de bordure]
+  definition: "Pour DBSCAN, un point qui n'est pas un point cœur mais se trouve à moins de eps d'un point cœur : il rejoint le groupe de ce cœur."
+  voir: nsup-dbscan
+- terme: bruit
+  definition: "Ce qui, dans les données, ne suit aucune tendance : étiquettes fausses, valeurs dues au hasard, qu'un modèle trop libre recopie. Pour DBSCAN, le mot désigne les points qui ne sont dans aucune zone assez dense, marqués −1."
+  voir: [eval-surapprentissage, nsup-dbscan]
+- terme: HDBSCAN
+  definition: "Une variante de DBSCAN, présente dans scikit-learn, qui explore toutes les densités à la fois et garde les groupes les plus stables. Son réglage principal est min_cluster_size, la taille minimale d'un groupe, 5 par défaut. Elle s'adapte quand les groupes n'ont pas la même densité."
+  voir: nsup-kmeans-ou-dbscan
+- terme: anomalie
+  aussi: [anomalies]
+  definition: "Une observation qui ne ressemble pas au reste. Elle prend trois formes : un point isolé, un groupe trop homogène pour être humain, ou une nouveauté par rapport à une période de référence. Chaque forme demande un détecteur différent."
+  voir: nsup-anomalie
+- terme: détection de nouveauté
+  aussi: [détecteur de nouveauté, détecteurs de nouveauté]
+  definition: "Apprendre sur une période de référence supposée propre, puis juger si chaque observation nouvelle lui ressemble. Elle compare le trafic à la référence, pas aux classes apprises, et peut donc signaler une catégorie qu'aucun classifieur n'a vue."
+  voir: [nsup-anomalie, nsup-categorie-nouvelle]
+- terme: labellisation assistée
+  aussi: [labellisation]
+  definition: "La boucle qui transforme un groupe trouvé par clustering en exemples : un humain examine un échantillon du groupe, ou tout le groupe s'il est petit, on étiquette ce qui est confirmé, on réentraîne, et on mesure le gain sur des sessions mises de côté avant l'étiquetage."
+  voir: nsup-labellisation
+
+# Évaluer
+- terme: jeu d'apprentissage
+  aussi: [jeux d'apprentissage]
+  definition: "La partie des données qui sert à entraîner le modèle, par exemple 70 % des sessions. Tout ce qui apprend quelque chose des données, modèle, scaler ou encodeur, ne doit voir qu'elle."
+  voir: [sup-train-test, data-pipeline]
+- terme: jeu de test
+  aussi: [jeux de test]
+  definition: "La partie des données mise de côté, que le modèle ne voit ni pendant l'apprentissage ni pendant le réglage. On la regarde une fois, à la fin, pour mesurer sans choisir : tout score qui a servi à choisir devient optimiste."
+  voir: [sup-train-test, eval-jeu-test]
+- terme: découpage stratifié
+  aussi: [stratifié, stratifiée, stratifiés, stratifiées, stratifier, stratification]
+  definition: "Un découpage qui garde la même proportion de chaque classe dans chaque partie. Avec 4 % de bots, un tirage au hasard de 300 sessions contient de 6 à 17 bots selon la graine ; stratify=y dans train_test_split, ou StratifiedKFold en validation croisée, en met toujours la bonne part."
+  voir: [sup-stratifier, eval-validation-croisee]
+- terme: validation croisée
+  aussi: [k-fold]
+  definition: "Couper le jeu d'apprentissage en k plis, apprendre sur k − 1 plis et juger le dernier, puis recommencer k fois en changeant de pli jugé. Chaque exemple est jugé une fois par un modèle qui ne l'a pas appris ; on rapporte la moyenne des k scores et leur dispersion."
+  voir: eval-validation-croisee
+- terme: pli
+  aussi: [plis]
+  definition: "Une des k parts égales du jeu d'apprentissage en validation croisée. Chaque pli sert une fois à juger un modèle appris sur tous les autres."
+  voir: eval-validation-croisee
+- terme: validation croisée imbriquée
+  definition: "Une validation croisée qui refait toute la recherche de réglages à l'intérieur de chaque pli, pour mesurer un modèle dont le score n'a pas servi à choisir. Sur Bot Hunter, le meilleur des 56 réglages annonce un F1 de 0,927 ; la validation imbriquée donne 0,903."
+  voir: eval-jeu-test
+- terme: hyperparamètre
+  aussi: [hyperparamètres]
+  definition: "Un réglage du modèle fixé avant l'entraînement, comme la profondeur maximale d'un arbre ou C pour la régression logistique, par opposition à ce que le modèle apprend lui-même. Il se choisit en validation croisée, jamais sur le jeu de test."
+  voir: [eval-sous-apprentissage, eval-jeu-test]
+- terme: modèle naïf
+  aussi: [modèles naïfs]
+  definition: "Le modèle de référence qui ne regarde rien et répond toujours la classe la plus fréquente, ici « humain ». Tout score se compare au sien : un arbre à 94,1 % d'exactitude là où le modèle naïf fait 94,0 % n'a rien gagné."
+  voir: eval-accuracy-ment
+- terme: classes déséquilibrées
+  aussi: [déséquilibre, classe rare]
+  definition: "Des classes de tailles très différentes, comme 4 % de bots pour 96 % d'humains. L'exactitude s'y comporte mal ; on regarde la précision, le rappel et la courbe précision-rappel, et on stratifie les découpages."
+  voir: [eval-accuracy-ment, eval-pr-ou-roc]
+- terme: rééchantillonnage
+  aussi: [rééchantillonner]
+  definition: "Recopier des exemples de la classe rare ou retirer des exemples de l'autre, dans le jeu d'apprentissage seulement. C'est un des trois leviers contre le déséquilibre, avec la pondération par class_weight et le déplacement du seuil de décision ; on les compare en validation croisée."
+  voir: eval-reequilibrer
+- terme: exactitude
+  aussi: [accuracy]
+  definition: "La part de bonnes réponses, chaque session comptant autant ; accuracy en anglais. Avec 4 % de bots, répondre « humain » partout donne déjà 96 % sans attraper un seul bot : elle ne se lit qu'à côté du score du modèle naïf."
+  voir: [eval-accuracy-ment, eval-matrice-confusion]
+- terme: matrice de confusion
+  aussi: [matrices de confusion]
+  definition: "Le tableau de quatre cases qui croise la vérité et la prédiction : vrais positifs, faux négatifs, faux positifs, vrais négatifs. confusion_matrix met la vérité en lignes et la prédiction en colonnes, dans l'ordre 0 puis 1. Exactitude, précision, rappel et F1 en dérivent."
+  voir: eval-matrice-confusion
+- terme: classe positive
+  definition: "La classe que l'on cherche, ici le bot ; l'autre est dite négative. Ce vocabulaire, venu de la médecine, nomme les quatre cases de la matrice de confusion."
+  voir: eval-matrice-confusion
+- terme: vrai positif
+  aussi: [vrais positifs]
+  definition: "Un bot que le modèle classe bot : un bot attrapé. Case de la matrice de confusion."
+  voir: eval-matrice-confusion
+- terme: faux positif
+  aussi: [faux positifs]
+  definition: "Un humain que le modèle classe bot : un humain bloqué. Case de la matrice de confusion."
+  voir: eval-matrice-confusion
+- terme: faux négatif
+  aussi: [faux négatifs]
+  definition: "Un bot que le modèle classe humain : un bot raté. Case de la matrice de confusion."
+  voir: eval-matrice-confusion
+- terme: vrai négatif
+  aussi: [vrais négatifs]
+  definition: "Un humain que le modèle classe humain : un humain laissé passer. Case de la matrice de confusion."
+  voir: eval-matrice-confusion
+- terme: précision
+  definition: "La réponse à « quand je bloque, ai-je raison ? » : les bots attrapés divisés par toutes les sessions bloquées, soit les vrais positifs divisés par la somme des vrais et des faux positifs. Baisser le seuil de décision la fait chuter."
+  voir: eval-precision-rappel
+- terme: rappel
+  definition: "La réponse à « parmi les bots, combien en ai-je attrapé ? » : les bots attrapés divisés par tous les bots, soit les vrais positifs divisés par la somme des vrais positifs et des faux négatifs. Baisser le seuil de décision le fait monter."
+  voir: eval-precision-rappel
+- terme: F1
+  definition: "Deux fois le produit de la précision et du rappel, divisé par leur somme : leur moyenne harmonique, un nombre de 0 à 1. Il reste proche de la plus petite des deux, si bien qu'un modèle ne peut pas acheter un bon F1 en sacrifiant l'une."
+  voir: eval-f1
+- terme: moyenne harmonique
+  definition: "Pour deux nombres, deux fois leur produit divisé par leur somme. Contrairement à la moyenne simple, elle reste proche du plus petit des deux : c'est la formule du F1."
+  voir: eval-f1
+- terme: F-bêta
+  aussi: [F-beta, F2]
+  definition: "Une variante du F1 qui donne bêta fois plus de poids au rappel qu'à la précision. Le F2 favorise donc le rappel, quand un bot raté coûte plus qu'un humain bloqué."
+  voir: eval-f1
+- terme: seuil de décision
+  aussi: [seuils de décision]
+  definition: "La probabilité au-delà de laquelle le classifieur répond « bot ». predict la place à 0,5, strictement dépassé, ce qui suppose que les deux erreurs coûtent autant. Le baisser monte le rappel et baisse la précision ; on le choisit en validation croisée, avec une règle écrite d'avance."
+  voir: [eval-seuil, eval-precision-rappel]
+- terme: courbe ROC
+  aussi: [courbes ROC, ROC, AUC ROC, AUC]
+  definition: "La courbe qui trace, pour tous les seuils de décision, la part des bots attrapés contre la part des humains bloqués parmi tous les humains. Son aire, l'AUC, vaut 1 pour un modèle parfait et 0,5 pour le hasard. Quand les humains dominent, elle cache combien de personnes sont bloquées."
+  voir: eval-pr-ou-roc
+- terme: courbe précision-rappel
+  aussi: [courbes précision-rappel, précision-rappel]
+  definition: "La courbe qui trace la précision en fonction du rappel pour tous les seuils de décision. Parce qu'elle compare les humains bloqués aux bots attrapés, elle renseigne mieux que la courbe ROC quand la classe positive est rare."
+  voir: eval-pr-ou-roc
+- terme: précision moyenne
+  definition: "Le résumé en un nombre de la courbe précision-rappel : une moyenne des précisions pondérée par les gains de rappel d'un seuil au suivant. Pour un modèle qui tire au hasard, elle vaut la part de positifs, et non 0,5."
+  voir: eval-pr-ou-roc
+- terme: surapprentissage
+  aussi: [overfitting, sur-apprendre, sur-apprend, sur-apprennent, surapprend]
+  definition: "Un modèle qui recopie le bruit de ses exemples en plus de la tendance ; overfitting en anglais. Son symptôme est un écart entre un score excellent sur les données apprises et un score nettement plus bas sur des données non vues, mesuré en validation croisée."
+  voir: eval-surapprentissage
+- terme: sous-apprentissage
+  aussi: [underfitting]
+  definition: "Un modèle trop contraint, ou privé des bonnes colonnes, pour saisir la tendance ; underfitting en anglais. Il est médiocre partout, avec un faible écart entre apprentissage et validation. Le remède est plus de liberté ou de meilleures colonnes, pas plus de données du même genre."
+  voir: eval-sous-apprentissage
+- terme: courbe de validation
+  aussi: [courbes de validation]
+  definition: "Le graphique qui trace, pour plusieurs valeurs d'un hyperparamètre comme la profondeur d'un arbre, le score d'apprentissage et le score de validation côte à côte. Deux scores bas signalent le sous-apprentissage ; un écart qui s'ouvre, le surapprentissage."
+  voir: eval-sous-apprentissage
+- terme: courbe d'apprentissage
+  aussi: [courbes d'apprentissage]
+  definition: "Le graphique qui garde le modèle fixe et fait varier le nombre d'exemples appris, pour savoir si plus de données aideraient. Si les deux scores se rejoignent à un niveau trop bas, ajouter des données du même genre n'aidera guère."
+  voir: eval-sous-apprentissage
+- terme: régularisation
+  aussi: [régulariser, régularisé, régularisée]
+  definition: "Contraindre un modèle pour qu'il ne puisse pas recopier ses exemples. Pour un arbre : max_depth et min_samples_leaf, sans contrainte par défaut. Pour la régression logistique : C, l'inverse de la force de régularisation, 1.0 par défaut ; un petit C contraint fort. Le dosage se choisit en validation croisée."
+  voir: eval-regularisation
+
+# Préparer les données
+- terme: centrer-réduire
+  aussi: [centré-réduit, centrée-réduite, centrés-réduits, centrées-réduites, centrage-réduction]
+  definition: "Remplacer chaque valeur par son écart à la moyenne de la colonne, compté en écarts-types : retirer la moyenne, puis diviser par l'écart-type. La colonne devient sans unité, de moyenne 0 et d'écart-type 1. C'est ce que fait StandardScaler."
+  voir: [nsup-echelle-distance, data-standard-ou-minmax]
+- terme: scaler
+  aussi: [scalers]
+  definition: "Une étape de préparation qui met les colonnes à l'échelle, comme StandardScaler ou MinMaxScaler. Il apprend des statistiques, moyenne et écart-type ou minimum et maximum : il ne doit donc s'ajuster que sur le jeu d'apprentissage, ce que garantit un Pipeline."
+  voir: [data-pipeline, data-standard-ou-minmax]
+- terme: Pipeline
+  aussi: [Pipelines]
+  definition: "L'objet de scikit-learn qui enchaîne préparation et modèle en un seul objet. Chaque appel à fit ajuste toute la chaîne sur les seules données d'apprentissage ; rangé dans l'artefact, il donne la même préparation à l'entraînement et en service."
+  voir: [data-pipeline, usine-decalage-entrainement-service]
+- terme: encodage one-hot
+  aussi: [one-hot]
+  definition: "Donner une colonne de catégories, comme le pays, à un modèle en créant une colonne par catégorie, à 1 pour celle-ci et 0 ailleurs, au lieu d'un entier qui inventerait un ordre. Par défaut, handle_unknown vaut 'error' : une catégorie inconnue lève une erreur."
+  voir: data-categorielles
+- terme: feature engineering
+  aussi: [construction de variables, colonne construite, colonnes construites]
+  definition: "Construire une colonne qui traduit une hypothèse sur ce qui distingue les cas, comme la régularité : l'écart-type des intervalles divisé par leur moyenne. Une colonne construite se mesure sur des données qui ressemblent à la production, et se retire si elle n'apporte rien."
+  voir: data-feature-engineering
+- terme: sélection de variables
+  definition: "Une étape qui garde les colonnes les plus liées à l'étiquette. Elle apprend des données : faite sur tout le fichier avant le découpage, sur du bruit pur, elle fabrique 0,86 d'exactitude en validation croisée avec une régression logistique, là où le hasard donne 0,50."
+  voir: data-pipeline
+- terme: fuite de données
+  aussi: [fuites de données, fuite, fuites, data leakage]
+  definition: "Une information que le modèle utilise pendant l'apprentissage alors qu'il ne l'aura pas au moment de prédire, ou pas avec le même sens. Elle donne un score trop beau en validation, puis un modèle mauvais en production. Deux formes : la fuite de cible et la contamination."
+  voir: [data-fuite, data-trop-beau]
+- terme: fuite de cible
+  aussi: [target leakage]
+  definition: "La forme de fuite où une colonne découle de l'étiquette ou de la façon dont elle a été posée : sur Bot Hunter, le numéro de session, renuméroté par l'outil de modération après qu'elle a tranché."
+  voir: [data-fuite, data-identifiant]
+- terme: contamination
+  definition: "La forme de fuite où une information du jeu de validation ou de test passe dans l'apprentissage : une transformation calculée sur tout le fichier avant le découpage, des lignes en double des deux côtés, ou la même personne présente des deux côtés."
+  voir: [data-fuite, data-pipeline]
+- terme: artefact de collecte
+  aussi: [artefacts de collecte]
+  definition: "Une trace de la façon dont les données ont été enregistrées, pas de ce qu'elles décrivent : une renumérotation, un ordre d'import, un lot traité à part. Une colonne qui prédit l'étiquette par un tel artefact cesse de marcher dès que la collecte change."
+  voir: data-identifiant
+- terme: découpage temporel
+  aussi: [découpages temporels]
+  definition: "Couper les données dans l'ordre du temps : apprendre sur le passé, juger sur la suite, comme apprendre sur la semaine 1 et juger sur la semaine 2. Le découpage au hasard mélange les jours et cache tout changement dans le temps."
+  voir: data-decoupage-temps-groupe
+
+# Production
+- terme: sérialisation
+  aussi: [sérialiser, sérialisé, sérialisée]
+  definition: "Écrire un objet Python dans un fichier pour le recharger ailleurs, comme un modèle entraîné enregistré avec joblib. Le fichier ne contient pas le code des classes, seulement leur nom complet et leur état : le chargement dépend des versions installées."
+  voir: [usine-serialisation, usine-marche-sur-mon-pc]
+- terme: pickle
+  definition: "Le format de sérialisation de Python, sur lequel s'appuie joblib. Un fichier pickle peut demander d'appeler n'importe quelle fonction : le charger revient à exécuter un programme. On ne charge que ses propres fichiers, vérifiés par empreinte."
+  voir: usine-serialisation
+- terme: skops
+  definition: "Un format de sérialisation plus sûr que pickle : il ne charge pas de code arbitraire sans demande explicite. Il exige toujours le même environnement qu'à l'entraînement."
+  voir: usine-serialisation
+- terme: ONNX
+  definition: "Open Neural Network Exchange, un format neutre qui décrit le calcul d'un modèle et se sert sans Python. C'est l'option la plus sûre selon scikit-learn, mais tous les modèles ne sont pas pris en charge, l'objet Python d'origine ne se reconstruit plus, et on le sert dans un environnement isolé."
+  voir: usine-serialisation
+- terme: artefact de modèle
+  aussi: [artefacts de modèle, artefact du modèle]
+  definition: "Le fichier qui contient le modèle entraîné, produit fini de l'entraînement que le service charge. Il ne se recharge de façon garantie qu'avec les mêmes versions de bibliothèques, et se traite comme un exécutable : on vérifie son empreinte avant de le charger."
+  voir: [usine-api, usine-serialisation]
+- terme: empreinte
+  aussi: [empreintes, sha256, digest]
+  definition: "Un condensé calculé sur le contenu d'un fichier, par exemple sha256 : le même contenu donne la même empreinte. On la note à l'écriture d'un artefact et on la vérifie avant de le charger ; une image Docker désignée par son empreinte, son digest, ne bouge jamais."
+  voir: [usine-serialisation, usine-reproductibilite]
+- terme: reproductibilité
+  definition: "La capacité de refaire le même modèle et de le faire tourner à l'identique ailleurs. Un modèle résulte de quatre ingrédients : le code d'entraînement, les données, les versions exactes de chaque bibliothèque et la graine. Si l'un change, on obtient un autre modèle."
+  voir: usine-reproductibilite
+- terme: FastAPI
+  definition: "Une bibliothèque Python pour écrire un service HTTP. Le service du site charge l'artefact une fois au démarrage, et FastAPI vérifie chaque requête contre un schéma d'entrée : un champ manquant ou hors bornes reçoit une réponse 422."
+  voir: usine-api
+- terme: schéma d'entrée
+  aussi: [schémas d'entrée]
+  definition: "La description de ce qu'une requête doit contenir, champs, types et bornes, contre laquelle le service vérifie chaque requête. Il protège la porte, pas la préparation derrière elle : des colonnes dans le désordre passent sans erreur."
+  voir: [usine-api, usine-decalage-entrainement-service]
+- terme: décalage entraînement-service
+  aussi: [training-serving skew]
+  definition: "Un écart entre la performance du modèle à l'entraînement et en service. Sa première cause est une préparation des données différente entre les deux chemins de code ; le remède est un seul code de préparation, rangé dans le modèle par un Pipeline."
+  voir: usine-decalage-entrainement-service
+- terme: dérive des données
+  aussi: [dérive virtuelle, data drift]
+  definition: "La répartition des entrées change, mais la bonne réponse pour une session donnée reste la même ; la revue de Lu la nomme dérive virtuelle. Elle n'est pas toujours une panne : les humains sur écran tactile passent de 14 % à 35 % du trafic, et aucun n'est bloqué."
+  voir: usine-derive-donnees-ou-concept
+- terme: dérive de concept
+  aussi: [dérive effective, concept drift]
+  definition: "Au sens de l'usage courant, la dérive effective de la revue de Lu : à mesures égales, la bonne réponse a changé. Elle déplace la frontière de décision et fait baisser la performance : les 45 bots furtifs ont des mesures d'humain, et aucun n'est attrapé. Seules des étiquettes fraîches la révèlent."
+  voir: [usine-derive-donnees-ou-concept, usine-surveiller]
+- terme: dérive de la sortie du modèle
+  definition: "Un changement dans la répartition des décisions du modèle, par exemple la part de sessions classées bot. C'est un signal immédiat, disponible sans étiquette ; mais une sortie stable ne prouve rien, puisque le rappel peut tomber pendant que cette part ne bouge pas."
+  voir: usine-surveiller
+- terme: PSI
+  aussi: [population stability index, indice de stabilité de population]
+  definition: "Un indice qui compare la répartition d'une colonne entre une période de référence et la période actuelle. On coupe la référence en dix tranches de même effectif ; chaque tranche apporte la différence de ses parts multipliée par le logarithme de leur rapport, et le PSI est la somme : 0 si rien n'a bougé."
+  voir: usine-psi
+- terme: décile
+  aussi: [déciles]
+  definition: "Les neuf valeurs qui coupent une colonne en dix paquets de même effectif, 10 % des sessions chacun. Le PSI s'en sert pour découper la période de référence en tranches."
+  voir: usine-psi
+- terme: test de Kolmogorov-Smirnov
+  aussi: [Kolmogorov-Smirnov, test KS, statistique KS]
+  definition: "Un test qui compare deux échantillons d'une même colonne : pour chaque valeur, la part des sessions inférieures ou égales à elle, avant et après. La statistique KS est le plus grand écart entre ces deux courbes ; le test l'accompagne d'une valeur p."
+  voir: usine-ks
+- terme: valeur p
+  aussi: [valeurs p]
+  definition: "La probabilité d'observer un écart au moins aussi grand par le seul hasard, si les deux périodes venaient de la même répartition. À écart égal, elle baisse quand les sessions sont plus nombreuses : elle dit qu'une différence existe, pas qu'elle compte."
+  voir: usine-ks
+- terme: signaux immédiats
+  aussi: [signal immédiat]
+  definition: "Les mesures de surveillance qui se calculent sans étiquette, dès que le trafic arrive : erreurs et latence du service, répartition des entrées par un PSI, part de sessions classées bot."
+  voir: usine-surveiller
+- terme: signaux retardés
+  aussi: [signal retardé]
+  definition: "Les mesures de surveillance qui attendent les étiquettes de la modération : rappel, précision, écart entre la part classée bot et la part réellement bot. Ce sont les seules qui voient une dérive de concept."
+  voir: usine-surveiller
+- terme: réentraînement
+  aussi: [réentraîner, réentraîne, réentraîné, réentraînée, réentraînés]
+  definition: "Refaire le modèle sur une fenêtre de données récentes et étiquetées, sur un déclencheur : une alerte ou un calendrier fixe. Le candidat se compare au modèle en place sur des jours qu'aucun des deux n'a vus."
+  voir: usine-reentrainer
+- terme: promotion
+  aussi: [règle de promotion]
+  definition: "Le remplacement du modèle en service par un nouveau, décidé par une règle écrite avant la comparaison. Une règle qui refuse le candidat ne se réécrit pas après coup : on signe une dérogation."
+  voir: usine-reentrainer
+- terme: retour arrière
+  definition: "Remettre l'ancien modèle en service si le nouveau déçoit. Il suppose d'avoir gardé l'ancien artefact, sa fiche de versions et son image."
+  voir: [usine-reentrainer, usine-pret-pour-la-prod]
+- terme: dette technique
+  definition: "Le coût futur des raccourcis pris aujourd'hui. Un système de machine learning a toute celle du logiciel classique, plus une dette propre au niveau du système : entrées enchevêtrées, dépendance à des données produites par d'autres, influence sur ses propres données futures."
+  voir: usine-dette-technique
+- terme: ML Test Score
+  definition: "La grille de Breck et ses coauteurs, publiée par Google en 2017 : 28 tests, sept dans chacune de quatre familles, données, modèle, infrastructure et surveillance. Un demi-point par test fait à la main, un point s'il est automatisé ; le score final est le minimum des quatre familles."
+  voir: [usine-pret-pour-la-prod, data-test-de-fuite]

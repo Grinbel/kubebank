@@ -1,0 +1,243 @@
+# Module L06 du Labo ML (mlops-labo-programme.md, « L06 — Fuites de données », épisode M4).
+# Format : theme/sim/ml/MODULES.md ; moteur : theme/sim/ml/engine.js (ENGINE.md §4).
+# La solution et les erreurs typiques ne sont jamais publiées (build.py les retire).
+#
+# Chiffres d'appui, relevés dans le labo par l'épisode m4-donnees (registre R-M4) :
+#   R-M4-1 : forêt de 200 arbres (min_samples_leaf 3), F1 en validation croisée stratifiée
+#            5 plis sur la semaine 1 : 4 mesures 0,946 ; + nb_requetes 0,950 ; + heure 0,950 ;
+#            + session_id 1,000.
+#   R-M4-3 : la forêt avec session_id, envoyée sur la semaine 2 : 0 bot attrapé sur 181.
+#   R-M4-6 : kNN (k = 5) sur trois colonnes, scaler ajusté avant le découpage contre scaler
+#            dans le Pipeline : F1 0,9338 contre 0,9338.
+#
+# Seuils d'objectif propres au module (calculés par le moteur, node sur engine.js) :
+#   ex. 1 : forêt réduite à 100 arbres pour que la vérification reste sous la demi-seconde
+#           (200 arbres : environ 1 s par vérification, ENGINE.md §8). Validation croisée sur
+#           toute la semaine 1 (test_cache: null, comme R-M4-1). Le moteur donne, avec
+#           100 arbres : 4 mesures 0,946 ; + nb_requetes 0,954 ; + nb_requetes + heure 0,950 ;
+#           les sept colonnes, numéro compris, 1,000 ; nb_requetes + heure seules 0,742.
+#           Objectif : F1 au moins 0,94 et aucune fuite. Toute sélection honnête qui garde les
+#           quatre mesures passe (0,946 à 0,954) ; une sélection qui jette les mesures échoue.
+#   ex. 3 et 5 : objectifs structurels (contamination, découpage), sans seuil chiffré.
+#
+# Écarts avec le programme :
+#   - ex. 1 : le programme cite aussi `fuite-cible`. Le jeu n'a pas d'autre colonne qui fuit que
+#     session_id, et le moteur la classe d'abord comme identifiant (toutes ses valeurs sont
+#     distinctes). La fuite de cible se travaille donc à l'exercice 2.
+#   - ex. 4 : le moteur ML n'exécute pas de `preuve_moteur` pour un ordre (ENGINE.md §4) ;
+#     l'ordre est jugé par empreinte, avec deux paires d'étapes interchangeables.
+id: fuites-de-donnees
+numero: 6
+titre: "Fuites de données"
+resume: "Retirer la colonne qui donne un score trop beau, se demander pour chaque colonne si on la connaîtra au moment de décider, replacer l'apprentissage du scaler, ranger un pipeline et découper comme en production."
+episode: m4-donnees
+exercices:
+  - id: trop-beau
+    titre: "Trop beau pour être vrai"
+    type: selection-features
+    oracle: true
+    types_erreur: [fuite-identifiant, fuite-cible]
+    concept: |
+      Une **fuite de données**, c'est une information que le modèle n'aura pas au moment de décider, ou qui n'aura plus le même sens, et qu'on lui donne quand même pendant l'apprentissage. Le score de validation croisée devient alors trop beau, puis le modèle s'effondre en production.
+
+      Sur Bot Hunter, aucun modèle honnête ne dépasse un F1 d'environ 0,95 en semaine 1 : la modération s'est trompée sur onze sessions, et aucun modèle ne devine une erreur d'étiquette. Un F1 de 1,000 n'est donc pas une victoire, c'est une alerte : une des colonnes porte la réponse.
+
+      Le modèle est la forêt aléatoire de l'épisode, avec 100 arbres au lieu de 200 pour que la page réponde vite ; les scores ne bougent qu'à la troisième décimale. Le score est le F1 moyen d'une validation croisée stratifiée à cinq plis sur toute la semaine 1.
+    consigne: "Tu es parti des quatre mesures de comportement, puis tu as ajouté trois colonnes, et la forêt fait maintenant un F1 parfait. Décoche ce qui fuit, pour garder au moins 0,94 de F1 en validation croisée sans aucune fuite. Revois [[m4-donnees]] si besoin."
+    donnees: {jeu: botgen, semaines: [1], test_cache: null}
+    colonnes_base: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris]
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes, heure, session_id]
+      modele: {type: foret, n_estimators: 100, min_samples_leaf: 3}
+    modifiable: [colonnes]
+    palette:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes, heure, session_id]
+      descriptions:
+        clics_par_min: "vitesse de clic, en clics par minute"
+        intervalle_moyen_ms: "temps moyen entre deux requêtes, en millisecondes"
+        intervalle_ecart_type_ms: "écart-type de ces temps, en millisecondes"
+        linearite_souris: "linéarité des trajectoires de souris, de 0 à 1"
+        nb_requetes: "nombre de requêtes de la session"
+        heure: "heure de début de la session, de 0 à 23"
+        session_id: "numéro de la session dans le fichier"
+    objectifs:
+      - {id: fuite, type: sans-fuite, libelle: "aucune colonne retenue ne porte la réponse"}
+      - {id: score, type: score-min, metrique: f1, valeur: 0.94, jeu: vc, libelle: "F1 en validation croisée d'au moins 0,94"}
+    indices:
+      ML_FUITE_IDENTIFIANT:
+        - "Le problème est dans les colonnes que tu as ajoutées aux quatre mesures de comportement, pas dans le modèle ni dans ses réglages."
+        - "Une colonne qui prend une valeur différente pour chaque session ne décrit aucun comportement ; si elle prédit, c'est que la façon dont le fichier a été fabriqué trahit l'étiquette."
+        - "Parmi les colonnes ajoutées, laquelle décrit le fichier plutôt que ce que la personne a fait pendant sa session ?"
+      ML_OBJECTIF_NON_ATTEINT:
+        - "Il n'y a plus de fuite, mais le score est tombé sous l'objectif : tu as retiré trop de choses."
+        - "Les mesures de comportement portent l'essentiel de ce que la forêt sait des bots ; une colonne honnête n'est pas une colonne suspecte."
+        - "Quelles colonnes décrivent ce que fait la personne pendant la session, et les as-tu toutes gardées ?"
+    solution:
+      modifications: {colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes, heure]}
+    erreurs_typiques:
+      - nom: "rien retiré : le score parfait est gardé"
+        reponse: {modifications: {}}
+        code: ML_FUITE_IDENTIFIANT
+        ou: {genre: colonne, groupe: ajoutees}
+      - nom: "l'heure retirée, le numéro gardé"
+        reponse: {modifications: {colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes, session_id]}}
+        code: ML_FUITE_IDENTIFIANT
+        ou: {groupe: ajoutees}
+      - nom: "tout retiré sauf les colonnes ajoutées honnêtes"
+        reponse: {modifications: {colonnes: [nb_requetes, heure]}}
+        code: ML_OBJECTIF_NON_ATTEINT
+        ou: {genre: metrique, nom: f1}
+    conclusion: "Le numéro de session était une fuite : en semaine 1, la modération avait réimporté les bots confirmés sous un bloc de numéros à part, si bien que le numéro portait l'étiquette. Dans le labo, la forêt qui le gardait faisait 1,000 en validation croisée et n'attrapait aucun des 181 bots de la semaine 2. Sans lui, le score retombe autour du plafond honnête de 0,95, et c'est ce qu'on veut voir."
+
+  - id: disponible-au-moment-de-decider
+    titre: "Disponible au moment de décider ?"
+    type: calcul
+    types_erreur: [fuite-cible]
+    concept: |
+      La définition de la fuite tient en une question à poser à chaque colonne : « la connaîtrai-je au moment de décider ? ». Ici, le détecteur décide à la fin de chaque session, avant qu'elle ne soit transmise à la modération. Tout ce qui est mesuré pendant la session est donc disponible ; tout ce qui arrive après, ou qui vient de la modération, ne l'est pas.
+
+      Une colonne qui n'existe pas encore au moment de décider s'appelle une **fuite de cible** : elle dérive de l'étiquette, ou de la façon dont l'étiquette a été fabriquée. Dans le fichier d'apprentissage, elle est là et elle prédit très bien ; en production, elle manque ou elle a changé de sens.
+
+      Disponible ne veut pas dire utile. L'épisode garde cette seconde question pour plus tard : une colonne disponible peut être une colonne que l'adversaire choisit à sa guise, comme le pays ou l'heure.
+    consigne: "Pour chacune des huit colonnes candidates, réponds oui si le détecteur la connaît au moment où il décide, à la fin de la session, et non sinon."
+    champs:
+      - {id: vitesse, libelle: "La vitesse de clic de la session, en clics par minute", question: libre, saisie: ouinon, type_erreur: fuite-cible}
+      - {id: heure, libelle: "L'heure de début de la session", question: libre, saisie: ouinon, type_erreur: fuite-cible}
+      - {id: pays, libelle: "Le pays de l'adresse IP de la session", question: libre, saisie: ouinon, type_erreur: fuite-cible}
+      - {id: requetes, libelle: "Le nombre de requêtes envoyées pendant la session", question: libre, saisie: ouinon, type_erreur: fuite-cible}
+      - {id: signalements, libelle: "Le nombre de signalements par d'autres utilisateurs dans les 24 heures qui suivent la session", question: libre, saisie: ouinon, type_erreur: fuite-cible}
+      - {id: decision, libelle: "La décision de la modération sur la session : bot confirmé ou non", question: libre, saisie: ouinon, type_erreur: fuite-cible}
+      - {id: suspension, libelle: "Le compte a été suspendu dans la semaine qui suit", question: libre, saisie: ouinon, type_erreur: fuite-cible}
+      - {id: numero-moderation, libelle: "Le numéro attribué à la session par l'outil de la modération, quand il la réimporte après examen", question: libre, saisie: ouinon, type_erreur: fuite-cible}
+    indices:
+      ML_FUITE_CIBLE:
+        - "La case désignée confond ce qui est mesuré pendant la session avec ce qui arrive après elle."
+        - "Une colonne qui n'existe qu'après la décision, ou qui vient de ceux qui fabriquent l'étiquette, fait tricher le modèle pendant l'apprentissage et manque en production."
+        - "À la fin de la session, avant tout examen par la modération, cette information est-elle déjà écrite quelque part ?"
+    solution: {vitesse: oui, heure: oui, pays: oui, requetes: oui, signalements: non, decision: non, suspension: non, numero-moderation: non}
+    erreurs_typiques:
+      - nom: "les signalements pris pour une mesure de la session"
+        reponse: {vitesse: oui, heure: oui, pays: oui, requetes: oui, signalements: oui, decision: non, suspension: non, numero-moderation: non}
+        code: ML_FUITE_CIBLE
+        ou: {genre: colonne, id: signalements}
+      - nom: "le numéro de la modération pris pour un simple identifiant disponible"
+        reponse: {vitesse: oui, heure: oui, pays: oui, requetes: oui, signalements: non, decision: non, suspension: non, numero-moderation: oui}
+        code: ML_FUITE_CIBLE
+        ou: {genre: colonne, id: numero-moderation}
+      - nom: "le pays refusé parce que l'adversaire le choisit"
+        reponse: {vitesse: oui, heure: oui, pays: non, requetes: oui, signalements: non, decision: non, suspension: non, numero-moderation: non}
+        code: ML_FUITE_CIBLE
+        ou: {genre: colonne, id: pays}
+    conclusion: "Quatre colonnes sont mesurées pendant la session ; les quatre autres n'existent qu'après, ou viennent de la modération elle-même. Le numéro de la modération est le cas de `session_id` en semaine 1 : présent dans le fichier, absent au moment de décider. Le pays et l'heure sont disponibles, ce qui ne les rend pas utiles : l'épisode les retire pour une autre raison, parce qu'un bot les choisit."
+
+  - id: le-scaler-qui-a-vu-le-test
+    titre: "Le scaler qui a vu le test"
+    type: protocole
+    oracle: true
+    types_erreur: [fuite-pretraitement]
+    concept: |
+      Un `StandardScaler` apprend deux nombres par colonne, la moyenne et l'écart-type, puis s'en sert pour centrer et réduire. Comme un modèle, il a une méthode `fit` qui apprend et une méthode `transform` qui applique. Ce qu'il apprend doit venir des seules sessions d'apprentissage : sinon une information des sessions qui servent à juger entre dans la préparation. C'est la **contamination**, la seconde forme de fuite.
+
+      Le schéma montre le protocole : le découpage, la préparation, le réglage par validation croisée, puis l'évaluation finale. La flèche « apprend sur » de la préparation dit sur quelles sessions le scaler fait son `fit`.
+
+      Dans le labo, sur ce jeu, la faute ne coûte rien de mesurable : le kNN fait 0,9338 de F1 avec le scaler contaminé comme avec le scaler propre, parce qu'une moyenne apprise sur 2400 ou 3000 sessions change à peine. On corrige quand même, parce que la même faute sur une étape plus gourmande fabrique un score : l'épisode le montre avec une sélection de colonnes, qui fait 0,76 d'exactitude sur du pur hasard.
+    consigne: "Le scaler apprend sa moyenne et son écart-type avant la validation croisée. Change ce sur quoi la préparation apprend, pour que plus aucune session de jugement ne serve à un `fit`."
+    donnees: {jeu: botgen, semaines: [1]}
+    depart:
+      colonnes: [clics_par_min, linearite_souris, intervalle_moyen_ms]
+      preparation: [standard]
+      modele: {type: knn, k: 5}
+      protocole: {decoupage: stratifie, k: 5, fit_preparation: tout}
+    modifiable: [protocole.fit_preparation]
+    objectifs:
+      - {id: propre, type: sans-contamination, libelle: "aucune session de jugement ne sert à apprendre ni à choisir"}
+    indices:
+      ML_FUITE_PRETRAITEMENT:
+        - "La fuite n'est pas dans une colonne ni dans le modèle : elle est dans l'étape de préparation."
+        - "Une moyenne calculée en partie sur les sessions qui servent à juger leur fait connaître ces sessions avant le jugement."
+        - "Dans une validation croisée, quelles sessions la préparation a-t-elle le droit de voir à chaque tour ?"
+    solution:
+      modifications: {protocole: {fit_preparation: pli}}
+    erreurs_typiques:
+      - nom: "préparation apprise sur tout le jeu"
+        reponse: {modifications: {}}
+        code: ML_FUITE_PRETRAITEMENT
+        ou: {genre: protocole, etape: pretraitement}
+      - nom: "préparation apprise sur tout l'entraînement, avant la validation croisée"
+        reponse: {modifications: {protocole: {fit_preparation: entrainement}}}
+        code: ML_FUITE_PRETRAITEMENT
+        ou: {etape: pretraitement}
+    conclusion: "Le `fit` du scaler se fait maintenant dans chaque pli, sur les seules sessions d'apprentissage du pli. Apprendre sur tout l'entraînement avant la validation croisée n'aurait pas suffi : chaque pli de validation en fait partie. En code, c'est exactement ce que fait un `Pipeline` passé à `cross_val_score`."
+
+  - id: pipeline-dans-l-ordre
+    titre: "Le pipeline dans l'ordre"
+    type: ordre
+    types_erreur: [fuite-pretraitement]
+    concept: |
+      Un pipeline de préparation enchaîne des étapes qui apprennent quelque chose : l'encodeur apprend la liste des pays, le scaler apprend des moyennes et des écarts-types, le modèle apprend ses paramètres. Chacune doit apprendre sur les sessions d'apprentissage seulement, puis s'appliquer telle quelle aux sessions de test.
+
+      L'ordre compte donc à deux endroits. Le test se met de côté avant toute étape qui apprend. Et le modèle vient après la préparation, puisqu'il reçoit les colonnes déjà transformées.
+    consigne: "Range les six étapes dans l'ordre où elles s'exécutent, pour qu'aucune étape n'apprenne sur le jeu de test. Deux paires d'étapes peuvent s'échanger sans dommage ; le reste a une seule place."
+    elements:
+      - {id: echelle, libelle: "Ajuster le StandardScaler (fit), puis transformer", detail: "apprend une moyenne et un écart-type par colonne"}
+      - {id: modele, libelle: "Entraîner le modèle", detail: "reçoit les colonnes préparées"}
+      - {id: decoupe, libelle: "Mettre le jeu de test de côté", detail: "les sessions de test ne servent plus qu'au jugement final"}
+      - {id: mesure, libelle: "Mesurer le F1 sur le jeu de test", detail: "le test passe par les mêmes transformations, sans nouveau fit"}
+      - {id: encodage, libelle: "Encoder le pays en one-hot (fit), puis transformer", detail: "apprend la liste des pays"}
+      - {id: selection, libelle: "Garder les colonnes autorisées", detail: "une liste écrite à l'avance, qui n'apprend rien des données"}
+    groupes_libres:
+      - [decoupe, selection]
+      - [encodage, echelle]
+    indices:
+      ML_ORDRE_FAUX:
+        - "Les positions surlignées sont fausses ; les autres sont déjà à leur place."
+        - "Toute étape qui fait un fit apprend quelque chose des sessions qu'elle voit, et le test ne doit rien lui apprendre."
+        - "Quelles étapes apprennent quelque chose des données, et à quel moment le test doit-il déjà être à l'écart ?"
+    solution: [decoupe, selection, encodage, echelle, modele, mesure]
+    erreurs_typiques:
+      - nom: "préparation avant le découpage"
+        reponse: [selection, encodage, echelle, decoupe, modele, mesure]
+        code: ML_ORDRE_FAUX
+      - nom: "modèle avant la mise à l'échelle"
+        reponse: [decoupe, selection, encodage, modele, echelle, mesure]
+        code: ML_ORDRE_FAUX
+    conclusion: "Le découpage passe avant tout fit ; le choix des colonnes peut venir avant ou après lui, puisqu'il n'apprend rien. L'encodage et la mise à l'échelle portent sur des colonnes différentes et s'échangent : dans scikit-learn, un `ColumnTransformer` les fait côte à côte. Le modèle vient ensuite, et la mesure en dernier, sur des sessions qu'aucune étape n'a vues."
+
+  - id: predire-demain
+    titre: "Prédire demain"
+    type: protocole
+    oracle: true
+    types_erreur: [decoupage-hasard-temps]
+    concept: |
+      Une validation croisée au hasard suppose que la production ressemble à un pli tiré au hasard dans le passé. Pour Bot Hunter, c'est faux : le détecteur entraîné sur une semaine sert la semaine suivante, et les bots changent entre les deux. La fuite par le numéro de session n'est apparue qu'au moment de juger sur des sessions plus récentes que celles de l'apprentissage.
+
+      Le menu propose quatre découpages. **Au hasard** : les sessions sont mélangées, puis réparties en plis. **Stratifié** : au hasard aussi, mais chaque pli garde la même part de bots. **Temporel** : les sessions sont rangées par date de début, les plus anciennes servent à apprendre et les plus récentes à juger, comme `TimeSeriesSplit` dans scikit-learn. **Par groupe** : les sessions d'un même utilisateur ou d'une même machine restent du même côté, comme `GroupKFold`.
+    consigne: "Le protocole découpe la semaine 1 au hasard. Le modèle servira sur les jours qui suivent : choisis un découpage qui ressemble à cette situation."
+    donnees: {jeu: botgen, semaines: [1]}
+    depart:
+      colonnes: [clics_par_min, intervalle_moyen_ms, intervalle_ecart_type_ms, linearite_souris, nb_requetes]
+      modele: {type: arbre, max_depth: 4}
+      protocole: {decoupage: hasard, k: 5}
+    modifiable: [protocole.decoupage]
+    objectifs:
+      - {id: fidele, type: fidele-au-deploiement, deploiement: futur, libelle: "le découpage imite un modèle qui prédit les jours suivants"}
+    indices:
+      ML_DECOUPAGE_HASARD_TEMPS:
+        - "Le problème est dans la façon de découper les sessions, pas dans le modèle ni dans la préparation."
+        - "En production, le modèle prédit des sessions qui n'existaient pas encore quand il a appris."
+        - "Au moment où le modèle doit servir, quelles sessions sont déjà connues, et lesquelles restent à venir ?"
+    solution:
+      modifications: {protocole: {decoupage: temporel}}
+    erreurs_typiques:
+      - nom: "découpage stratifié, toujours au hasard"
+        reponse: {modifications: {protocole: {decoupage: stratifie}}}
+        code: ML_DECOUPAGE_HASARD_TEMPS
+        ou: {genre: protocole, etape: decoupage}
+      - nom: "découpage par groupe"
+        reponse: {modifications: {protocole: {decoupage: groupe}}}
+        code: ML_DECOUPAGE_HASARD_TEMPS
+        ou: {etape: decoupage}
+      - nom: "découpage de départ gardé"
+        reponse: {modifications: {}}
+        code: ML_DECOUPAGE_HASARD_TEMPS
+    conclusion: "Stratifier garde la même part de bots dans chaque partie, mais mélange toujours le passé et l'avenir. Le découpage temporel apprend sur les sessions anciennes et juge sur les récentes, comme la production. Le parcours en fait la forme la plus simple : apprendre sur la semaine 1, juger sur la semaine 2."

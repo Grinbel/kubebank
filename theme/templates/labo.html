@@ -4,6 +4,9 @@
   <p class="lead">{{ labo_sim.chapeau }}</p>
 </header>
 <script type="application/json" id="{{ labo_sim.data_id }}" data-labo-moteur="{{ labo_sim.moteur }}">{{ labo_json }}</script>
+{% if labo_renvois %}
+<script type="application/json" id="{{ labo_sim.data_id }}-renvois">{{ renvois_json(labo_renvois) }}</script>
+{% endif %}
 <div id="{{ labo_sim.root_id }}" data-labo-moteur="{{ labo_sim.moteur }}" data-labo-route="{{ labo_sim.route }}">
 {% if not labo_sim.ok %}
   <p class="placeholder">Le moteur du simulateur n'est pas encore installé. Les modules prévus :</p>

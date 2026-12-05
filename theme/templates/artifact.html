@@ -14,6 +14,11 @@
 {{ m.css }}
 </style>
 {% endfor %}
+{% if scenes and scenes.css %}
+<style>
+{{ scenes.css_text }}
+</style>
+{% endif %}
 {% include '_header.html' %}
 {% for s in sections %}
 <main class="page" id="{{ s.id }}" data-page="{{ s.page }}" data-domain="{{ s.dom }}"{% for d in domains if d.id == s.dom %} data-dom="{{ d.id }}" style="--dom-l:{{ d.accent }};--dom-d:{{ d.accent_sombre }}"{% endfor %}{% if not loop.first %} hidden{% endif %}>
@@ -22,6 +27,11 @@
 {% endfor %}
 {% include '_footer.html' %}
 <script type="application/json" id="kb-index">{{ index_json }}</script>
+{% if scenes %}
+{% for d in scenes.donnees %}
+<script type="application/json" class="ml-data" data-nom="{{ d.nom }}">{{ d.json }}</script>
+{% endfor %}
+{% endif %}
 <script>
 {{ js }}
 </script>
@@ -43,3 +53,20 @@
 {{ m.ui }}
 </script>
 {% endfor %}
+{% if scenes %}
+{% if scenes.core %}
+<script>
+{{ scenes.core_text }}
+</script>
+{% endif %}
+{% if scenes.engine %}
+<script{% if scenes.module %} type="module"{% endif %}>
+{{ scenes.engine_text }}
+</script>
+{% endif %}
+{% if scenes.scene %}
+<script{% if scenes.module %} type="module"{% endif %}>
+{{ scenes.scene_text }}
+</script>
+{% endif %}
+{% endif %}

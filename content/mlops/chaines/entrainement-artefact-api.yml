@@ -1,0 +1,231 @@
+id: entrainement-artefact-api
+titre: "Du script d'entraînement à l'API qui répond"
+resume: "Le modèle déployé naît d'un script : il lit la semaine 1, entraîne une forêt et la sérialise avec joblib dans un fichier, accompagné d'une fiche qui note les versions de l'environnement. Une image Docker aux versions épinglées fournit cet environnement ; un conteneur en démarre, vérifie la fiche, charge le fichier une fois et sert l'API FastAPI. Un client, dans un second conteneur du même réseau, interroge /sante puis /predire. La chaîne s'arrête au conteneur qui répond : le trajet des paquets est dans la chaîne connexion-tcp du domaine Réseau, le démarrage d'un processus dans commande-processus du domaine Linux."
+verifie: "2026-12-05 dans le labo : image sysbank-mlops:2026-12-05 (Python 3.12.16, scikit-learn 1.9.1, joblib 1.6.0, fastapi 0.165.1, uvicorn 0.55.0, httpx 0.29.0) ; 07-serialise.py relancé dans une copie jetable du dossier, à l'intérieur de l'image (mêmes octets, même empreinte sha256 que l'artefact du dépôt) ; API démarrée par les commandes du nœud conteneur, interrogée depuis un second conteneur sur sysbank-mlops-net ; démarrage sans artefact et client sans réseau relevés ; scénario 11-api-versions.sh relancé ; FastAPI, FastAPI in Containers - Docker."
+colonnes:
+  - {id: image, titre: "Image", sous_titre: "l'environnement figé, construit d'avance"}
+  - {id: donnees, titre: "Données", sous_titre: "ce qu'on apprend"}
+  - {id: entrainement, titre: "Entraînement", sous_titre: "le script, son résultat, la sérialisation"}
+  - {id: artefact, titre: "Artefact", sous_titre: "le modèle devenu fichier"}
+  - {id: service, titre: "Conteneur de service", sous_titre: "l'API qui écoute"}
+  - {id: client, titre: "Client", sous_titre: "un second conteneur"}
+noeuds:
+  - id: semaine1
+    col: donnees
+    type: objet
+    titre: "semaine1.json"
+    sous: "3000 sessions étiquetées"
+    lignes:
+      - {k: "colonnes utilisées", v: "cinq mesures + regularite, calculée par ajoute_regularite()"}
+    voir: "lab/mlops/x.sh -- python -c \"import sys; sys.path.insert(0, 'lab/mlops/scenarios'); from commun import charge, ajoute_regularite, NUMERIQUES; print(ajoute_regularite(charge(1))[NUMERIQUES + ['regularite']].head(3).to_string())\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "lance la commande dans un conteneur jetable du labo, dépôt monté sous /labo, sans réseau ; « -- » sépare les options de x.sh de la commande"}
+      - {o: "ajoute_regularite(charge(1))", d: "lit la semaine 1 et ajoute la colonne regularite, écart-type des intervalles divisé par leur moyenne"}
+  - id: requirements
+    col: image
+    type: config
+    titre: "requirements.txt"
+    sous: "27 paquets, chacun à une version exacte"
+    lignes:
+      - {k: "exemples", v: "scikit-learn==1.9.1, numpy==2.5.5, joblib==1.6.0"}
+      - {k: "aussi", v: "les dépendances des dépendances"}
+    voir: "lab/mlops/x.sh -- pip freeze"
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "pip freeze", d: "liste chaque paquet installé dans l'image avec sa version exacte : la même liste que requirements.txt"}
+  - id: dockerfile
+    col: image
+    type: config
+    titre: "Dockerfile, base épinglée"
+    sous: "python:3.12-slim@sha256:5b5fe805…"
+    lignes:
+      - {k: "@sha256", v: "désigne une image précise par son empreinte, pas seulement par son étiquette"}
+      - {k: "RUN", v: "pip install --no-cache-dir -r /opt/requirements.txt"}
+    voir: "grep PYTHON_IMAGE= lab/mlops/versions.env"
+    voir_options:
+      - {o: "grep PYTHON_IMAGE=", d: "affiche l'image de base et son empreinte, que up.sh passe au Dockerfile"}
+  - id: build
+    col: image
+    type: geste
+    titre: "Construction : up.sh"
+    sous: "docker build avec les versions de versions.env"
+    lignes:
+      - {k: "relançable", v: "le cache de docker build rend une image déjà à jour en quelques secondes"}
+    voir: "lab/mlops/up.sh --travail"
+    voir_options:
+      - {o: "--travail", d: "ne construit que l'image de travail ; affiche « sysbank-mlops:2026-12-05 prête »"}
+  - id: image
+    col: image
+    type: objet
+    titre: "Image sysbank-mlops:2026-12-05"
+    sous: "Python 3.12.16, scikit-learn 1.9.1 et le reste, figés"
+    lignes:
+      - {k: "contient", v: "l'environnement, pas l'artefact ni le code de l'API"}
+    voir: "docker image inspect --format '{{.Id}}' sysbank-mlops:2026-12-05"
+    voir_options:
+      - {o: "--format '{{.Id}}'", d: "n'affiche que l'identifiant de l'image, l'empreinte de son contenu"}
+  - id: script
+    col: entrainement
+    type: acteur
+    titre: "07-serialise.py"
+    sous: "le script d'entraînement du modèle de production"
+    lignes:
+      - {k: "modèle", v: "RandomForestClassifier(200, min_samples_leaf=3, random_state=0)"}
+      - {k: "écrit", v: "l'artefact et sa fiche dans lab/mlops/modeles/"}
+    voir: "lab/mlops/py.sh lab/mlops/scenarios/07-serialise.py"
+    voir_options:
+      - {o: "lab/mlops/py.sh", d: "raccourci de « x.sh -- python » : lance le script dans un conteneur jetable du labo"}
+      - {o: "07-serialise.py", d: "réécrit l'artefact (mêmes octets à chaque lancement dans la même image) et affiche « Python 3.12.16, scikit-learn 1.9.1, numpy 2.5.5, joblib 1.6.0 », le fichier, sa taille et son empreinte"}
+  - id: foret
+    col: entrainement
+    type: objet
+    titre: "Forêt entraînée, en mémoire"
+    sous: "un objet Python, perdu à la fin du script"
+    lignes:
+      - {k: "entrée", v: "un tableau numpy de 6 colonnes, sans noms"}
+      - {k: "semaine 2", v: "129 sessions classées bot sur 3000"}
+    voir: "lab/mlops/x.sh -- python -c \"import joblib; m = joblib.load('lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib'); print(type(m).__name__, m.n_features_in_, len(m.estimators_))\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "n_features_in_, len(m.estimators_)", d: "recharge l'artefact et affiche ce qu'il contient : « RandomForestClassifier 6 200 », 6 colonnes attendues, 200 arbres"}
+  - id: dump
+    col: entrainement
+    type: geste
+    titre: "joblib.dump(modele, …)"
+    sous: "sérialise l'objet : le transforme en octets"
+    lignes:
+      - {k: "format", v: "pickle, le format d'objets de Python, optimisé pour les tableaux numpy"}
+      - {k: "conséquence", v: "le fichier ne se relit qu'avec des bibliothèques compatibles"}
+    voir: "grep -n 'joblib.dump' lab/mlops/scenarios/07-serialise.py"
+    voir_options:
+      - {o: "grep -n", d: "affiche la ligne qui sérialise le modèle, avec son numéro"}
+  - id: joblib-fichier
+    col: artefact
+    type: objet
+    titre: "bot-hunter-sklearn-1.9.1.joblib"
+    sous: "709 801 octets"
+    lignes:
+      - {k: "sha256", v: "84f0f552…34df0e : la même à chaque lancement dans la même image"}
+      - {k: "où", v: "dans le dépôt, monté dans le conteneur ; pas dans l'image"}
+    voir: "lab/mlops/x.sh -- sha256sum lab/mlops/modeles/bot-hunter-sklearn-1.9.1.joblib"
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "sha256sum", d: "calcule l'empreinte du fichier : deux fichiers de même empreinte ont les mêmes octets"}
+  - id: reference
+    col: artefact
+    type: objet
+    titre: "Fiche .reference.json"
+    sous: "écrite à côté de l'artefact"
+    lignes:
+      - {k: "versions", v: "sklearn 1.9.1, numpy 2.5.5, python 3.12.16"}
+      - {k: "variables", v: "les 6 colonnes, dans l'ordre"}
+      - {k: "proba_semaine2", v: "3000 probabilités de référence"}
+    voir: "lab/mlops/x.sh -- python -c \"import json; r = json.load(open('lab/mlops/modeles/bot-hunter-sklearn-1.9.1.reference.json')); print({k: v for k, v in r.items() if k != 'proba_semaine2'})\""
+    voir_options:
+      - {o: "lab/mlops/x.sh --", d: "conteneur jetable du labo"}
+      - {o: "if k != 'proba_semaine2'", d: "affiche toute la fiche sauf les 3000 probabilités"}
+  - id: conteneur
+    col: service
+    type: acteur
+    titre: "Conteneur sysbank-mlops-api"
+    sous: "uvicorn sert l'application FastAPI de lab/mlops/api/app.py"
+    lignes:
+      - {k: "au démarrage", v: "compare la fiche aux versions présentes, puis charge l'artefact une seule fois"}
+      - {k: "réseau", v: "sysbank-mlops-net, port 8000"}
+      - {k: "dépôt", v: "monté en lecture seule"}
+    voir: |-
+      docker network create --label sysbank-mlops=1 sysbank-mlops-net
+      docker run -d --rm --name sysbank-mlops-api --hostname api --network sysbank-mlops-net --label sysbank-mlops=1 -u "$(id -u):$(id -g)" -v "$PWD:/labo:ro" -w /labo sysbank-mlops:2026-12-05 uvicorn --app-dir lab/mlops/api app:app --host 0.0.0.0 --port 8000
+      sleep 5; docker logs sysbank-mlops-api
+    voir_options:
+      - {o: "docker network create", d: "crée le réseau du labo sur lequel les deux conteneurs se joignent par leur nom"}
+      - {o: "-d --rm", d: "lance le conteneur en arrière-plan et le supprime quand il s'arrête"}
+      - {o: "--name sysbank-mlops-api", d: "le nom par lequel le client le joint sur le réseau"}
+      - {o: "--hostname api", d: "nom d'hôte neutre dans le journal"}
+      - {o: "--label sysbank-mlops=1", d: "étiquette qui permet à down.sh de retrouver ce que le labo a créé"}
+      - {o: "-u \"$(id -u):$(id -g)\"", d: "tourne avec ton identifiant d'utilisateur plutôt qu'en root"}
+      - {o: "-v \"$PWD:/labo:ro\" -w /labo", d: "monte le dépôt sous /labo en lecture seule et s'y place : l'artefact vient de là"}
+      - {o: "uvicorn --app-dir lab/mlops/api app:app --host 0.0.0.0 --port 8000", d: "serveur web qui importe app.py et écoute sur toutes les interfaces du conteneur, port 8000 ; le journal finit par « Uvicorn running on http://0.0.0.0:8000 »"}
+      - {o: "docker stop sysbank-mlops-api ; docker network rm sysbank-mlops-net", d: "à lancer à la fin, pour tout arrêter et retirer le réseau"}
+  - id: client
+    col: client
+    type: externe
+    titre: "Client dans un second conteneur"
+    sous: "lancé avec --reseau sur sysbank-mlops-net"
+    lignes:
+      - {k: "joint", v: "http://sysbank-mlops-api:8000, le nom du conteneur"}
+      - {k: "bibliothèque", v: "httpx, un client HTTP pour Python"}
+    voir: "lab/mlops/x.sh --reseau -- python -c \"import socket; print(socket.gethostbyname('sysbank-mlops-api'))\""
+    voir_options:
+      - {o: "--reseau", d: "branche le conteneur jetable sur sysbank-mlops-net ; sans cette option, x.sh coupe tout réseau"}
+      - {o: "socket.gethostbyname", d: "demande l'adresse du nom sysbank-mlops-api au DNS interne de Docker ; elle change à chaque création du réseau"}
+  - id: sante
+    col: client
+    type: paquet
+    titre: "Réponse de /sante"
+    sous: "200 : l'état du service"
+    lignes:
+      - {k: "statut", v: "ok"}
+      - {k: "dit aussi", v: "python, sklearn, modèle chargé, seuil 0.5, variables"}
+    voir: "lab/mlops/x.sh --reseau -- python -c \"import httpx; r = httpx.get('http://sysbank-mlops-api:8000/sante'); print(r.status_code, r.json())\""
+    voir_options:
+      - {o: "--reseau", d: "le client doit être sur le réseau du labo"}
+      - {o: "httpx.get(…)", d: "envoie une requête GET et affiche le code HTTP et le JSON reçu : « 200 {'statut': 'ok', 'python': '3.12.16', 'sklearn': '1.9.1', … 'seuil': 0.5 …} »"}
+  - id: predire
+    col: client
+    type: paquet
+    titre: "Réponse de /predire"
+    sous: "200 : une probabilité et une décision"
+    lignes:
+      - {k: "bot ralenti", v: "proba_bot 0.5735, est_bot True, regularite 0.116"}
+    voir: "lab/mlops/x.sh --reseau -- python -c \"import httpx; r = httpx.post('http://sysbank-mlops-api:8000/predire', json={'clics_par_min': 8.1, 'intervalle_moyen_ms': 9024, 'intervalle_ecart_type_ms': 1047, 'linearite_souris': 0.843, 'nb_requetes': 75}); print(r.status_code, r.json())\""
+    voir_options:
+      - {o: "httpx.post(…, json={…})", d: "envoie en POST les cinq mesures d'un bot ralenti de la semaine 2, au format JSON"}
+      - {o: "r.json()", d: "« 200 {'proba_bot': 0.5735, 'est_bot': True, 'regularite': 0.116} »"}
+liens:
+  - {de: requirements, a: build, type: configure, etape: 1, label: "27 versions exactes", recit: "La construction de l'image installe chaque paquet à la version écrite dans requirements.txt…"}
+  - {de: dockerfile, a: build, type: configure, etape: 1, label: "base par empreinte", recit: "…sur une image de base désignée par son empreinte, donc toujours la même."}
+  - {de: build, a: image, type: cree, etape: 2, label: "sysbank-mlops:2026-12-05", recit: "Le résultat est une image : un environnement complet et figé, le même pour entraîner et pour servir."}
+  - {de: image, a: script, type: configure, etape: 3, label: "Python 3.12.16, scikit-learn 1.9.1", recit: "Le script d'entraînement tourne dans un conteneur de cette image, lancé par py.sh : ce sont ses versions qui fabriqueront l'artefact, et que la fiche notera."}
+  - {de: script, a: semaine1, type: lit, etape: 4, label: "cinq mesures + regularite", recit: "Le script lit la semaine 1 et ajoute la colonne regularite, exactement comme pendant la mise au point du modèle."}
+  - {de: script, a: foret, type: cree, etape: 5, label: "fit : 200 arbres", recit: "Il entraîne une forêt de 200 arbres. Le résultat est un objet Python en mémoire, qui disparaîtrait à la fin du script."}
+  - {de: dump, a: foret, type: lit, etape: 6, label: "l'objet entier", recit: "joblib.dump parcourt l'objet et le transforme en octets."}
+  - {de: dump, a: joblib-fichier, type: cree, etape: 6, label: "709 801 octets", recit: "Ces octets forment l'artefact, un fichier que seul un environnement compatible saura recharger."}
+  - {de: script, a: reference, type: cree, etape: 7, label: "versions, variables, probabilités", recit: "À côté, le script écrit une fiche : les versions de Python, scikit-learn et numpy qui ont produit l'artefact, la liste des colonnes et les probabilités de référence sur la semaine 2."}
+  - {de: image, a: conteneur, type: cree, etape: 8, label: "docker run … uvicorn", recit: "Un conteneur démarre depuis cette image. Il reçoit le dépôt en lecture seule et lance uvicorn, qui importe l'application FastAPI."}
+  - {de: conteneur, a: reference, type: lit, etape: 9, label: "versions identiques ?", recit: "Au démarrage, l'application lit la fiche et compare ses versions à celles du conteneur. Si elles diffèrent, elle refuse de démarrer."}
+  - {de: conteneur, a: joblib-fichier, type: lit, etape: 10, label: "joblib.load, une seule fois", recit: "Elle charge l'artefact une seule fois, au démarrage, puis écoute sur le port 8000."}
+  - {de: client, a: conteneur, type: envoie, etape: 11, label: "GET /sante", recit: "Le client, dans un second conteneur branché sur le même réseau, joint l'API par son nom et demande /sante."}
+  - {de: conteneur, a: sante, type: repond, etape: 12, label: "200, versions, seuil", recit: "L'API répond 200 avec son état : versions, modèle chargé, seuil de décision et liste des variables. C'est la première chose à vérifier après un déploiement."}
+  - {de: client, a: conteneur, type: envoie, etape: 13, label: "POST /predire, cinq mesures", recit: "Le client envoie ensuite les cinq mesures d'une session à /predire."}
+  - {de: conteneur, a: predire, type: repond, etape: 14, label: "proba_bot 0.5735", recit: "L'API calcule regularite, interroge la forêt et répond : probabilité 0,5735, donc bot au seuil 0,5. La chaîne requete-prediction détaille ce trajet."}
+pannes:
+  - id: reseau-coupe
+    titre: "Le client n'est pas sur le réseau du labo"
+    casse: ["lien:client>conteneur"]
+    symptome: "Lancé sans --reseau, le client échoue avant même d'envoyer sa requête : « httpx.ConnectError: [Errno -3] Temporary failure in name resolution »."
+    diagnostic: "lab/mlops/x.sh -- python -c \"import socket; print(socket.gethostbyname('sysbank-mlops-api'))\"\nlab/mlops/x.sh --reseau -- python -c \"import socket; print(socket.gethostbyname('sysbank-mlops-api'))\"\ndocker inspect --format '{{.HostConfig.NetworkMode}}' sysbank-mlops-api"
+    diagnostic_options:
+      - {o: "socket.gethostbyname", d: "sans --reseau : « socket.gaierror: [Errno -3] Temporary failure in name resolution » ; avec --reseau : une adresse privée du réseau Docker"}
+      - {o: "--format '{{.HostConfig.NetworkMode}}'", d: "le réseau du conteneur de l'API : « sysbank-mlops-net »"}
+    explication: "x.sh lance par défaut ses conteneurs sans réseau (--network none) : il ne leur reste que l'interface locale, et aucun DNS pour traduire le nom sysbank-mlops-api. L'erreur porte donc sur la résolution du nom, pas sur l'API. L'option --reseau branche le client sur sysbank-mlops-net, où le DNS interne de Docker connaît le nom de chaque conteneur. Le trajet des paquets ensuite est celui de la chaîne connexion-tcp du domaine Réseau."
+  - id: artefact-absent
+    titre: "L'API démarre sans trouver son artefact"
+    casse: ["lien:conteneur>reference", "lien:conteneur>joblib-fichier"]
+    aval: ["noeud:sante", "noeud:predire", "lien:conteneur>sante", "lien:conteneur>predire"]
+    symptome: "Avec un chemin de modèle qui n'existe pas, uvicorn s'arrête au démarrage : « FileNotFoundError: [Errno 2] No such file or directory: 'lab/mlops/modeles/absent.reference.json' ». La fiche est lue avant l'artefact, c'est donc elle qui manque en premier."
+    diagnostic: "lab/mlops/x.sh -- ls -l lab/mlops/modeles/\nlab/mlops/x.sh -- env MODELE=lab/mlops/modeles/absent.joblib timeout 20 uvicorn --app-dir lab/mlops/api app:app --host 127.0.0.1 --port 8000"
+    diagnostic_options:
+      - {o: "ls -l lab/mlops/modeles/", d: "les artefacts et fiches présents dans le dossier monté : si la liste est vide, lancer d'abord 07-serialise.py"}
+      - {o: "env MODELE=…", d: "fixe la variable d'environnement MODELE, que app.py lit pour trouver l'artefact, ici vers un fichier absent"}
+      - {o: "timeout 20", d: "arrête le serveur au bout de 20 secondes s'il démarrait quand même"}
+    explication: "L'artefact n'est pas dans l'image : il arrive par le dossier monté, au chemin donné par MODELE. Si le fichier manque, ou si le montage ne pointe pas au bon endroit, l'application plante à l'import, avant d'écouter. Dans le conteneur lancé en arrière-plan avec --rm, cette trace disparaît avec lui : la lancer au premier plan, comme ici, la rend lisible."
+  - id: versions-refusees
+    titre: "La fiche ne correspond pas à l'environnement"
+    casse: ["lien:conteneur>reference"]
+    aval: ["noeud:sante", "noeud:predire", "lien:conteneur>joblib-fichier", "lien:conteneur>sante", "lien:conteneur>predire"]
+    symptome: "Le même artefact, servi depuis l'image « proche » en scikit-learn 1.6.1 : « RuntimeError: versions incompatibles, l'API refuse de servir ce modèle : sklearn : modèle 1.9.1, serveur 1.6.1 » et « code de sortie d'uvicorn : 1 »."
+    diagnostic: "lab/mlops/scenarios/11-api-versions.sh"
+    diagnostic_options:
+      - {o: "11-api-versions.sh", d: "lance l'API dans l'image proche avec le contrôle actif, puis avec VERIFIER_VERSIONS=0 : sans contrôle, elle démarre, et son journal ne montre que deux lignes InconsistentVersionWarning, une pour les arbres et une pour la forêt"}
+    explication: "Une image construite avec d'autres versions que celles qui ont produit l'artefact ne garantit plus les prédictions : scikit-learn ne promet aucun chargement entre versions. Le contrôle écrit dans app.py transforme ce risque silencieux en refus franc au démarrage. La chaîne marche-sur-mon-pc montre ce qui se passe sans ce contrôle."

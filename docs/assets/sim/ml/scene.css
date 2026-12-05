@@ -1,0 +1,149 @@
+/* sysbank — scènes du domaine MLOps (theme/sim/ml/scene.js). S'appuie sur les variables de
+ * style.css ; toutes les règles portent sur des classes msc-. Palette des profils contrôlée
+ * pour la vision des couleurs (clair et sombre) ; chaque classe a aussi sa forme ou son motif. */
+.scene {
+  --msc-ink: var(--ink); --msc-ink2: var(--ink-2); --msc-line: var(--line); --msc-surface: var(--surface);
+  --msc-grid: color-mix(in srgb, var(--line) 55%, transparent);
+  --msc-acc: var(--dom, var(--accent)); --msc-warn: #b45309; --msc-neutre: #6b7a90;
+  --msc-hum: #1b64be; --msc-bot: #e76624;
+  --msc-bureau: #1b64be; --msc-gros-cliqueur: #00b894; --msc-tactile: #9887ef;
+  --msc-bot-rapide: #e76624; --msc-bot-lent: #b3123a; --msc-bot-furtif: #f2a600;
+  --msc-c1: #257de0; --msc-c2: #f47230; --msc-c3: #00b894; --msc-c4: #f2a600;
+  --msc-c5: #ee7fac; --msc-c6: #008a17; --msc-c7: #6a4ce2; --msc-c8: #ec4647;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .scene {
+    --msc-warn: #f2b25c; --msc-neutre: #8f9db3; --msc-hum: #2f7de0; --msc-bot: #e76624;
+    --msc-bureau: #2f7de0; --msc-gros-cliqueur: #00b894; --msc-tactile: #ac9ef4;
+    --msc-bot-rapide: #e76624; --msc-bot-lent: #d63384; --msc-bot-furtif: #e3ac00;
+    --msc-c1: #338ced; --msc-c2: #e76624; --msc-c3: #00a888; --msc-c4: #d28e05;
+    --msc-c5: #e24d8b; --msc-c6: #0aac23; --msc-c7: #9887ef; --msc-c8: #eb6263;
+  }
+}
+:root[data-theme="dark"] .scene {
+  --msc-warn: #f2b25c; --msc-neutre: #8f9db3; --msc-hum: #2f7de0; --msc-bot: #e76624;
+  --msc-bureau: #2f7de0; --msc-gros-cliqueur: #00b894; --msc-tactile: #ac9ef4;
+  --msc-bot-rapide: #e76624; --msc-bot-lent: #d63384; --msc-bot-furtif: #e3ac00;
+  --msc-c1: #338ced; --msc-c2: #e76624; --msc-c3: #00a888; --msc-c4: #d28e05;
+  --msc-c5: #e24d8b; --msc-c6: #0aac23; --msc-c7: #9887ef; --msc-c8: #eb6263;
+}
+
+.scene-stage.msc-pret { display: block; place-items: normal; justify-items: normal; background-image: none; padding: 0.8rem clamp(0.6rem, 2vw, 1rem) 0.9rem; min-height: 0; overflow: visible; }
+.msc { display: flex; flex-direction: column; width: 100%; gap: 0.7rem; min-width: 0; font-family: var(--font-display); color: var(--ink); }
+.msc *, .msc *::before, .msc *::after { box-sizing: border-box; }
+.msc button, .msc input { font: inherit; color: inherit; }
+.msc :focus-visible { outline: 2px solid var(--msc-acc); outline-offset: 2px; border-radius: 4px; }
+.msc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Légende */
+.scene .msc-leg[hidden] { display: none; }
+.scene .msc-leg { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: row; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.84rem; line-height: 1.35; color: var(--ink); }
+.msc-leg li { display: inline-flex; align-items: center; gap: 0.35rem; }
+.msc-leg .msc-sw { flex: none; }
+.msc-leg-note { color: var(--ink-2); font-style: italic; }
+
+/* Zone de dessin */
+.msc-plot { position: relative; min-width: 0; }
+.msc-plot canvas { display: block; max-width: 100%; }
+.msc-plot.msc-deux.msc-cote { display: flex; gap: 14px; }
+.msc-plot.msc-deux:not(.msc-cote) canvas + canvas { margin-top: 0.8rem; }
+.msc-vue-3d canvas { cursor: grab; border-radius: 6px; }
+.msc-vue-3d canvas.msc-glisse { cursor: grabbing; }
+.msc-occupe {
+  position: absolute; top: 0.4rem; right: 0.4rem; display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.2rem 0.6rem; font-size: 0.8rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 99px;
+}
+.msc-occupe:not([hidden]) { animation: msc-apparait 0.01s 120ms both; }
+@keyframes msc-apparait { from { opacity: 0; } to { opacity: 1; } }
+.msc-occupe span { width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--msc-acc); animation: msc-tourne 0.8s linear infinite; }
+@keyframes msc-tourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .msc-occupe span { animation: none; } }
+.msc-occupe[hidden], .msc-bulle[hidden] { display: none; }
+.msc-bulle {
+  position: absolute; z-index: 3; pointer-events: none; max-width: 16rem; padding: 0.35rem 0.55rem;
+  font-size: 0.8rem; line-height: 1.4; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+/* Commandes */
+.msc-ctrl { display: flex; flex-wrap: wrap; gap: 0.7rem 1.4rem; align-items: flex-end; padding-top: 0.6rem; border-top: 1px solid var(--line-2); }
+.msc-lab { display: block; font-size: 0.82rem; color: var(--ink-2); margin-bottom: 0.25rem; }
+.msc-seg-b { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.msc-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 2.3rem; padding: 0.3rem 0.85rem;
+  font-size: 0.88rem; font-weight: 600; line-height: 1.2; text-align: center;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer;
+}
+.msc-btn:hover:not(:disabled) { border-color: var(--msc-acc); }
+.msc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.msc-seg .msc-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--msc-acc) 16%, var(--surface)); border-color: var(--msc-acc); }
+.msc-btn.ghost { border-color: transparent; color: var(--ink-2); font-weight: 500; }
+.msc-btn.primary { background: var(--msc-acc); border-color: var(--msc-acc); color: var(--accent-ink, #fff); }
+.msc-btn.primary[aria-pressed="true"] { background: var(--surface); color: var(--ink); border-color: var(--msc-acc); }
+.msc-btns > .msc-btn:not(.primary)[aria-pressed="true"] { border-color: var(--msc-acc); background: color-mix(in srgb, var(--msc-acc) 12%, var(--surface)); }
+.msc-btns { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.msc-cur { flex: 1 1 14rem; min-width: 0; max-width: 24rem; }
+.msc-cur input[type="range"] { width: 100%; margin: 0.15rem 0 0; accent-color: var(--msc-acc); min-height: 1.6rem; }
+.msc-val { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.msc-cran { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--ink-2); font-variant-numeric: tabular-nums; padding: 0 0.3rem; }
+
+/* Résumé, révélation, tableau */
+.msc-res { margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--ink); font-variant-numeric: tabular-nums; }
+.msc-rev { margin: 0; padding: 0.55rem 0.8rem; font-family: var(--font-body); font-size: 0.95rem; line-height: 1.5; border: 1px solid color-mix(in srgb, var(--msc-acc) 35%, var(--line)); background: color-mix(in srgb, var(--msc-acc) 9%, var(--surface)); border-radius: 6px; }
+.msc-rev[hidden] { display: none; }
+.msc-det { font-size: 0.84rem; }
+.msc-det summary { cursor: pointer; color: var(--ink-2); width: max-content; max-width: 100%; }
+.msc-det-c { overflow-x: auto; margin-top: 0.4rem; }
+.msc-det table { border-collapse: collapse; font-variant-numeric: tabular-nums; min-width: 60%; }
+.msc-det th, .msc-det td { padding: 0.2rem 0.7rem 0.2rem 0; text-align: left; border-bottom: 1px solid var(--line-2); font-weight: 400; vertical-align: top; }
+.msc-det thead th { color: var(--ink-2); font-weight: 600; }
+
+/* Matrice de confusion */
+.msc-html.msc-cote { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.2rem; align-items: start; }
+.msc-html:not(.msc-cote) .msc-mini { margin-top: 0.8rem; }
+.msc-mat-t { grid-column: 1 / -1; font-size: 0.86rem; color: var(--ink-2); }
+.msc-mat-t b { color: var(--ink); }
+.msc-mat { border-collapse: separate; border-spacing: 4px; width: 100%; max-width: 26rem; font-variant-numeric: tabular-nums; }
+.msc-mat th { font-size: 0.8rem; font-weight: 600; color: var(--ink-2); padding: 0.1rem 0.3rem; }
+.msc-mat thead th { text-align: center; }
+.msc-mat tbody th { text-align: right; white-space: nowrap; vertical-align: middle; }
+.msc-mat td.coin { border: 0; background: none; padding: 0.1rem; font-size: 0.7rem; line-height: 1.25; color: var(--ink-2); text-align: left; vertical-align: bottom; }
+.msc-mat td { padding: 0.55rem 0.4rem; text-align: center; border-radius: 8px; border: 1px solid var(--line); }
+.msc-mat td.ok { background: color-mix(in srgb, var(--ok, #0b7a5c) 10%, var(--surface)); }
+.msc-mat td.ko { background: color-mix(in srgb, var(--msc-warn) 13%, var(--surface)); border-style: dashed; }
+.msc-mat .n { display: block; font-size: 1.45rem; font-weight: 700; line-height: 1.15; }
+.msc-mat .l { display: block; font-size: 0.76rem; color: var(--ink-2); }
+.msc-met { display: flex; flex-wrap: wrap; gap: 0.4rem 1.3rem; margin: 0.6rem 0 0; font-variant-numeric: tabular-nums; }
+.msc-met div { display: flex; flex-direction: column; }
+.msc-met dt { font-size: 0.75rem; color: var(--ink-2); }
+.msc-met dd { margin: 0; font-size: 1.05rem; font-weight: 650; }
+.msc-met .msc-naif dd { font-weight: 500; font-size: 0.95rem; }
+
+/* Barres d'importance */
+.msc-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem 1.6rem; }
+.msc-bar-p h4 { margin: 0 0 0.45rem; font-size: 0.92rem; font-weight: 650; display: flex; flex-direction: column; gap: 0.05rem; }
+.msc-bar-p h4 span { font-size: 0.76rem; font-weight: 400; color: var(--ink-2); }
+.scene .msc-bar-p ol { list-style: none; flex-direction: column; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.msc-bar-p li { display: grid; grid-template-columns: minmax(0, 12.5rem) minmax(3rem, 1fr) 3.4rem; gap: 0.5rem; align-items: center; font-size: 0.8rem; }
+.msc-bar-p code { font-family: var(--font-mono); font-size: 0.74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msc-bar-t { position: relative; height: 0.85rem; background: var(--line-2); border-radius: 3px; }
+.msc-bar-t.sg::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--ink-2); }
+.msc-bar-t i { position: absolute; top: 0; bottom: 0; background: var(--msc-acc); border-radius: 3px; }
+.msc-bar-t i.pos { background: var(--msc-bot); }
+.msc-bar-t i.neg { background: repeating-linear-gradient(45deg, var(--msc-hum) 0 3px, color-mix(in srgb, var(--msc-hum) 45%, transparent) 3px 6px); }
+.msc-bar-v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.msc-bar-n { margin: 0.35rem 0 0; font-size: 0.74rem; color: var(--ink-2); }
+
+/* Échec d'une scène */
+.msc-echec { padding: 0.9rem 1.1rem; font-family: var(--font-display); font-size: 0.9rem; line-height: 1.45; text-align: left; background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; max-width: 36rem; margin: 0.6rem auto; }
+.msc-echec p { margin: 0.15rem 0; }
+.msc-echec-t { font-weight: 650; color: var(--ink); }
+.msc-echec-r, .msc-echec-d { color: var(--ink-2); }
+
+@media (max-width: 30rem) {
+  .msc-ctrl { gap: 0.6rem; }
+  .msc-cur { flex-basis: 100%; max-width: none; }
+  .msc-bar-p li { grid-template-columns: minmax(2rem, 1fr) 3.2rem; row-gap: 0.1rem; }
+  .msc-bar-p code { grid-column: 1 / -1; }
+  .msc-mat .n { font-size: 1.2rem; }
+}

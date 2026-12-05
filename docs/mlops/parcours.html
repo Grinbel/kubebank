@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parcours · MLOps · sysbank</title>
+<meta name="description" content="Le machine learning expliqué à un informaticien qui programme sans bagage statistique : on construit un détecteur de bots, on le voit échouer, on comprend pourquoi, puis on le répare et on le met en production.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=JetBrains+Mono:wght@400..700&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&amp;display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+<script>try{var s=localStorage,t=s.getItem("sysbank:theme");if(t===null&&s.getItem("kubebank:theme")){t=s.getItem("kubebank:theme");s.setItem("sysbank:theme",t)}if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-dom="mlops" style="--dom-l:#4d7c0f;--dom-d:#a3e635">
+<header class="top" data-mode="site">
+  <div class="top-in">
+    <a class="brand" href="../index.html" aria-label="sysbank, portail"><span class="brand-mark" aria-hidden="true"><i style="--c:#1d4ed8;--cd:#8aabff"></i><i style="--c:#0b7468;--cd:#4fd1c0"></i><i style="--c:#c2410c;--cd:#fb923c"></i><i style="--c:#7c3aed;--cd:#b794f6"></i><i style="--c:#be123c;--cd:#fb7185"></i><i style="--c:#4d7c0f;--cd:#a3e635"></i></span><span>sys<b>bank</b></span></a>
+    <nav class="tabs" aria-label="Domaines">
+      <a href="../kubernetes/index.html" data-tab="kubernetes" style="--c:#1d4ed8;--cd:#8aabff"><i aria-hidden="true"></i>Kubernetes</a>
+      <a href="../reseau/index.html" data-tab="reseau" style="--c:#0b7468;--cd:#4fd1c0"><i aria-hidden="true"></i>Réseau</a>
+      <a href="../linux/index.html" data-tab="linux" style="--c:#c2410c;--cd:#fb923c"><i aria-hidden="true"></i>Linux</a>
+      <a href="../stockage/index.html" data-tab="stockage" style="--c:#7c3aed;--cd:#b794f6"><i aria-hidden="true"></i>Stockage<small>bientôt</small></a>
+      <a href="../securite/index.html" data-tab="securite" style="--c:#be123c;--cd:#fb7185"><i aria-hidden="true"></i>Sécurité<small>bientôt</small></a>
+      <a href="index.html" data-tab="mlops" style="--c:#4d7c0f;--cd:#a3e635" aria-current="page"><i aria-hidden="true"></i>MLOps</a>
+    </nav>
+    <button type="button" class="theme" id="kb-theme" aria-label="Basculer entre thème clair et thème sombre"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+  </div>
+  <div class="subnav-row">
+    <nav class="nav" aria-label="Pages du domaine MLOps">
+      <a href="parcours.html" data-nav="parcours">Parcours</a>
+      <a href="index.html" data-nav="accueil">Chapitres</a>
+      <a href="questions.html" data-nav="questions">Toutes les questions</a>
+      <a href="labo.html" data-nav="labo">Labo ML</a>
+      <a href="chaines.html" data-nav="chaines">Chaînes</a>
+      <a href="simulateur.html" data-nav="simulateur">Entretien simulé</a>
+      <a href="glossaire.html" data-nav="glossaire">Glossaire</a>
+      <a href="sources.html" data-nav="sources">Sources</a>
+    </nav>
+  </div>
+</header><main class="page" data-page="parcours" data-domain="mlops">
+<header class="ch-head par-head">
+  <p class="eyebrow"><span class="dom-dot" aria-hidden="true"></span>MLOps · parcours</p>
+  <h1>Six épisodes, un seul détecteur de bots.</h1>
+  <p class="lead">Chaque épisode suit le même cycle. Tu obtiens d&#39;abord un résultat qui marche, puis un cas réel le fait échouer, la théorie arrive comme la seule explication de cet échec, et tu répares le modèle avec elle. Le jeu de données est le même du premier au dernier épisode.</p>
+</header>
+
+<section class="block" aria-labelledby="cycle-titre">
+  <h2 id="cycle-titre">Le cycle de chaque épisode</h2>
+  <ol class="cycle" aria-label="Le cycle d'un épisode">
+  <li data-temps="experience"><span class="cy-n">1</span><strong>L'expérience</strong><span>Un code court, un résultat qui marche tout de suite.</span></li>
+  <li data-temps="choc"><span class="cy-n">2</span><strong>Le choc</strong><span>Un cas réel fait échouer le modèle, malgré de bons chiffres.</span></li>
+  <li data-temps="theorie"><span class="cy-n">3</span><strong>La théorie</strong><span>Le concept arrive comme la seule explication de l'échec.</span></li>
+  <li data-temps="correction"><span class="cy-n">4</span><strong>La correction</strong><span>Tu répares le modèle avec ce concept, chiffres à l'appui.</span></li>
+</ol>
+
+</section>
+
+<section class="block" aria-labelledby="frise-titre">
+  <h2 id="frise-titre">Les épisodes</h2>
+  <p>Chaque épisode reprend le détecteur là où le précédent l'a laissé. Les prérequis disent ce qu'il faut avoir lu avant, le livrable ce que tu as en main à la fin.</p>
+  <ol class="frise">
+  <li class="fr-ep">
+    <span class="fr-num" aria-hidden="true">M1</span>
+    <div class="fr-card">
+      <p class="fr-meta"><span>épisode 1 sur 6</span><span>module 1</span><span>22 min de lecture</span></p>
+      <h3><a href="ep-m1-eveil.html">L'éveil : ta règle attrapait 106 bots sur 121, puis 14 sur 181</a></h3>
+      <p class="fr-resume">Une règle écrite à la main marche sur les données d&#39;hier et s&#39;effondre quand les bots ralentissent ; une boucle peut tirer la règle des exemples, mais elle n&#39;apprend que ce que les exemples montrent.</p>
+      <ol class="cycle-mini" aria-label="Les quatre temps de l'épisode">
+        <li data-temps="experience"><a href="ep-m1-eveil.html#m1-eveil-experience">L&#39;expérience</a></li>
+        <li data-temps="choc"><a href="ep-m1-eveil.html#m1-eveil-choc">Le choc</a></li>
+        <li data-temps="theorie"><a href="ep-m1-eveil.html#m1-eveil-theorie">La théorie</a></li>
+        <li data-temps="correction"><a href="ep-m1-eveil.html#m1-eveil-correction">La correction</a></li>
+      </ol>
+      <dl class="fr-facts">
+        <div><dt>Prérequis</dt><dd>aucun, c'est le point de départ</dd></div>
+        <div><dt>Livrable</dt><dd>m1_regle.py, un premier script de prédiction : il apprend sur la semaine 1 la meilleure règle à une colonne, puis compte ses bots ratés et ses humains bloqués sur chaque semaine.</dd></div>
+        <div><dt>Questions armées</dt><dd class="qc-list"><span class="qc" title="Comment saurai-je, dans trois mois, que mon modèle est devenu obsolète ?">Q6</span></dd></div>
+      </dl>
+    </div>
+  </li>
+  <li class="fr-ep">
+    <span class="fr-num" aria-hidden="true">M2A</span>
+    <div class="fr-card">
+      <p class="fr-meta"><span>épisode 2 sur 6</span><span>module 2A</span><span>23 min de lecture</span></p>
+      <h3><a href="ep-m2a-supervise.html">Le duel : la droite qui s'explique contre la forêt qui gagne</a></h3>
+      <p class="fr-resume">Sur les mêmes sessions, une régression logistique et une forêt aléatoire : la forêt attrape plus de bots, mais quand un utilisateur bloqué demande pourquoi, elle n&#39;a pas de réponse.</p>
+      <ol class="cycle-mini" aria-label="Les quatre temps de l'épisode">
+        <li data-temps="experience"><a href="ep-m2a-supervise.html#m2a-supervise-experience">L&#39;expérience</a></li>
+        <li data-temps="choc"><a href="ep-m2a-supervise.html#m2a-supervise-choc">Le choc</a></li>
+        <li data-temps="theorie"><a href="ep-m2a-supervise.html#m2a-supervise-theorie">La théorie</a></li>
+        <li data-temps="correction"><a href="ep-m2a-supervise.html#m2a-supervise-correction">La correction</a></li>
+      </ol>
+      <dl class="fr-facts">
+        <div><dt>Prérequis</dt><dd><a href="ep-m1-eveil.html">M1 · L'éveil : ta règle attrapait 106 bots sur 121, puis 14 sur 181</a></dd></div>
+        <div><dt>Livrable</dt><dd>Une fiche de choix de modèle imprimée par un script : les deux modèles, leurs scores, les colonnes qui comptent, la décision et sa raison.</dd></div>
+        <div><dt>Questions armées</dt><dd class="qc-list"><span class="qc" title="Quel algorithme choisir : la simplicité et l&#39;interprétabilité, ou la puissance brute ?">Q4</span></dd></div>
+      </dl>
+    </div>
+  </li>
+  <li class="fr-ep">
+    <span class="fr-num" aria-hidden="true">M2B</span>
+    <div class="fr-card">
+      <p class="fr-meta"><span>épisode 3 sur 6</span><span>module 2B</span><span>23 min de lecture</span></p>
+      <h3><a href="ep-m2b-non-supervise.html">Les 45 sessions identiques que personne n'avait vues</a></h3>
+      <p class="fr-resume">Sans aucune étiquette, un algorithme qui cherche les zones denses trouve dans la semaine 2 un petit groupe de sessions presque identiques que la forêt classait humaines : un nouveau type de bot, que l&#39;on transforme ensuite en exemples pour réentraîner le modèle.</p>
+      <ol class="cycle-mini" aria-label="Les quatre temps de l'épisode">
+        <li data-temps="experience"><a href="ep-m2b-non-supervise.html#m2b-non-supervise-experience">L&#39;expérience</a></li>
+        <li data-temps="choc"><a href="ep-m2b-non-supervise.html#m2b-non-supervise-choc">Le choc</a></li>
+        <li data-temps="theorie"><a href="ep-m2b-non-supervise.html#m2b-non-supervise-theorie">La théorie</a></li>
+        <li data-temps="correction"><a href="ep-m2b-non-supervise.html#m2b-non-supervise-correction">La correction</a></li>
+      </ol>
+      <dl class="fr-facts">
+        <div><dt>Prérequis</dt><dd><a href="ep-m2a-supervise.html">M2A · Le duel : la droite qui s'explique contre la forêt qui gagne</a></dd></div>
+        <div><dt>Livrable</dt><dd>Un banc d'essai, m2b_benchmark.py, qui compare la forêt de la semaine 1, le groupe dense de DBSCAN et la forêt réentraînée sur la détection des bots nouveaux de la semaine 2.</dd></div>
+        <div><dt>Questions armées</dt><dd class="qc-list"><span class="qc" title="Comment le non-supervisé peut-il révéler des évolutions que mon modèle supervisé ignore ?">Q5</span></dd></div>
+      </dl>
+    </div>
+  </li>
+  <li class="fr-ep">
+    <span class="fr-num" aria-hidden="true">M3</span>
+    <div class="fr-card">
+      <p class="fr-meta"><span>épisode 4 sur 6</span><span>module 3</span><span>26 min de lecture</span></p>
+      <h3><a href="ep-m3-performance.html">Le miroir aux alouettes : 99 % d'exactitude, 15 bots sur 181</a></h3>
+      <p class="fr-resume">Un arbre de décision sans limite affiche 99,2 % d&#39;exactitude sur le test, puis 94,1 % la semaine suivante en n&#39;attrapant que 15 bots sur 181, quand un modèle qui répond toujours « humain » fait 94,0 %.</p>
+      <ol class="cycle-mini" aria-label="Les quatre temps de l'épisode">
+        <li data-temps="experience"><a href="ep-m3-performance.html#m3-performance-experience">L&#39;expérience</a></li>
+        <li data-temps="choc"><a href="ep-m3-performance.html#m3-performance-choc">Le choc</a></li>
+        <li data-temps="theorie"><a href="ep-m3-performance.html#m3-performance-theorie">La théorie</a></li>
+        <li data-temps="correction"><a href="ep-m3-performance.html#m3-performance-correction">La correction</a></li>
+      </ol>
+      <dl class="fr-facts">
+        <div><dt>Prérequis</dt><dd><a href="ep-m2a-supervise.html">M2A · Le duel : la droite qui s'explique contre la forêt qui gagne</a></dd></div>
+        <div><dt>Livrable</dt><dd>Un rapport de performance honnête et un modèle régularisé : m3_rapport.py, qui choisit le réglage et le seuil par validation croisée, mesure le test une fois et décompose la semaine 2 par profil.</dd></div>
+        <div><dt>Questions armées</dt><dd class="qc-list"><span class="qc" title="Quelle est la distribution de mes classes ? Mon accuracy est-elle un mensonge ?">Q1</span><span class="qc" title="Mon modèle a-t-il appris la tendance, ou a-t-il mémorisé le jeu de données ?">Q3</span></dd></div>
+      </dl>
+    </div>
+  </li>
+  <li class="fr-ep">
+    <span class="fr-num" aria-hidden="true">M4</span>
+    <div class="fr-card">
+      <p class="fr-meta"><span>épisode 5 sur 6</span><span>module 4</span><span>25 min de lecture</span></p>
+      <h3><a href="ep-m4-donnees.html">Le carburant : le F1 parfait qui trichait, et la colonne qui a tout changé</a></h3>
+      <p class="fr-resume">En ajoutant le numéro de session, ta forêt atteint un F1 de 1,000 et n&#39;attrape plus aucun bot la semaine suivante ; puis des échelles mal assorties sabotent les modèles à distance, et une seule colonne construite fait passer le F1 de la semaine 2 de 0,146 à 0,812.</p>
+      <ol class="cycle-mini" aria-label="Les quatre temps de l'épisode">
+        <li data-temps="experience"><a href="ep-m4-donnees.html#m4-donnees-experience">L&#39;expérience</a></li>
+        <li data-temps="choc"><a href="ep-m4-donnees.html#m4-donnees-choc">Le choc</a></li>
+        <li data-temps="theorie"><a href="ep-m4-donnees.html#m4-donnees-theorie">La théorie</a></li>
+        <li data-temps="correction"><a href="ep-m4-donnees.html#m4-donnees-correction">La correction</a></li>
+      </ol>
+      <dl class="fr-facts">
+        <div><dt>Prérequis</dt><dd><a href="ep-m3-performance.html">M3 · Le miroir aux alouettes : 99 % d'exactitude, 15 bots sur 181</a></dd></div>
+        <div><dt>Livrable</dt><dd>Un pipeline de préparation de données robuste : colonnes autorisées, test de fuite avant l'apprentissage, colonne construite, mise à l'échelle et modèle dans un seul objet.</dd></div>
+        <div><dt>Questions armées</dt><dd class="qc-list"><span class="qc" title="Ai-je une fuite de données qui rend mes résultats trop beaux pour être vrais ?">Q2</span></dd></div>
+      </dl>
+    </div>
+  </li>
+  <li class="fr-ep">
+    <span class="fr-num" aria-hidden="true">M5</span>
+    <div class="fr-card">
+      <p class="fr-meta"><span>épisode 6 sur 6</span><span>module 5</span><span>33 min de lecture</span></p>
+      <h3><a href="ep-m5-usine.html">L'usine : ça marchait sur mon PC, puis les bots ont changé</a></h3>
+      <p class="fr-resume">Ton détecteur part dans une API en conteneur : il avertit, puis casse, parce que le serveur n&#39;est pas ta machine ; réparé, il se met à rater des bots sans la moindre erreur, et seule une surveillance écrite d&#39;avance le voit.</p>
+      <ol class="cycle-mini" aria-label="Les quatre temps de l'épisode">
+        <li data-temps="experience"><a href="ep-m5-usine.html#m5-usine-experience">L&#39;expérience</a></li>
+        <li data-temps="choc"><a href="ep-m5-usine.html#m5-usine-choc">Le choc</a></li>
+        <li data-temps="theorie"><a href="ep-m5-usine.html#m5-usine-theorie">La théorie</a></li>
+        <li data-temps="correction"><a href="ep-m5-usine.html#m5-usine-correction">La correction</a></li>
+      </ol>
+      <dl class="fr-facts">
+        <div><dt>Prérequis</dt><dd><a href="ep-m4-donnees.html">M4 · Le carburant : le F1 parfait qui trichait, et la colonne qui a tout changé</a></dd></div>
+        <div><dt>Livrable</dt><dd>Une API de détection monitorée avec un plan de mise à jour.</dd></div>
+        <div><dt>Questions armées</dt><dd class="qc-list"><span class="qc" title="Comment saurai-je, dans trois mois, que mon modèle est devenu obsolète ?">Q6</span></dd></div>
+      </dl>
+    </div>
+  </li>
+</ol>
+
+</section>
+
+<section class="block" aria-labelledby="matrice-titre">
+  <h2 id="matrice-titre">Les six questions que tu sauras poser</h2>
+  <p>À la fin du parcours, devant un nouveau projet, tu poses ces questions avant de croire un chiffre. Chaque épisode en arme une partie, signalée par son numéro.</p>
+  <ol class="matrice">
+    <li><span class="qc">Q1</span><span>Quelle est la distribution de mes classes ? Mon accuracy est-elle un mensonge ?</span></li>
+    <li><span class="qc">Q2</span><span>Ai-je une fuite de données qui rend mes résultats trop beaux pour être vrais ?</span></li>
+    <li><span class="qc">Q3</span><span>Mon modèle a-t-il appris la tendance, ou a-t-il mémorisé le jeu de données ?</span></li>
+    <li><span class="qc">Q4</span><span>Quel algorithme choisir : la simplicité et l&#39;interprétabilité, ou la puissance brute ?</span></li>
+    <li><span class="qc">Q5</span><span>Comment le non-supervisé peut-il révéler des évolutions que mon modèle supervisé ignore ?</span></li>
+    <li><span class="qc">Q6</span><span>Comment saurai-je, dans trois mois, que mon modèle est devenu obsolète ?</span></li>
+  </ol>
+</section>
+
+</main>
+<footer class="foot">
+  <div class="foot-in">
+    <span>sysbank · MLOps · 66 questions</span>
+    <span>mis à jour le 2026-12-05</span>
+    <a href="https://github.com/Grinbel/sysbank">source sur GitHub</a>
+  </div>
+</footer><script type="application/json" id="kb-index">[{"id": "ind-distribution", "d": "mlops", "t": "Pourquoi décrire une colonne par sa distribution plutôt que par sa moyenne ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.01", "tags": ["statistiques", "distribution", "moyenne"], "v": "labo", "h": "c-01-induction.html#q-ind-distribution"}, {"id": "ind-quand-pas-ml", "d": "mlops", "t": "Quand ne faut-il pas utiliser le machine learning ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.02", "tags": ["fondamentaux", "decision", "heuristique"], "v": "docs", "h": "c-01-induction.html#q-ind-quand-pas-ml"}, {"id": "ind-regles-ou-modele", "d": "mlops", "t": "Quelle différence entre écrire des règles et entraîner un modèle ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.03", "tags": ["fondamentaux", "regles", "induction"], "v": "labo", "h": "c-01-induction.html#q-ind-regles-ou-modele"}, {"id": "ind-vocabulaire", "d": "mlops", "t": "Qu'appelle-t-on exemple, feature et étiquette ?", "n": 1, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.04", "tags": ["fondamentaux", "vocabulaire", "scikit-learn"], "v": "labo", "h": "c-01-induction.html#q-ind-vocabulaire"}, {"id": "ind-adversaire", "d": "mlops", "t": "Pourquoi la détection de bots est-elle plus dure qu'un problème où personne ne triche ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.05", "tags": ["adversaire", "derive", "features"], "v": "labo", "h": "c-01-induction.html#q-ind-adversaire"}, {"id": "ind-generaliser", "d": "mlops", "t": "Que veut dire généraliser, et pourquoi le score sur les données d'entraînement ne prouve rien ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.06", "tags": ["generalisation", "surapprentissage", "test"], "v": "labo", "h": "c-01-induction.html#q-ind-generaliser"}, {"id": "ind-seuil-appris", "d": "mlops", "t": "Comment une machine « apprend »-elle un seuil ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.07", "tags": ["apprentissage", "arbre", "seuil"], "v": "labo", "h": "c-01-induction.html#q-ind-seuil-appris"}, {"id": "ind-supervise-non-supervise", "d": "mlops", "t": "Supervisé ou non supervisé : quelle différence, et à quoi sert chacun ?", "n": 2, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.08", "tags": ["fondamentaux", "supervise", "clustering"], "v": "labo", "h": "c-01-induction.html#q-ind-supervise-non-supervise"}, {"id": "ind-donnees-verite", "d": "mlops", "t": "En quoi les données sont-elles la source de vérité, et quand mentent-elles ?", "n": 3, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.09", "tags": ["donnees", "etiquettes", "qualite"], "v": "labo", "h": "c-01-induction.html#q-ind-donnees-verite"}, {"id": "ind-modele-objet", "d": "mlops", "t": "Concrètement, que contient un modèle une fois entraîné ?", "n": 3, "c": "c-01-induction", "ct": "Règles, données, apprentissage", "num": "1.10", "tags": ["modele", "scikit-learn", "serialisation"], "v": "labo", "h": "c-01-induction.html#q-ind-modele-objet"}, {"id": "sup-stratifier", "d": "mlops", "t": "Qu'est-ce qu'un découpage stratifié, et pourquoi en a-t-on besoin ici ?", "n": 1, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.01", "tags": ["decoupage", "desequilibre"], "v": "labo", "h": "c-02-supervise.html#q-sup-stratifier"}, {"id": "sup-train-test", "d": "mlops", "t": "Pourquoi découpe-t-on les données en entraînement et test ?", "n": 1, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.02", "tags": ["evaluation", "decoupage"], "v": "labo", "h": "c-02-supervise.html#q-sup-train-test"}, {"id": "sup-arbre", "d": "mlops", "t": "Comment un arbre de décision choisit-il ses questions ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.03", "tags": ["arbre", "cart"], "v": "labo", "h": "c-02-supervise.html#q-sup-arbre"}, {"id": "sup-coefficients", "d": "mlops", "t": "Comment lire les coefficients d'une régression logistique, et quel piège faut-il éviter ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.04", "tags": ["logistique", "interpretabilite"], "v": "labo", "h": "c-02-supervise.html#q-sup-coefficients"}, {"id": "sup-foret", "d": "mlops", "t": "Pourquoi une forêt aléatoire fait-elle mieux qu'un arbre seul ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.05", "tags": ["foret", "ensemble"], "v": "labo", "h": "c-02-supervise.html#q-sup-foret"}, {"id": "sup-frontiere", "d": "mlops", "t": "Qu'est-ce qu'une frontière de décision, et que dit sa forme ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.06", "tags": ["frontiere", "visualisation"], "v": "labo", "h": "c-02-supervise.html#q-sup-frontiere"}, {"id": "sup-logistique", "d": "mlops", "t": "Comment une régression logistique prend-elle sa décision ?", "n": 2, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.07", "tags": ["logistique", "classification"], "v": "labo", "h": "c-02-supervise.html#q-sup-logistique"}, {"id": "sup-importance", "d": "mlops", "t": "Comment savoir quelles features comptent pour une forêt ?", "n": 3, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.08", "tags": ["interpretabilite", "foret"], "v": "labo", "h": "c-02-supervise.html#q-sup-importance"}, {"id": "sup-interpretabilite", "d": "mlops", "t": "Performance ou interprétabilité : comment trancher ?", "n": 3, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.09", "tags": ["interpretabilite", "decision"], "v": "labo", "h": "c-02-supervise.html#q-sup-interpretabilite"}, {"id": "sup-no-free-lunch", "d": "mlops", "t": "Que dit le théorème No Free Lunch, et que ne dit-il pas ?", "n": 3, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.10", "tags": ["theorie", "choix-modele"], "v": "labo", "h": "c-02-supervise.html#q-sup-no-free-lunch"}, {"id": "sup-explication-locale", "d": "mlops", "t": "Comment expliquer une décision individuelle d'un modèle complexe ?", "n": 4, "c": "c-02-supervise", "ct": "Prédire avec étiquettes : du modèle simple au modèle puissant", "num": "2.11", "tags": ["interpretabilite", "entretien"], "v": "labo", "h": "c-02-supervise.html#q-sup-explication-locale"}, {"id": "nsup-principe", "d": "mlops", "t": "Que peut apprendre un modèle sans étiquettes, et que ne peut-il pas savoir ?", "n": 1, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.01", "tags": ["clustering", "fondamentaux"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-principe"}, {"id": "nsup-choisir-k", "d": "mlops", "t": "Comment choisit-on le nombre de groupes de k-means ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.02", "tags": ["kmeans", "choix"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-choisir-k"}, {"id": "nsup-dbscan", "d": "mlops", "t": "Comment fonctionne DBSCAN, et que veut dire « bruit » ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.03", "tags": ["dbscan", "densite"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-dbscan"}, {"id": "nsup-echelle-distance", "d": "mlops", "t": "Pourquoi faut-il mettre les colonnes à l'échelle avant un clustering ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.04", "tags": ["distance", "echelle"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-echelle-distance"}, {"id": "nsup-kmeans", "d": "mlops", "t": "Comment fonctionne k-means ?", "n": 2, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.05", "tags": ["kmeans", "clustering"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-kmeans"}, {"id": "nsup-anomalie", "d": "mlops", "t": "Qu'est-ce qu'une anomalie, et pourquoi un groupe trop dense peut-il en être une ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.06", "tags": ["anomalie", "detection"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-anomalie"}, {"id": "nsup-categorie-nouvelle", "d": "mlops", "t": "Pourquoi un modèle supervisé rate-t-il une catégorie qu'il n'a jamais vue ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.07", "tags": ["supervise", "nouveaute"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-categorie-nouvelle"}, {"id": "nsup-kmeans-ou-dbscan", "d": "mlops", "t": "k-means ou DBSCAN : lequel choisir, et quand ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.08", "tags": ["clustering", "choix"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-kmeans-ou-dbscan"}, {"id": "nsup-labellisation", "d": "mlops", "t": "Comment transformer un cluster suspect en étiquettes sans se tromper ?", "n": 3, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.09", "tags": ["labellisation", "boucle"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-labellisation"}, {"id": "nsup-benchmark", "d": "mlops", "t": "Comment comparer honnêtement une détection supervisée et une non supervisée sur des bots nouveaux ?", "n": 4, "c": "c-03-non-supervise", "ct": "Découvrir sans étiquettes", "num": "3.10", "tags": ["benchmark", "entretien"], "v": "labo", "h": "c-03-non-supervise.html#q-nsup-benchmark"}, {"id": "eval-accuracy-ment", "d": "mlops", "t": "Pourquoi 99 % d'accuracy peut-il être un échec ?", "n": 1, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.01", "tags": ["accuracy", "desequilibre", "metriques"], "v": "labo", "h": "c-04-evaluation.html#q-eval-accuracy-ment"}, {"id": "eval-matrice-confusion", "d": "mlops", "t": "Que contient une matrice de confusion, et comment la lit-on ?", "n": 1, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.02", "tags": ["metriques", "confusion"], "v": "labo", "h": "c-04-evaluation.html#q-eval-matrice-confusion"}, {"id": "eval-f1", "d": "mlops", "t": "Pourquoi le F1 est-il une moyenne harmonique et pas une moyenne simple ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.03", "tags": ["metriques", "f1"], "v": "labo", "h": "c-04-evaluation.html#q-eval-f1"}, {"id": "eval-precision-rappel", "d": "mlops", "t": "Précision et rappel : quelle différence, et laquelle compte pour Bot Hunter ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.04", "tags": ["metriques", "precision", "rappel"], "v": "labo", "h": "c-04-evaluation.html#q-eval-precision-rappel"}, {"id": "eval-seuil", "d": "mlops", "t": "Pourquoi et comment régler le seuil de décision d'un classifieur ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.05", "tags": ["seuil", "precision", "rappel"], "v": "labo", "h": "c-04-evaluation.html#q-eval-seuil"}, {"id": "eval-sous-apprentissage", "d": "mlops", "t": "Et à quoi ressemble un modèle qui n'a pas assez appris ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.06", "tags": ["sousapprentissage", "courbe"], "v": "labo", "h": "c-04-evaluation.html#q-eval-sous-apprentissage"}, {"id": "eval-surapprentissage", "d": "mlops", "t": "Comment reconnaît-on qu'un modèle a appris par cœur ?", "n": 2, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.07", "tags": ["surapprentissage", "validation-croisee"], "v": "labo", "h": "c-04-evaluation.html#q-eval-surapprentissage"}, {"id": "eval-jeu-test", "d": "mlops", "t": "Pourquoi garder un jeu de test qu'on ne regarde qu'une seule fois ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.08", "tags": ["evaluation", "methode", "validation-croisee"], "v": "labo", "h": "c-04-evaluation.html#q-eval-jeu-test"}, {"id": "eval-pr-ou-roc", "d": "mlops", "t": "Courbe précision-rappel ou courbe ROC quand les bots sont rares ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.09", "tags": ["courbes", "desequilibre", "metriques"], "v": "labo", "h": "c-04-evaluation.html#q-eval-pr-ou-roc"}, {"id": "eval-regularisation", "d": "mlops", "t": "Que veut dire régulariser un modèle, pour un arbre et pour une régression logistique ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.10", "tags": ["regularisation", "surapprentissage", "hyperparametres"], "v": "labo", "h": "c-04-evaluation.html#q-eval-regularisation"}, {"id": "eval-validation-croisee", "d": "mlops", "t": "Comment fonctionne la validation croisée, et pourquoi la stratifier ?", "n": 3, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.11", "tags": ["validation-croisee", "stratification", "evaluation"], "v": "labo", "h": "c-04-evaluation.html#q-eval-validation-croisee"}, {"id": "eval-reequilibrer", "d": "mlops", "t": "Classes déséquilibrées : faut-il pondérer, rééchantillonner ou déplacer le seuil ?", "n": 4, "c": "c-04-evaluation", "ct": "Mesurer honnêtement", "num": "4.12", "tags": ["desequilibre", "seuil", "entretien"], "v": "labo", "h": "c-04-evaluation.html#q-eval-reequilibrer"}, {"id": "data-fuite", "d": "mlops", "t": "Qu'est-ce qu'une fuite de données ?", "n": 1, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.01", "tags": ["fuite", "donnees"], "v": "labo", "h": "c-05-donnees.html#q-data-fuite"}, {"id": "data-arbres-echelle", "d": "mlops", "t": "Pourquoi les arbres et les forêts n'ont-ils pas besoin de mise à l'échelle ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.02", "tags": ["arbre", "echelle"], "v": "labo", "h": "c-05-donnees.html#q-data-arbres-echelle"}, {"id": "data-echelle", "d": "mlops", "t": "Pourquoi l'échelle des colonnes change-t-elle le résultat d'une régression logistique ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.03", "tags": ["echelle", "logistique"], "v": "labo", "h": "c-05-donnees.html#q-data-echelle"}, {"id": "data-identifiant", "d": "mlops", "t": "Pourquoi un identifiant ne doit-il presque jamais être une feature ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.04", "tags": ["fuite", "features"], "v": "labo", "h": "c-05-donnees.html#q-data-identifiant"}, {"id": "data-standard-ou-minmax", "d": "mlops", "t": "StandardScaler ou MinMaxScaler : lequel, et quand ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.05", "tags": ["echelle", "preprocessing"], "v": "labo", "h": "c-05-donnees.html#q-data-standard-ou-minmax"}, {"id": "data-trop-beau", "d": "mlops", "t": "Ton modèle fait 100 % : que vérifies-tu en premier ?", "n": 2, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.06", "tags": ["fuite", "diagnostic"], "v": "labo", "h": "c-05-donnees.html#q-data-trop-beau"}, {"id": "data-categorielles", "d": "mlops", "t": "Comment donne-t-on une colonne comme le pays à un modèle ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.07", "tags": ["encodage", "features"], "v": "labo", "h": "c-05-donnees.html#q-data-categorielles"}, {"id": "data-decoupage-temps-groupe", "d": "mlops", "t": "Quand faut-il découper par le temps ou par groupe plutôt qu'au hasard ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.08", "tags": ["decoupage", "fuite"], "v": "labo", "h": "c-05-donnees.html#q-data-decoupage-temps-groupe"}, {"id": "data-feature-engineering", "d": "mlops", "t": "Qu'est-ce qu'une bonne feature construite ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.09", "tags": ["features"], "v": "labo", "h": "c-05-donnees.html#q-data-feature-engineering"}, {"id": "data-pipeline", "d": "mlops", "t": "Pourquoi ajuster le prétraitement sur l'entraînement seulement, et comment le garantir ?", "n": 3, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.10", "tags": ["pipeline", "fuite"], "v": "labo", "h": "c-05-donnees.html#q-data-pipeline"}, {"id": "data-test-de-fuite", "d": "mlops", "t": "Comment automatiser la détection de fuites et de dérive de schéma avant chaque entraînement ?", "n": 4, "c": "c-05-donnees", "ct": "Préparer les données sans se tromper", "num": "5.11", "tags": ["tests", "ci", "entretien"], "v": "labo", "h": "c-05-donnees.html#q-data-test-de-fuite"}, {"id": "usine-api", "d": "mlops", "t": "Comment sert-on un modèle derrière une API ?", "n": 1, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.01", "tags": ["api", "fastapi", "docker"], "v": "labo", "h": "c-06-usine.html#q-usine-api"}, {"id": "usine-decalage-entrainement-service", "d": "mlops", "t": "Qu'est-ce que le décalage entre entraînement et service ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.02", "tags": ["production", "pipeline", "preparation"], "v": "labo", "h": "c-06-usine.html#q-usine-decalage-entrainement-service"}, {"id": "usine-derive-donnees-ou-concept", "d": "mlops", "t": "Dérive des données ou dérive de concept : quelle différence ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.03", "tags": ["derive", "production"], "v": "labo", "h": "c-06-usine.html#q-usine-derive-donnees-ou-concept"}, {"id": "usine-marche-sur-mon-pc", "d": "mlops", "t": "Pourquoi un modèle qui marche sur ton PC casse-t-il sur le serveur ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.04", "tags": ["reproductibilite", "versions", "serialisation"], "v": "labo", "h": "c-06-usine.html#q-usine-marche-sur-mon-pc"}, {"id": "usine-reproductibilite", "d": "mlops", "t": "Que faut-il figer pour pouvoir refaire un entraînement à l'identique ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.05", "tags": ["reproductibilite", "docker", "versions"], "v": "labo", "h": "c-06-usine.html#q-usine-reproductibilite"}, {"id": "usine-serialisation", "d": "mlops", "t": "Que contient un modèle sérialisé avec joblib, et quels risques cela pose-t-il ?", "n": 2, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.06", "tags": ["serialisation", "securite", "joblib"], "v": "labo", "h": "c-06-usine.html#q-usine-serialisation"}, {"id": "usine-ks", "d": "mlops", "t": "Que mesure le test de Kolmogorov-Smirnov, et pourquoi sa valeur p trompe-t-elle sur de gros volumes ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.07", "tags": ["derive", "ks", "statistiques"], "v": "labo", "h": "c-06-usine.html#q-usine-ks"}, {"id": "usine-psi", "d": "mlops", "t": "Comment calcule-t-on un indice de stabilité de population, et que valent ses seuils ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.08", "tags": ["derive", "psi", "surveillance"], "v": "labo", "h": "c-06-usine.html#q-usine-psi"}, {"id": "usine-reentrainer", "d": "mlops", "t": "Quand et comment réentraîner un modèle, et comment revenir en arrière ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.09", "tags": ["reentrainement", "cycle-de-vie", "promotion"], "v": "labo", "h": "c-06-usine.html#q-usine-reentrainer"}, {"id": "usine-surveiller", "d": "mlops", "t": "Que surveilles-tu sur un modèle en production quand les vraies étiquettes arrivent en retard ?", "n": 3, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.10", "tags": ["surveillance", "alerte", "derive"], "v": "labo", "h": "c-06-usine.html#q-usine-surveiller"}, {"id": "usine-dette-technique", "d": "mlops", "t": "Qu'est-ce que la dette technique propre aux systèmes de ML ?", "n": 4, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.11", "tags": ["architecture", "dette", "entretien"], "v": "docs", "h": "c-06-usine.html#q-usine-dette-technique"}, {"id": "usine-pret-pour-la-prod", "d": "mlops", "t": "Comment juges-tu qu'un système de ML est prêt pour la production ?", "n": 4, "c": "c-06-usine", "ct": "Déployer, surveiller, réentraîner", "num": "6.12", "tags": ["production", "tests", "entretien"], "v": "docs", "h": "c-06-usine.html#q-usine-pret-pour-la-prod"}]</script>
+<script src="../assets/app.js"></script>
+</body>
+</html>
